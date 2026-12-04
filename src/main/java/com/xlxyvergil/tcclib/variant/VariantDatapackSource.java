@@ -4,11 +4,15 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.xlxyvergil.tcclib.Tcclib;
+import com.xlxyvergil.tcclib.util.CurioEffectRefresher;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -229,6 +233,25 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
         } else {
             Tcclib.LOGGER.info("变体定义已装载：{} 条，{} 个系列，0 条被拒绝",
                     byId.size(), frozenBySeries.size());
+        }
+
+        // ---- 重载后刷新在线实体 ----
+        // 重载会整体替换变体定义，其中的 attributes 可能变化；已经写在实体上的修饰符是"上一次定义"的产物，
+        // 不主动刷新就会留下与当前定义不符的旧修饰符，一直拖到下次装备变化或切枪才收敛。
+        // 因此这里在定义表替换完成之后，对所有在线玩家做一次全量重建。
+        // 只在服务端执行：客户端没有这个生命周期服务端（getCurrentServer() 为 null），且客户端本类不挂数据源。
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) {
+            return;
+        }
+        try {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                CurioEffectRefresher.refreshAll(player);
+            }
+        } catch (Throwable throwable) {
+            // 单个饰品出问题绝不能让整次数据包重载失败：记 warn 后放弃本轮剩余玩家，
+            // 重载本身已经成功（定义表已替换），下次装备变化/切枪仍会各自刷新。
+            Tcclib.LOGGER.warn("数据包重载后刷新在线玩家饰品效果失败，已跳过剩余玩家：{}", throwable.toString());
         }
     }
 

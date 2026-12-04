@@ -68,8 +68,6 @@ public abstract class BaseCurioItem extends Item implements ICurioItem, Vanishab
     public void onUnequip(SlotContext slotContext, ItemStack newStack, ItemStack stack) {
         LivingEntity entity = slotContext.entity();
         removeModifiers(entity);
-        // removeModifiers 只摘子类固定登记的 UUID；声明通道里上一轮多出来的那些由账本兜底撤销。
-        revokeApplied(entity, stack.getItem());
 
         TaczCache.refreshHands(entity);
     }
@@ -160,9 +158,6 @@ public abstract class BaseCurioItem extends Item implements ICurioItem, Vanishab
      */
     public final void rebuildEffects(LivingEntity entity, ItemStack stack) {
         removeModifiers(entity);
-        // 账本条目必须在 removeModifiers 之后清理；同时顺手撤销其中尚未被摘掉的 UUID，
-        // 万一子类 removeModifiers 漏了某条声明，也不会把残值变成「账本丢了、永远没人清」。
-        revokeApplied(entity, stack.getItem());
         applyDeclaredEffects(entity, stack);
     }
 
@@ -199,112 +194,27 @@ public abstract class BaseCurioItem extends Item implements ICurioItem, Vanishab
     }
 
     /**
-     * 上一轮真正写进实体的声明账本：实体 → 物品 → (修饰符 UUID → 属性)。
-     *
-     * <p><b>为什么需要它：</b>属性声明是两段式的——{@code declareModifiers} 在收集模式里只登记，
-     * 由 {@link #applyDeclaredEffects} 统一写入实体；而 {@code AttributeHelper.removeModifier}
-     * 在收集模式下是<b>空操作</b>（收集期的「移除」没有意义，本轮声明本来就会整体替换）。
-     * 于是「上一轮写过、这一轮因为条件不满足而没有再声明」的 UUID 没有任何地方会清理，
-     * 条件恢复前它会一直残留在实体上。本账本补的正是这份「上一轮声明了什么」的状态，
-     * 供每次真正写入前做<b>差集撤销</b>。</p>
-     *
-     * <p><b>为什么不放在 AttributeHelper：</b>那边是无状态的静态工具，只知道「这一次」的声明；
-     * 差集撤销需要的是 per-entity per-item 的历史状态。只有同时拿得到实体、物品栈与施加时机的
-     * 饰品基类，才能把它维护在正确的位置。</p>
-     *
-     * <p><b>结构与生命周期：</b>外层用 {@code WeakHashMap} 包在 {@code synchronizedMap} 里，
-     * 实体卸载后键可以被回收；值里只放 {@link Item} / {@link Attribute}（均为单例）和 UUID，
-     * 不反向持有实体，因此不会把键拖住。同一实体同一物品最多戴一件
-     * （{@link #isSameItemAlreadyWorn} 已保证），所以第二层键用物品就够。</p>
-     *
-     * <p><b>线程模型：</b>所有读写都包在 {@code synchronized (APPLIED)} 里，不做全表遍历；
-     * 客户端与集成服务端共用静态字段，但各自持有不同的实体对象，互不影响。</p>
-     */
-    private static final Map<LivingEntity, Map<Item, Map<UUID, Attribute>>> APPLIED =
-        Collections.synchronizedMap(new WeakHashMap<>());
-
-    /**
      * 施加 declaredEffects 的结果，再执行声明之外的副作用。
      *
-     * <p>写入前先做<b>差集撤销</b>：把账本里该 (实体, 物品) 上一轮的应用集合与本轮声明比对，
-     * 本轮没有声明到的旧 UUID 逐个 {@code removeModifier}，然后才写入本轮声明。
-     * 因此子类表达「条件不满足」时，提前 {@code return} 或声明中性值（0.0）都可以，
-     * 不需要每轮把所有属性都声明一遍——旧值由这里统一清理，不会残留。</p>
+     * <p><b>只做「本轮到本轮」的写入，不保留跨轮状态。</b>旧实现在这里维护了一份
+     * 「上一轮声明了什么」的账本，用差集撤销去补「条件不满足时没有声明」留下的残值。
+     * 该机制已删除：可变条件（弹匣、生命值等）一律改由事件期现场判定，不再经过属性通道；
+     * 留在属性上的只有「戴着就有的静态值」，装上时写入、卸下时由子类的 {@code removeModifiers}
+     * 摘除即可，不存在「上一轮有、这一轮没有」的情况。</p>
      *
-     * <p>写入仍逐个按 UUID 比对，值与运算方式都没变就跳过，避免切枪、击杀结算这类高频刷新
-     * 白白替属性实例打脏标记（丢脏即重算 + 额外同步包）。</p>
+     * <p><b>写入按 UUID 逐个比对</b>：值与运算方式都没变就跳过，避免切枪、击杀结算这类高频刷新
+     * 白白替属性实例打脏标记（丢脏即重算 + 额外同步包）；值变了则由
+     * {@link #applyIfChanged} 先摘再挂（同 UUID 重复添加会抛异常）。</p>
      */
     public final void applyDeclaredEffects(LivingEntity entity, ItemStack stack) {
         if (entity == null) {
             return;
         }
         Multimap<Attribute, AttributeModifier> declared = declaredEffects(entity, stack);
-        // 本轮集合：UUID → 属性。同一 UUID 由物品固定，正常只对应一个属性。
-        Map<UUID, Attribute> current = new HashMap<>();
         for (Map.Entry<Attribute, AttributeModifier> entry : declared.entries()) {
-            current.put(entry.getValue().getId(), entry.getKey());
-        }
-        Item item = stack.getItem();
-        synchronized (APPLIED) {
-            Map<Item, Map<UUID, Attribute>> byItem = APPLIED.get(entity);
-            Map<UUID, Attribute> previous = byItem == null ? null : byItem.get(item);
-            if (previous != null) {
-                for (Map.Entry<UUID, Attribute> old : previous.entrySet()) {
-                    if (current.containsKey(old.getKey())) {
-                        continue;
-                    }
-                    AttributeInstance instance = entity.getAttribute(old.getValue());
-                    if (instance != null) {
-                        instance.removeModifier(old.getKey());
-                    }
-                }
-            }
-            for (Map.Entry<Attribute, AttributeModifier> entry : declared.entries()) {
-                applyIfChanged(entity, entry.getKey(), entry.getValue());
-            }
-            if (current.isEmpty()) {
-                if (byItem != null) {
-                    byItem.remove(item);
-                    if (byItem.isEmpty()) {
-                        APPLIED.remove(entity);
-                    }
-                }
-            } else {
-                APPLIED.computeIfAbsent(entity, e -> new HashMap<>()).put(item, current);
-            }
+            applyIfChanged(entity, entry.getKey(), entry.getValue());
         }
         applySideEffects(entity, stack);
-    }
-
-    /**
-     * 撤销账本中该 (实体, 物品) 上一轮写进实体的全部修饰符，并清掉账本条目。
-     *
-     * <p>用在卸下与重建路径：子类的 {@code removeModifiers} 先摘固定 UUID，这里兜底摘掉
-     * 声明通道可能多出来的那些。对已经被摘掉的 UUID 再摘一次是无害的空操作。</p>
-     */
-    private static void revokeApplied(LivingEntity entity, Item item) {
-        if (entity == null || item == null) {
-            return;
-        }
-        synchronized (APPLIED) {
-            Map<Item, Map<UUID, Attribute>> byItem = APPLIED.get(entity);
-            if (byItem == null) {
-                return;
-            }
-            Map<UUID, Attribute> previous = byItem.remove(item);
-            if (byItem.isEmpty()) {
-                APPLIED.remove(entity);
-            }
-            if (previous == null) {
-                return;
-            }
-            for (Map.Entry<UUID, Attribute> old : previous.entrySet()) {
-                AttributeInstance instance = entity.getAttribute(old.getValue());
-                if (instance != null) {
-                    instance.removeModifier(old.getKey());
-                }
-            }
-        }
     }
 
     /** 用 Curios 同款原语写入单个修饰符；值/方式未变化时不写。 */
@@ -318,6 +228,13 @@ public abstract class BaseCurioItem extends Item implements ICurioItem, Vanishab
             && existing.getAmount() == modifier.getAmount()
             && existing.getOperation() == modifier.getOperation()) {
             return;
+        }
+        // 同 UUID 已经挂在这条属性上、但值或运算方式变了：必须先摘再挂。
+        // AttributeInstance.addModifier 对同一 UUID 会抛 IllegalArgumentException("Modifier is already applied on this attribute!")，
+        // 而这个异常会打断调用方同一轮的声明施加，导致后面所有声明被整体跳过、实体上继续留着旧值——
+        // 所以这里主动 removeModifier 让"旧修饰符被新值替换"成为一次正常写入。
+        if (existing != null) {
+            instance.removeModifier(modifier.getId());
         }
         instance.addTransientModifier(modifier);
     }
