@@ -1,0 +1,71 @@
+# 1.21.1（NeoForge 21.1.x）必须显式声明 modLoader / loaderVersion；license 必填。
+# 花括号占位符由 build.gradle 的 processResources 在构建时展开（值来自 gradle.properties）。
+# 注意：不要在本文件里写“美元号+花括号”形式的示例文字，它会被 Groovy 模板当表达式求值导致构建失败。
+modLoader="javafml"
+loaderVersion="[1,)"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description="${mod_description}"
+
+# 枚举扩展声明：LibRarities 的两个 Rarity 扩展项由该文件驱动。
+# 缺这一行 FML 不会读取 enumextensions.json，Rarity 扩展项根本不存在（proxy.getValue() 恒为 null）。
+enumExtensions="META-INF/enumextensions.json"
+
+[[dependencies.${mod_id}]]
+modId="neoforge"
+type="required"
+versionRange="${neo_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
+
+# Curios：公共签名（SlotContext / ICurioItem）里有它的类型，硬依赖
+[[dependencies.${mod_id}]]
+modId="curios"
+type="required"
+versionRange="[9.0,)"
+ordering="AFTER"
+side="BOTH"
+
+# TACZ（modId 仍为 tacz）：GunRef / AmmoRegenHelper 等公共签名来自它的 API，硬依赖
+[[dependencies.${mod_id}]]
+modId="tacz"
+type="required"
+versionRange="[1.2.0,)"
+ordering="AFTER"
+side="BOTH"
+
+# TAA（TaczAttributeAdd）：属性创建等实现细节依赖它，硬依赖
+[[dependencies.${mod_id}]]
+modId="taa"
+type="required"
+versionRange="[1.4.3,)"
+ordering="AFTER"
+side="BOTH"
+
+# Fused Critical Core（modId: fusedcritical）：硬依赖，但本库不 jarJar 内嵌
+[[dependencies.${mod_id}]]
+modId="fusedcritical"
+type="required"
+versionRange="[1.0,)"
+ordering="AFTER"
+side="BOTH"
+
+# JEI：仅客户端可选（compileOnly，玩家自行安装）
+[[dependencies.${mod_id}]]
+modId="jei"
+type="optional"
+versionRange="*"
+ordering="AFTER"
+side="CLIENT"

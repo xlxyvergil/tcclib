@@ -1,0 +1,143 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.144'
+    id 'idea'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+// 依赖仓库：本机 maven.neoforged.net 被 DNS 污染（解析到 162.125.83.1），BMCLAPI 镜像
+// 必须声明在官方仓库之前，否则 NeoForm / NeoForge 的 artifact 仍会先撞被污染的域名。
+// 官方行保留作兜底（镜像缺件时回落）。moddev 插件本身在镜像上 404，走 gradlePluginPortal。
+repositories {
+    maven {
+        name = 'BMCLAPI-NeoForged'
+        url = 'https://bmclapi2.bangbang93.com/maven/'
+    }
+    maven {
+        name = 'NeoForged'
+        url = 'https://maven.neoforged.net/releases'
+    }
+
+    // CurseForge Maven：Curios / TACZ / TAA 三个 mod jar 的来源。
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'CurseForge'
+                url = 'https://cursemaven.com'
+            }
+        }
+        filter {
+            includeGroup 'curse.maven'
+        }
+    }
+
+    // JEI 官方 Maven（只取 mezz.jei 组）
+    maven {
+        name = 'BlameJared'
+        url = 'https://maven.blamejared.com'
+        content {
+            includeGroup 'mezz.jei'
+        }
+    }
+
+    // ChloePrime Maven：TACZ 的传递依赖（GPCCommons / kuroutils2）解析用
+    maven {
+        name = 'ChloePrime'
+        url = 'https://maven.chloeprime.cn:4080/releases/'
+        content {
+            includeGroupAndSubgroups 'cn.chloeprime'
+        }
+    }
+
+    // Fused Critical Core 官方 Maven（GitHub Pages 托管），只认 fusedcrit-core 这一个模块
+    maven {
+        name = 'FusedCritCore'
+        url = 'https://xlxyvergil.github.io/fusedcrit-core/'
+        content {
+            includeModule 'com.xlxyvergil', "fusedcrit-core-${minecraft_version}"
+        }
+    }
+
+    mavenCentral()
+}
+
+// 依赖作用域照抄 1.20.1 的定案（D:\Mods Engineering\TccMods\1.20.1\tcclib\build.gradle）：
+//   公共签名里出现的类型 → api；只在实现内部用 → implementation；运行期由玩家自备 → compileOnly。
+// 版本号一律取旧 1.21.1 工程 gradle.properties 的真实值，不用 1.20.1 的版本号。
+// NeoForge 1.21.1 运行期就是官方映射（mojmap），mod jar 不需要 fg.deobf。
+dependencies {
+    // Curios：BaseCurioItem / IBindable 的公共签名涉及 SlotContext、ICurioItem → api
+    api "curse.maven:curios-309927:${curios_cf}"
+
+    // TACZ（modId 仍为 tacz）：AmmoRegenHelper / GunRef 等公共签名涉及它的类型 → api
+    api "curse.maven:timeless-and-classics-zero-1028108:${tacz_curse_version}"
+
+    // TAA（TaczAttributeAdd）：只在实现内部使用 → implementation
+    implementation "curse.maven:taczattributeadd-1393583:${taa_cf}"
+
+    // Fused Critical Core：只在实现内部使用；本库不做 jarJar（内嵌由下游模组负责），
+    // 因此关掉传递依赖，避免把它的依赖面带到下游。
+    implementation("com.xlxyvergil:fusedcrit-core-${minecraft_version}:${fusedcrit_version}") {
+        transitive = false
+    }
+
+    // JEI：只编译期用 API，运行期由玩家自行安装（mods.toml 里是 optional / CLIENT）
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        data {
+            data()
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+// runData 输出挂进资源源集，随 jar 打包（勿手动改 generated 文件）。
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// 只在 neoforge.mods.toml 上做占位符展开，其它资源文件原样复制。
+// 注意：expand 底层是 Groovy 模板引擎，会把它看到的任何“美元号+花括号”片段
+// 当作表达式求值——资源文件里出现非占位符的该类写法会让构建以模板解析失败报错。
+processResources {
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand project.properties
+    }
+}
+
+jar {
+    manifest {
+        attributes([
+                "Specification-Title"     : mod_id,
+                "Specification-Vendor"    : mod_authors,
+                "Specification-Version"   : "1",
+                "Implementation-Title"    : project.name,
+                "Implementation-Version"  : project.jar.archiveVersion,
+                "Implementation-Vendor"   : mod_authors,
+                "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        ])
+    }
+}

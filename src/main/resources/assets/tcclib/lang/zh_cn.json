@@ -1,0 +1,14 @@
+{
+  "tooltip.minecraft.rarity.common": "§7稀有度：§9常见",
+  "tooltip.minecraft.rarity.uncommon": "§7稀有度：§b罕见",
+  "tooltip.minecraft.rarity.rare": "§7稀有度：§6稀有",
+  "tooltip.minecraft.rarity.epic": "§7稀有度：§f传说",
+
+  "tooltip.tcclib.rarity.rift": "§7稀有度：§d裂罅",
+  "tooltip.tcclib.rarity.rift_legacy": "§7稀有度：§b星辉",
+
+  "attribute.name.tcclib.life_steal": "生命偷取",
+  "attribute.name.tcclib.life_steal.desc": "造成伤害时按比例转化为自身治疗",
+  "attribute.name.tcclib.overheal": "过量治疗",
+  "attribute.name.tcclib.overheal.desc": "造成伤害时按比例转化为伤害吸收，上限为最大生命的一半"
+}

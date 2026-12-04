@@ -1,0 +1,26 @@
+# Gradle / build output
+build/
+.gradle/
+out/
+bin/
+
+# Forge dev run dirs
+run/
+run-client/
+run-server/
+run-data/
+run-gametest/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+
+# logs & misc
+*.log
+logs/
