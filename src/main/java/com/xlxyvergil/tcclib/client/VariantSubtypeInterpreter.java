@@ -17,7 +17,7 @@ import javax.annotation.Nullable;
  *
  * <p><b>角色：</b>JEI 默认按「物品 + NBT 全等」区分 ingredent，这会让 26 个 id 的 156 个变体在
  * 配方页里变成 156 个互不相认的条目，且 NBT 里与变体无关的其它键（附魔、耐久）会把同一变体拆散。
- * 本解释器把「子类型」收敛成变体 id（含档位），无 NBT 的一律返回
+ * 本解释器把「子类型」收敛成变体 id，无 NBT 的一律返回
  * {@link IIngredientSubtypeInterpreter#NONE}（§13.10 第 3 条：无 NBT 的显示为同一条目）。</p>
  *
  * <p><b>实际核对的签名</b>（JEI 15.49.0.199，{@code jei-1.20.1-common-api}，javap）：</p>
@@ -47,9 +47,9 @@ public final class VariantSubtypeInterpreter implements IIngredientSubtypeInterp
      *
      * <p>规则：</p>
      * <ol>
-     *   <li>{@link VariantNbt#read(ItemStack)} 返回 {@code null}（无 NBT / 无 {@code tcc_variant} /
-     *       档位越界）→ {@link IIngredientSubtypeInterpreter#NONE}。</li>
-     *   <li>NBT 合法 → {@code 变体 id}，有档位时再拼 {@code #t1/#t2/#t3}。</li>
+     *   <li>{@link VariantNbt#read(ItemStack)} 返回 {@code null}（无 NBT / 无 {@code tcc_variant}）
+     *       → {@link IIngredientSubtypeInterpreter#NONE}。</li>
+     *   <li>NBT 合法 → {@code 变体 id}（不带任何后缀，档位属于内容模组自己的数据）。</li>
      *   <li>NBT 里的变体 id 在数据包里查不到定义时，仍用 NBT 里的原始 id 建键：
      *       宁可「未知变体各自成条」，也不要把两个不同的未知变体合并成一条。</li>
      * </ol>
@@ -64,11 +64,7 @@ public final class VariantSubtypeInterpreter implements IIngredientSubtypeInterp
             return IIngredientSubtypeInterpreter.NONE;
         }
         VariantDefinition definition = VariantDatapackSource.get(variant.variantId());
-        String base = definition != null ? definition.id().toString() : variant.variantId();
-        if (variant.tier() == VariantDefinition.Tier.NONE) {
-            return base;
-        }
-        return base + "#" + variant.tier().id();
+        return definition != null ? definition.id().toString() : variant.variantId();
     }
 
     /**

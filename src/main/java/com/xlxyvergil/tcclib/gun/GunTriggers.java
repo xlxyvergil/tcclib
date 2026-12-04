@@ -43,8 +43,15 @@ import java.util.List;
  * </ol>
  * <p>
  * <b>事件优先级契约：</b>本类订阅在 Forge 默认的 {@code NORMAL} 优先级，且回调在监听器内同步执行。
- * 因此「在 Post 里读开镜蓄力」这类状态读取必须 <b>早于</b> 蓄力清零逻辑（旧工程是
- * {@code RavenKeyAimHandler} 的 {@code LOWEST}），内容模组在 Post 上的读取监听器不得低于 NORMAL。
+ * 这<b>不是随手选的</b>：内容侧把「开镜蓄力清零」放在 {@code LOWEST}（旧工程是
+ * {@code RavenKeyAimHandler} 的 {@code onGunHurtPost/onGunKill}，两者都是 LOWEST），
+ * 而 {@code LOWEST} 已经是最后一档、无法再往后排。要让回调读到「本发尚未清零的蓄力」，
+ * 分发器就必须<b>早于</b>它——{@code NORMAL} 是这一档的落点。
+ * </p>
+ * <p>
+ * 由此推出对内容模组的约束：<b>在 {@code Post}/{@code Kill} 上读开镜蓄力、读待清零状态的处理器，
+ * 优先级不得低于 {@code NORMAL}</b>；只想观察最终结果（不读那些会被清零的状态）的处理器放
+ * {@code LOWEST} 与清零同档亦可，但若要保证顺序应显式指定而非依赖注册顺序。
  * </p>
  * <p>
  * 回调参数只用原版类型 + {@link ResourceLocation}（枪 id），不出现任何 {@code com.tacz.*} 类型，
@@ -139,7 +146,13 @@ public final class GunTriggers {
         }
     }
 
-    /** 非致死命中：TACZ 的 Post 事件。 */
+    /**
+     * 非致死命中：TACZ 的 Post 事件。
+     *
+     * <p>优先级固定 {@code LOWEST}：Post 的伤害已定值，本类只做分发，不做数值改写。
+     * 与内容模组自己直接订阅同事件的处理器保持同一档，避免"走本类分发比直接订阅更早"
+     * 这种隐式差异；回调里若产生新的伤害（溅射等），也是在这一档里产生。</p>
+     */
     @SubscribeEvent
     public static void onHurtByGunPost(EntityHurtByGunEvent.Post event) {
         if (event.getLogicalSide() != LogicalSide.SERVER) {
@@ -177,7 +190,12 @@ public final class GunTriggers {
         }
     }
 
-    /** 击杀：TACZ 的 Kill 事件（致死一击的唯一来源）。 */
+    /**
+     * 击杀：TACZ 的 Kill 事件（致死一击的唯一来源）。
+     *
+     * <p>优先级固定 {@code LOWEST}，理由同 {@link #onHurtByGunPost}：本类只分发、不改数值，
+     * 且要与内容模组直接订阅同事件的处理器处于同一档。</p>
+     */
     @SubscribeEvent
     public static void onKillByGun(EntityKillByGunEvent event) {
         if (event.getLogicalSide() != LogicalSide.SERVER) {

@@ -22,13 +22,15 @@ import java.util.List;
  * 自己的 26 个饰品 id，变体的差异全部来自物品 NBT（{@link VariantNbt}）与数据包定义
  * （{@link VariantDefinition}），类里<b>不注册任何具体物品</b>，也不引用任何内容模组的物品常量。</p>
  *
- * <p><b>三种数据状态的表现：</b></p>
+ * <p><b>数据状态的表现（无效即无效，不回落任何默认变体）：</b></p>
  * <ul>
- *   <li>没有 NBT / NBT 非法（{@link VariantNbt#read} 返回 {@code null}）：译名回落到
- *       {@link #getDescriptionId()}，不追加任何变体 tooltip，模型谓词取安全值 0
- *       （即 §13.10 第 2 条的「紫黑缺贴图」分支）。</li>
- *   <li>NBT 合法但数据包没有该变体定义：同上，按「无合法变体」降级，不会抛异常。</li>
- *   <li>两者都合法：译名、稀有度、槽位、tooltip 全部走定义。</li>
+ *   <li>没有 NBT / NBT 非法（{@link VariantNbt#read} 返回 {@code null}）或数据包查不到定义：
+ *       物品被视为<b>无效物品</b>——不可装备（{@link #canEquip} 返回 {@code false}）、
+ *       译名保留父类文本但整体染红、稀有度固定 {@link Rarity#COMMON}、
+ *       tooltip 追加 {@code tooltip.tcclib.invalid_variant} 红字、
+ *       不声明也不施加任何变体属性/副作用，模型谓词取安全值 0
+ *       （内容模组把根模型指向不存在的贴图即可渲染成「紫黑格」）。</li>
+ *   <li>NBT 与定义都合法：译名、稀有度、槽位、tooltip、属性全部走定义。</li>
  * </ul>
  *
  * <p><b>槽位：</b>变体写了 {@code slot} 时，只允许装进该栏位；没写时完全回落父类的标签机制
@@ -55,7 +57,7 @@ public class CurioVariantItem extends BaseCurioItem {
     /**
      * 取该物品栈上的变体定义。
      *
-     * <p>三步都过才算合法：{@link VariantNbt#read} 非 {@code null}（有 {@code tcc_variant} 且档位不越界）、
+     * <p>三步都过才算合法：{@link VariantNbt#read} 非 {@code null}（有 {@code tcc_variant} 且 id 非空）、
      * 变体 id 能在数据包里查到定义。任一步失败返回 {@code null}，调用方据此降级。</p>
      *
      * @param stack 目标物品；{@code null} 或空返回 {@code null}
@@ -80,7 +82,7 @@ public class CurioVariantItem extends BaseCurioItem {
 
     /**
      * 译名走变体定义的 {@link VariantDefinition#translationKey()}；
-     * 没有合法变体时走父类，即 {@code Component.translatable(getDescriptionId(stack))}。
+     * 没有合法变体时保留父类原始译名，<b>但整体染红</b>，让玩家一眼看出这件物品无效。
      *
      * <p>刻意<b>不覆写</b> {@code getDescriptionId()}：数据包重载、翻译键缺失时，
      * 保留原版回落链路比自造一套更稳。</p>
@@ -89,19 +91,25 @@ public class CurioVariantItem extends BaseCurioItem {
     public Component getName(ItemStack stack) {
         VariantDefinition definition = definitionOf(stack);
         if (definition == null) {
-            return super.getName(stack);
+            // 保留父类译名（不回退成原始键名），只加红色样式：无效物品必须一眼可辨
+            return super.getName(stack).copy().withStyle(ChatFormatting.RED);
         }
         return Component.translatable(definition.translationKey());
     }
 
     /**
-     * 稀有度：变体写了 {@code rarity} 且该稀有度已在 {@link LibRarities} 登记时用它，
-     * 否则回落原版逻辑（{@code Properties#rarity}，默认 {@link Rarity#COMMON}）。
+     * 稀有度：变体写了 {@code rarity} 且该稀有度已在 {@link LibRarities} 登记时用它；
+     * 没有合法变体时固定返回 {@link Rarity#COMMON}，<b>不回落父类</b>——
+     * 不给无效物品任何「看起来正常」的稀有度；有定义但没写稀有度时才回落原版逻辑
+     * （{@code Properties#rarity}，默认 {@link Rarity#COMMON}）。
      */
     @Override
     public Rarity getRarity(ItemStack stack) {
         VariantDefinition definition = definitionOf(stack);
-        if (definition != null && definition.rarityId() != null) {
+        if (definition == null) {
+            return Rarity.COMMON;
+        }
+        if (definition.rarityId() != null) {
             Rarity declared = LibRarities.get(definition.rarityId());
             if (declared != null) {
                 return declared;
@@ -117,6 +125,8 @@ public class CurioVariantItem extends BaseCurioItem {
         super.appendHoverText(stack, level, tooltip, flag);
         VariantDefinition definition = definitionOf(stack);
         if (definition == null) {
+            // 无效物品：父类 tooltip 已追加，这里只补一行红字说明数据缺失（不回退任何默认变体）
+            tooltip.add(Component.translatable("tooltip.tcclib.invalid_variant").withStyle(ChatFormatting.RED));
             return;
         }
         // 被铁砧改名 / 自定义名覆盖时，补一行变体原名，否则玩家无法分辨手里是哪件变体
@@ -139,17 +149,21 @@ public class CurioVariantItem extends BaseCurioItem {
     // ------------------------------------------------------------------ 槽位
 
     /**
-     * 变体声明了 {@code slot} 时，要求当前栏位标识与其一致，之后仍走父类的完整检查
-     * （标签白名单、同物品只许一件、互斥表）。
+     * 没有合法变体定义时<b>直接返回 {@code false}</b>：裸物品（无 NBT / NBT 非法 / 数据包查不到定义）
+     * 视为无效物品，绝不允许装备，也不回落到父类的那套检查。
      *
-     * <p>父类的 {@code isAllowedInSlot} 是 {@code static}，无法覆写，所以这里做「前置与运算」，
-     * 而不是替换槽位判断。变体没写 {@code slot} 时行为与父类完全一致。</p>
+     * <p>变体声明了 {@code slot} 时，要求当前栏位标识与其一致，之后仍走父类的完整检查
+     * （标签白名单、同物品只许一件、互斥表）。父类的 {@code isAllowedInSlot} 是 {@code static}，
+     * 无法覆写，所以这里做「前置与运算」，而不是替换槽位判断。</p>
      */
     @Override
     public boolean canEquip(SlotContext slotContext, ItemStack stack) {
         VariantDefinition definition = definitionOf(stack);
-        if (definition != null && definition.slot() != null
-                && !definition.slot().equals(slotContext.identifier())) {
+        // 无效物品必须装不上去：这是「无变体 = 无效」语义的核心，不允许任何父类回落
+        if (definition == null) {
+            return false;
+        }
+        if (definition.slot() != null && !definition.slot().equals(slotContext.identifier())) {
             return false;
         }
         return super.canEquip(slotContext, stack);
@@ -166,6 +180,7 @@ public class CurioVariantItem extends BaseCurioItem {
     @Override
     protected void declareModifiers(LivingEntity entity, ItemStack stack) {
         VariantDefinition definition = definitionOf(stack);
+        // 刻意：无效物品既不声明任何修饰符，也不走内容侧的声明钩子
         if (definition == null) {
             return;
         }
@@ -192,6 +207,7 @@ public class CurioVariantItem extends BaseCurioItem {
     @Override
     protected void applySideEffects(LivingEntity entity, ItemStack stack) {
         VariantDefinition definition = definitionOf(stack);
+        // 刻意：无效物品不得施加任何修饰符，也不调用任何内容侧副作用钩子
         if (definition == null) {
             return;
         }

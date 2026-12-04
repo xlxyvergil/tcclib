@@ -9,6 +9,8 @@
 
   "tooltip.tcclib.bound": "使用后，需要拥有崩坏结晶，才可卸下。",
 
+  "tooltip.tcclib.invalid_variant": "数据缺失，此物品无效",
+
   "attribute.name.tcclib.life_steal": "生命偷取",
   "attribute.name.tcclib.life_steal.desc": "造成伤害时按比例转化为自身治疗",
   "attribute.name.tcclib.overheal": "过量治疗",

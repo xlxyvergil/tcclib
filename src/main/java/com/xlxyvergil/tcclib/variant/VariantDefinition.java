@@ -24,8 +24,8 @@ import java.util.Objects;
  * 由调用方（{@link VariantDatapackSource}）跳过该条并记日志。判定细则：</p>
  * <ul>
  *   <li><b>结构化字段</b>（{@code series} 缺失/为空、{@code attributes} 不是对象）→ 整条 {@code null}。</li>
- *   <li><b>决定行为的数值/枚举字段</b>（{@code tier}、{@code modelPredicateValue}）非法 → 整条 {@code null}；
- *       写错的档位或谓词值会直接导致错误的模型/属性，宁可整条不生效。</li>
+ *   <li><b>决定行为的数值字段</b>（{@code modelPredicateValue}）非法 → 整条 {@code null}；
+ *       写错的谓词值会直接导致错误的模型/属性，宁可整条不生效。</li>
  *   <li><b>纯元数据 id</b>（{@code rarity}、{@code icon}、{@code slot}、{@code evolutionTarget}）写坏
  *       → 只丢弃该字段并 warn，变体本身仍生效。</li>
  *   <li>{@code attributes} 里的单条写坏 → 只丢弃该条并 warn（与 {@code RivenPoolManager} 逐条跳过一致）。</li>
@@ -39,7 +39,6 @@ public final class VariantDefinition {
 
     private final ResourceLocation id;
     private final String series;
-    private final Tier tier;
     private final String translationKey;
     @Nullable
     private final ResourceLocation rarityId;
@@ -52,13 +51,12 @@ public final class VariantDefinition {
     private final float modelPredicateValue;
     private final Map<ResourceLocation, Double> attributes;
 
-    private VariantDefinition(ResourceLocation id, String series, Tier tier, String translationKey,
+    private VariantDefinition(ResourceLocation id, String series, String translationKey,
                               @Nullable ResourceLocation rarityId, @Nullable ResourceLocation icon,
                               @Nullable String slot, @Nullable String evolutionTarget,
                               float modelPredicateValue, Map<ResourceLocation, Double> attributes) {
         this.id = id;
         this.series = series;
-        this.tier = tier;
         this.translationKey = translationKey;
         this.rarityId = rarityId;
         this.icon = icon;
@@ -96,22 +94,6 @@ public final class VariantDefinition {
         if (series.isEmpty()) {
             Tcclib.LOGGER.warn("变体定义 {} 的 series 为空，已跳过", id);
             return null;
-        }
-
-        // tier：缺省/0 = NONE（终章两件本来就只有一档）；越界或非数字 = 非法
-        Tier tier = Tier.NONE;
-        JsonElement tierElement = json.get("tier");
-        if (tierElement != null && !tierElement.isJsonNull()) {
-            if (!isNumber(tierElement)) {
-                Tcclib.LOGGER.warn("变体定义 {} 的 tier 不是数字（{}），已跳过", id, tierElement);
-                return null;
-            }
-            Tier parsedTier = Tier.byNbtValue(tierElement.getAsInt());
-            if (parsedTier == null) {
-                Tcclib.LOGGER.warn("变体定义 {} 的 tier 超出 0~3（{}），已跳过", id, tierElement);
-                return null;
-            }
-            tier = parsedTier;
         }
 
         // modelPredicateValue：缺省 0；非数字或 NaN/Infinity = 非法
@@ -170,7 +152,7 @@ public final class VariantDefinition {
             }
         }
 
-        return new VariantDefinition(id, series, tier, translationKey, rarityId, icon, slot,
+        return new VariantDefinition(id, series, translationKey, rarityId, icon, slot,
                 evolutionTarget, modelPredicateValue, attributes);
     }
 
@@ -191,12 +173,9 @@ public final class VariantDefinition {
         return this.series;
     }
 
-    /** 档位；JSON 未写 tier 时为 {@link Tier#NONE}。 */
-    public Tier tier() {
-        return this.tier;
-    }
-
-    /** 显示名语言键，JSON 未写时兜底为 {@code item.<namespace>.<path>}。 */
+    /**
+     * 显示名语言键，JSON 未写时兜底为 {@code item.<namespace>.<path>}。
+     */
     public String translationKey() {
         return this.translationKey;
     }
@@ -251,14 +230,9 @@ public final class VariantDefinition {
         return this.attributes.get(attributeId);
     }
 
-    /** 该变体是否声明了档位（非 {@link Tier#NONE}）。 */
-    public boolean isTiered() {
-        return this.tier != Tier.NONE;
-    }
-
     @Override
     public String toString() {
-        return "VariantDefinition[" + this.id + ", series=" + this.series + ", tier=" + this.tier.id() + "]";
+        return "VariantDefinition[" + this.id + ", series=" + this.series + "]";
     }
 
     // ------------------------------------------------------------------ 小工具
@@ -307,60 +281,5 @@ public final class VariantDefinition {
             return null;
         }
         return ResourceLocation.tryParse(raw.indexOf(':') >= 0 ? raw : defaultNamespace + ":" + raw);
-    }
-
-    /**
-     * 档位：{@code T1}/{@code T2}/{@code T3} 对应 NBT 的 1/2/3，{@link #NONE} 对应「没有档位」
-     * （终章两件、以及 riven 这类不走档位的变体）。
-     */
-    public enum Tier {
-
-        NONE(0, "none"),
-        T1(1, "t1"),
-        T2(2, "t2"),
-        T3(3, "t3");
-
-        private final int nbtValue;
-        private final String id;
-
-        Tier(int nbtValue, String id) {
-            this.nbtValue = nbtValue;
-            this.id = id;
-        }
-
-        /** NBT/JSON 里的整数值：1~3，{@link #NONE} 为 0。 */
-        public int nbtValue() {
-            return this.nbtValue;
-        }
-
-        /** 小写短名（{@code t1} / {@code none}），用于语言键与日志。 */
-        public String id() {
-            return this.id;
-        }
-
-        /** 整数值转档位；0 是 {@link #NONE}，超出 0~3 返回 {@code null}（由调用方判非法）。 */
-        @Nullable
-        public static Tier byNbtValue(int value) {
-            for (Tier tier : values()) {
-                if (tier.nbtValue == value) {
-                    return tier;
-                }
-            }
-            return null;
-        }
-
-        /** 短名转档位；未知返回 {@code null}。 */
-        @Nullable
-        public static Tier byId(@Nullable String id) {
-            if (id == null) {
-                return null;
-            }
-            for (Tier tier : values()) {
-                if (tier.id.equalsIgnoreCase(id)) {
-                    return tier;
-                }
-            }
-            return null;
-        }
     }
 }

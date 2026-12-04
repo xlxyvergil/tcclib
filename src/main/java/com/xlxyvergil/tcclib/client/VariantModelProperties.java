@@ -22,6 +22,12 @@ import javax.annotation.Nullable;
  *
  * <p><b>调用时机：</b>必须在模型烘焙之前，惯例是在 {@code FMLClientSetupEvent#enqueueWork} 里
  * 调用；早于物品注册表冻结、晚于模型烘焙都会导致谓词不生效。</p>
+ *
+ * <p><b>无效变体的模型表现：</b>没有变体 NBT、NBT 非法、或数据包查不到定义时，
+ * 谓词读取函数一律返回 {@link VariantPredicateRegistry#DEFAULT_VALUE}（{@code 0.0F}）。
+ * 因此内容模组只要把根模型（没有 {@code overrides} 命中时使用的那份）指向一个不存在的贴图，
+ * 无效物品就会渲染成紫黑「缺贴图」格，与 TACZ 对无效枪械的处理一致——
+ * 本库不提供任何默认变体贴图。</p>
  */
 @OnlyIn(Dist.CLIENT)
 public final class VariantModelProperties {

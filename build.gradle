@@ -160,3 +160,40 @@ jar {
     }
     finalizedBy 'reobfJar'
 }
+
+// ——— 发布：向下游提供 official 映射（dev）jar ———
+// 注意：jar 任务被 reobfJar finalize，build/libs 下的产物会被原地改写成 SRG 名
+// （实测 BaseCurioItem 里是 m_41386_ 而不是 canBeHurtBy），因此不能直接发布 tasks.jar。
+// devJar 用同一份 sourceSets.main.output 重新打包，内容等价于 reobf 之前的 jar。
+tasks.register('devJar', Jar) {
+    group = 'build'
+    description = 'official 映射（dev）jar，供下游编译期引用'
+    archiveFileName = "${archivesBaseName}-${project.version}.jar"
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+    from sourceSets.main.output
+    // Mixin AP 的 refmap 落在 build/tmp/compileJava，jar 任务由 mixin 插件挂载，这里显式带上
+    from(layout.buildDirectory.dir('tmp/compileJava')) { include '*.refmap.json' }
+    manifest {
+        attributes([
+            "Specification-Title": mod_id,
+            "Implementation-Version": project.version,
+            "MixinConfigs": "META-INF/tcclib.mixins.json",
+        ])
+    }
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            // 与 fusedcrit-core 一致：groupId 用组织名，artifactId 带 MC 版本，版本号取 gradle.properties
+            groupId = 'com.xlxyvergil'
+            artifactId = "tcclib-${minecraft_version}"
+            version = mod_version
+            // 主构件 = dev（official 名）jar，绝不是 reobfJar 的 SRG jar
+            artifact tasks.named('devJar')
+        }
+    }
+    repositories {
+        mavenLocal()
+    }
+}
