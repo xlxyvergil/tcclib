@@ -35,7 +35,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  * }</pre>
  *
  * <p><b>格式化一致性</b>：{@code modifier*} 全部委托 {@link BaseCurioItem#formatModifierTooltip}，
- * 输出的字节与旧实现完全相同（{@code attributeslib.modifier.plus}/{@code .take} 两个键，
+ * 输出的字节与旧实现完全相同（{@code tooltip.tcclib.modifier.plus}/{@code .take} 两个键，
  * 负数取绝对值），迁移后 tooltip 不会静默变样。</p>
  */
 @OnlyIn(Dist.CLIENT)

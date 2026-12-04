@@ -11,6 +11,9 @@
 
   "tooltip.tcclib.invalid_variant": "Invalid item: variant data missing",
 
+  "tooltip.tcclib.modifier.plus": "+%s %s",
+  "tooltip.tcclib.modifier.take": "-%s %s",
+
   "attribute.name.tcclib.life_steal": "Life Steal",
   "attribute.name.tcclib.life_steal.desc": "Percentage of damage dealt converted to healing",
   "attribute.name.tcclib.overheal": "Overheal",
