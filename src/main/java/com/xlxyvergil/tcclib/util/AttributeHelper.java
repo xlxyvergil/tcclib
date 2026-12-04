@@ -178,6 +178,17 @@ public class AttributeHelper {
         return entity.getAttributes().getInstance(attribute);
     }
 
+    /**
+     * 施加（或登记）一条属性修饰符。
+     *
+     * <p>本库的属性声明是两段式的：收集模式下只登记，由
+     * {@code BaseCurioItem.applyDeclaredEffects} 统一写入实体。条件不满足时子类<b>直接提前
+     * {@code return}</b> 或声明中性值（0.0）都可以：基类持有「上一轮已应用集合」，
+     * 本轮没声明到的旧 UUID 会在写入前被差集撤销，不会残留在实体上；
+     * 子类不需要在每一轮把所有属性都声明一遍。</p>
+     *
+     * <p>收集模式下不做幂等短路——面板/工具提示依赖完整声明，缺项会直接丢来源图标。</p>
+     */
     public static void applyModifier(LivingEntity entity, Attribute attribute, double value, UUID uuid, String name, AttributeModifier.Operation operation) {
         AttributeInstance instance = getInstance(entity, attribute);
 
@@ -200,7 +211,8 @@ public class AttributeHelper {
     }
 
     public static void removeModifier(LivingEntity entity, Attribute attribute, UUID uuid) {
-        // 收集模式下「移除」没有意义：整份声明会被整体替换。
+        // 收集模式下「移除」是空操作：本轮整份声明稍后统一替换，
+        // 上一轮多出来的 UUID 由 BaseCurioItem 的差集撤销负责，不在这里处理。
         if (isCollecting()) {
             return;
         }
