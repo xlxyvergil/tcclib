@@ -11,9 +11,11 @@ import com.xlxyvergil.tcclib.util.LibEffectGuard;
 import com.xlxyvergil.tcclib.util.TabFillingRegistry;
 import com.xlxyvergil.tcclib.variant.VariantDatapackSource;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
@@ -64,6 +66,12 @@ public class Tcclib {
         // 变体定义加载：AddReloadListenerEvent 不在 mod 总线上（未实现 IModBusEvent），必须挂 game bus
         MinecraftForge.EVENT_BUS.addListener(
                 (AddReloadListenerEvent event) -> VariantDatapackSource.onAddReloadListener(event));
+
+        // 变体定义的客户端接收端：只注册「断开连接就清表」。
+        // 这里刻意不注册 PlayerLoggedInEvent 之类的自动广播——变体是内容模组的数据，
+        // 由它们自己在 OnDatapackSyncEvent 里调 VariantSync.onDatapackSync / broadcast。
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> com.xlxyvergil.tcclib.client.VariantSyncClient::install);
 
         // 创造页填充：BuildCreativeModeTabContentsEvent 在 mod 总线上触发（仅客户端）
         modBus.register(TabFillingRegistry.class);

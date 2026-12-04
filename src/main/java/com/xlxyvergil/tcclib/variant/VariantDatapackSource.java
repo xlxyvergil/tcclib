@@ -109,6 +109,39 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
     private volatile Map<String, List<VariantDefinition>> variantsBySeries = Collections.emptyMap();
 
     /**
+     * 本源的原始 JSON：id → 文件内容（只收解析成功的条目）。
+     *
+     * <p>同步包发的是<b>文件原文</b>而不是解析后的字段：变体定义可以是内容模组的子类
+     * （例如 xlvb 带 {@code tier} 的 {@code XlBoundVariantDefinition}），库内解析再序列化会丢掉私有字段。
+     * 客户端拿到原文后用同一个 {@link #definitionFactory} 重建，一条都不丢。</p>
+     */
+    private volatile Map<ResourceLocation, JsonObject> rawById = Collections.emptyMap();
+
+    /**
+     * 客户端覆盖层：服务端下发的变体（id → 定义）。
+     *
+     * <p>只存在于物理客户端；专用服务器上恒为空。多人联机时客户端<b>不会</b>触发
+     * {@link AddReloadListenerEvent}，所以本类自己的 {@code variantsById} 在客户端是空的——
+     * 这张覆盖层是变体能否被 {@link #get(ResourceLocation)} / {@link #all()} / {@link #bySeries(String)}
+     * 命中的唯一来源。</p>
+     *
+     * <p><b>线程模型：</b>写端（客户端主线程，见 {@code VariantSyncClient}）在
+     * {@link #SYNCED_LOCK} 内整体替换引用；读端（渲染线程上的模型谓词、tooltip）直接读 volatile 引用，
+     * 不加锁，也不会读到「换了一半」的表。</p>
+     */
+    private static volatile Map<ResourceLocation, VariantDefinition> syncedById = Collections.emptyMap();
+
+    /** 覆盖层的写锁；只保护写入，不参与读取。 */
+    private static final Object SYNCED_LOCK = new Object();
+
+    /**
+     * 覆盖层的总条数上限（防御畸形包：逐包合并时不能让客户端无限分配）。
+     *
+     * <p>74 条变体留了约 900 倍余量；正常内容模组永远碰不到。</p>
+     */
+    private static final int MAX_SYNCED_ENTRIES = 65536;
+
+    /**
      * 用指定目录名构造加载器。
      *
      * @param directory 数据包内目录名（如 {@code curio_variants}），不带命名空间与 {@code .json}
@@ -149,6 +182,8 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
                          ProfilerFiller profiler) {
         // TreeMap 保证按 id 排序，日志与 bySeries 的顺序在多次重载间稳定
         Map<ResourceLocation, VariantDefinition> byId = new LinkedHashMap<>();
+        // 原始 JSON 与 byId 同步收集：只保留解析成功的条目，同步包绝不下发服务端自己都拒收的定义
+        Map<ResourceLocation, JsonObject> byRawJson = new LinkedHashMap<>();
         for (Map.Entry<ResourceLocation, JsonElement> entry : new TreeMap<>(objects).entrySet()) {
             ResourceLocation id = entry.getKey();
             try {
@@ -157,11 +192,12 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
                     Tcclib.LOGGER.warn("变体定义 {} 不是 JSON 对象，已跳过", id);
                     continue;
                 }
-                VariantDefinition definition = definitionFactory.create(id, element.getAsJsonObject());
+                VariantDefinition definition = parseDefinition(id, element.getAsJsonObject());
                 if (definition == null) {
                     // fromJson 内部已记 warn，这里不重复刷日志
                     continue;
                 }
+                byRawJson.put(id, element.getAsJsonObject());
                 VariantDefinition previous = byId.put(id, definition);
                 if (previous != null) {
                     Tcclib.LOGGER.warn("变体 id {} 重复定义，后读取的覆盖先读取的", id);
@@ -183,6 +219,7 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
 
         this.variantsById = Collections.unmodifiableMap(byId);
         this.variantsBySeries = Collections.unmodifiableMap(frozenBySeries);
+        this.rawById = Collections.unmodifiableMap(byRawJson);
         // 必填字段改为强制后，rejected 必须能被一眼看到：有拒绝就升级为 warn，避免"变体莫名消失"却查不到原因
         int rejected = objects.size() - byId.size();
         if (rejected > 0) {
@@ -220,6 +257,131 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
         return this.variantsBySeries.getOrDefault(series, List.of());
     }
 
+    // ------------------------------------------------------------------ 服务端快照 / 客户端覆盖层
+
+    /**
+     * 某命名空间下全部变体的<b>原始 JSON</b>（按 id 排序，不可变）。
+     *
+     * <p>同步包要发的是文件原文而不是解析后的字段，所以这里回的是 {@link #rawById}。
+     * 只收 {@code id.getNamespace()} 与参数相同的条目——命名空间是「这数据归谁」的声明，
+     * 内容模组只该发自己的那份，库不替任何模组扩大范围。</p>
+     *
+     * @param namespace 命名空间（如 {@code xlvergilbaubles}）；{@code null} / 空返回空表
+     */
+    public static Map<ResourceLocation, JsonObject> rawSnapshot(@Nullable String namespace) {
+        if (namespace == null || namespace.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<ResourceLocation, JsonObject> snapshot = new TreeMap<>();
+        for (VariantDatapackSource source : SOURCES) {
+            for (Map.Entry<ResourceLocation, JsonObject> entry : source.rawById.entrySet()) {
+                if (namespace.equals(entry.getKey().getNamespace())) {
+                    snapshot.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+        return Collections.unmodifiableMap(snapshot);
+    }
+
+    /**
+     * 用装载工厂解析一份变体 JSON。
+     *
+     * <p>服务端沿用 {@code apply} 的路径，客户端重建同步包时也走这里——两端同一个
+     * {@link #definitionFactory}，子类（如 xlvb 带 {@code tier} 的定义）在客户端才不会退化成基类。</p>
+     *
+     * @return 解析结果；失败或工厂抛异常时返回 {@code null}，绝不抛出
+     */
+    @Nullable
+    public static VariantDefinition parseDefinition(@Nullable ResourceLocation id, @Nullable JsonObject json) {
+        if (id == null || json == null) {
+            return null;
+        }
+        try {
+            return definitionFactory.create(id, json);
+        } catch (RuntimeException exception) {
+            Tcclib.LOGGER.warn("变体定义 {} 解析时发生异常，已跳过：{}", id, exception.toString());
+            return null;
+        }
+    }
+
+    /**
+     * 把某个命名空间的一批定义并入客户端覆盖层：
+     * <b>同 id 覆盖、同命名空间的旧条目先清掉、其它命名空间原样保留</b>。
+     *
+     * <p>为什么不是整表替换：多个内容模组各发各的，整表替换会让后发的把先发的抹掉。
+     * 为什么同命名空间要「先清后并」：重新下发时已经删除的变体不能残留成幽灵定义。</p>
+     *
+     * @return 合并后该命名空间在覆盖层里的条数（日志用，0 也是合法结果）
+     */
+    public static int mergeSynced(@Nullable String namespace, @Nullable Map<ResourceLocation, VariantDefinition> definitions) {
+        if (namespace == null || namespace.isEmpty() || definitions == null) {
+            return syncedCount(namespace);
+        }
+        synchronized (SYNCED_LOCK) {
+            Map<ResourceLocation, VariantDefinition> merged = new TreeMap<>();
+            for (Map.Entry<ResourceLocation, VariantDefinition> entry : syncedById.entrySet()) {
+                if (!namespace.equals(entry.getKey().getNamespace())) {
+                    merged.put(entry.getKey(), entry.getValue());
+                }
+            }
+            for (Map.Entry<ResourceLocation, VariantDefinition> entry : definitions.entrySet()) {
+                // 只收本命名空间的条目：单个包被伪造也不能往里塞别人的变体
+                if (namespace.equals(entry.getKey().getNamespace())) {
+                    merged.put(entry.getKey(), entry.getValue());
+                }
+            }
+            if (merged.size() > MAX_SYNCED_ENTRIES) {
+                Tcclib.LOGGER.warn("客户端变体覆盖层将超过 {} 条上限，拒绝本次合并（namespace={}）",
+                        MAX_SYNCED_ENTRIES, namespace);
+                return syncedCount(namespace);
+            }
+            syncedById = Collections.unmodifiableMap(merged);
+        }
+        return syncedCount(namespace);
+    }
+
+    /** 某个命名空间当前在覆盖层里的条数；{@code null} / 空返回 0。 */
+    public static int syncedCount(@Nullable String namespace) {
+        if (namespace == null || namespace.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        for (ResourceLocation id : syncedById.keySet()) {
+            if (namespace.equals(id.getNamespace())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** 清掉某个命名空间的覆盖层（重新下发前复位）；其它命名空间不受影响。 */
+    public static void clearSyncedNamespace(@Nullable String namespace) {
+        if (namespace == null || namespace.isEmpty()) {
+            return;
+        }
+        synchronized (SYNCED_LOCK) {
+            Map<ResourceLocation, VariantDefinition> kept = new TreeMap<>();
+            for (Map.Entry<ResourceLocation, VariantDefinition> entry : syncedById.entrySet()) {
+                if (!namespace.equals(entry.getKey().getNamespace())) {
+                    kept.put(entry.getKey(), entry.getValue());
+                }
+            }
+            syncedById = Collections.unmodifiableMap(kept);
+        }
+    }
+
+    /** 清空整张覆盖层；客户端断开连接时调用（换服后旧服的定义不能带进新服）。 */
+    public static void clearSynced() {
+        synchronized (SYNCED_LOCK) {
+            syncedById = Collections.emptyMap();
+        }
+    }
+
+    /** 覆盖层当前内容的只读快照（日志与测试用；生产读取请走 {@link #get} / {@link #all}）。 */
+    public static Map<ResourceLocation, VariantDefinition> synced() {
+        return syncedById;
+    }
+
     // ------------------------------------------------------------------ 静态查询（跨源合并）
 
     /**
@@ -229,6 +391,8 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
      * 在所有源里按 path 匹配——命中唯一才返回，多义时 warn 并返回 {@code null}
      * （因为 {@code ResourceLocation.tryParse("zhuhuo_3")} 会把它当成 {@code minecraft:zhuhuo_3}，
      * 静默错配比返回 null 更糟）。</p>
+     *
+     * <p>客户端覆盖层（服务端下发的定义）与本地数据源一起参与匹配。</p>
      */
     @Nullable
     public static VariantDefinition get(@Nullable String variantId) {
@@ -243,28 +407,49 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
             ResourceLocation id = ResourceLocation.tryParse(trimmed);
             return id == null ? null : get(id);
         }
-        VariantDefinition match = null;
-        for (VariantDatapackSource source : SOURCES) {
-            for (VariantDefinition definition : source.variantsById.values()) {
-                if (!definition.id().getPath().equals(trimmed)) {
-                    continue;
-                }
-                if (match != null && !match.id().equals(definition.id())) {
-                    Tcclib.LOGGER.warn("变体 id '{}' 有多个命名空间下的同名定义（{} 与 {}），请写全 id",
-                            trimmed, match.id(), definition.id());
-                    return null;
-                }
-                match = definition;
+        List<VariantDefinition> matches = collectByPath(trimmed);
+        if (matches.isEmpty()) {
+            return null;
+        }
+        VariantDefinition first = matches.get(0);
+        for (int index = 1; index < matches.size(); index++) {
+            VariantDefinition other = matches.get(index);
+            if (!first.id().equals(other.id())) {
+                Tcclib.LOGGER.warn("变体 id '{}' 有多个命名空间下的同名定义（{} 与 {}），请写全 id",
+                        trimmed, first.id(), other.id());
+                return null;
             }
         }
-        return match;
+        return first;
     }
 
-    /** 按变体 id 查询（精确匹配）。 */
+    /** 无命名空间 id 的候选收集：本地数据源 + 客户端覆盖层。 */
+    private static List<VariantDefinition> collectByPath(String path) {
+        List<VariantDefinition> matches = new ArrayList<>(2);
+        for (VariantDatapackSource source : SOURCES) {
+            for (VariantDefinition definition : source.variantsById.values()) {
+                if (definition.id().getPath().equals(path)) {
+                    matches.add(definition);
+                }
+            }
+        }
+        for (VariantDefinition definition : syncedById.values()) {
+            if (definition.id().getPath().equals(path)) {
+                matches.add(definition);
+            }
+        }
+        return matches;
+    }
+
+    /** 按变体 id 查询（精确匹配）。服务端下发的定义优先于本地资源里的同 id 定义。 */
     @Nullable
     public static VariantDefinition get(@Nullable ResourceLocation variantId) {
         if (variantId == null) {
             return null;
+        }
+        VariantDefinition synced = syncedById.get(variantId);
+        if (synced != null) {
+            return synced;
         }
         for (VariantDatapackSource source : SOURCES) {
             VariantDefinition definition = source.variantsById.get(variantId);
@@ -275,16 +460,18 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
         return null;
     }
 
-    /** 全部变体（跨源合并，不可变，按 id 排序）。 */
+    /** 全部变体（跨源合并 + 客户端覆盖层，不可变，按 id 排序）。 */
     public static Map<ResourceLocation, VariantDefinition> all() {
         Map<ResourceLocation, VariantDefinition> merged = new TreeMap<>();
         for (VariantDatapackSource source : SOURCES) {
             merged.putAll(source.variantsById);
         }
+        // 覆盖层放最后：同 id 时以服务端下发的为准
+        merged.putAll(syncedById);
         return Collections.unmodifiableMap(merged);
     }
 
-    /** 某系列的全部变体（跨源合并，不可变，按 id 排序；无此系列返回空列表）。 */
+    /** 某系列的全部变体（跨源合并 + 客户端覆盖层，不可变，按 id 排序；无此系列返回空列表）。 */
     public static List<VariantDefinition> bySeries(@Nullable String series) {
         if (series == null || series.isEmpty()) {
             return List.of();
@@ -292,6 +479,11 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
         Map<ResourceLocation, VariantDefinition> merged = new TreeMap<>();
         for (VariantDatapackSource source : SOURCES) {
             for (VariantDefinition definition : source.variantsBySeries.getOrDefault(series, List.of())) {
+                merged.put(definition.id(), definition);
+            }
+        }
+        for (VariantDefinition definition : syncedById.values()) {
+            if (definition.series().equals(series)) {
                 merged.put(definition.id(), definition);
             }
         }
