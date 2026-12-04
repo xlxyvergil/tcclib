@@ -156,6 +156,10 @@ jar {
             "Implementation-Version": project.version,
             // 与 mixin { config } 里的配置名逐字一致：加载器按这个清单项去找 mixin 配置
             "MixinConfigs": "META-INF/tcclib.mixins.json",
+            // 作为 jarJar 内嵌件（嵌套 jar）时，Forge 的 JarJar 文件系统要按模块名挂载它；
+            // 没有这一项只能靠文件名推断，嵌套 jar 会被推断成非法模块名而加载失败。
+            // 与 fusedcrit-core 的写法同风格。
+            "Automatic-Module-Name": "com.xlxyvergil.tcclib",
         ])
     }
     finalizedBy 'reobfJar'
@@ -178,6 +182,7 @@ tasks.register('devJar', Jar) {
             "Specification-Title": mod_id,
             "Implementation-Version": project.version,
             "MixinConfigs": "META-INF/tcclib.mixins.json",
+            "Automatic-Module-Name": "com.xlxyvergil.tcclib",
         ])
     }
 }
@@ -189,8 +194,21 @@ publishing {
             groupId = 'com.xlxyvergil'
             artifactId = "tcclib-${minecraft_version}"
             version = mod_version
-            // 主构件 = dev（official 名）jar，绝不是 reobfJar 的 SRG jar
+            // 主构件 = dev（official 名）jar：下游 tcc / xlvergilbaubles 都直接引用它做
+            // 编译与 dev 类路径（tcc/build.gradle 明确写了「不要再 fg.deobf」），不能动。
             artifact tasks.named('devJar')
+        }
+        // 生产构件（artifactId 带 -prod）：给下游用 jarJar 内嵌进出口 jar 用。
+        // 为什么不用 classifier：FG6 的 jarJar.ranged() 内部要写版本约束，而 Gradle 禁止
+        // 对带 artifact 信息的依赖加属性/约束（"Cannot add attributes or capabilities on a
+        // dependency that specifies artifacts or configuration information"），
+        // 所以生产 jar 换一个 artifactId 单独发布，主构件布局保持不变。
+        // 内容 = reobf 后的 SRG 生产 jar（jar 任务被 reobfJar 原地改写）。
+        mavenProd(MavenPublication) {
+            groupId = 'com.xlxyvergil'
+            artifactId = "tcclib-${minecraft_version}-prod"
+            version = mod_version
+            artifact tasks.named('jar')
         }
     }
     repositories {
