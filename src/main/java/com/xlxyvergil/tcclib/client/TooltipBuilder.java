@@ -154,7 +154,7 @@ public final class TooltipBuilder {
         return modifier(value, valueFormat, attributeLangKey, DEFAULT_MODIFIER_COLOR);
     }
 
-    /** 一条属性行（指定颜色；传 {@code null} 表示不套颜色，保留 {@code attributeslib} 自带的样式）。 */
+    /** 一条属性行（指定颜色；传 {@code null} 表示不套颜色，保留组件默认样式）。 */
     public TooltipBuilder modifier(double value, String valueFormat, String attributeLangKey, @Nullable ChatFormatting color) {
         if (isDone() || valueFormat == null || attributeLangKey == null) {
             return this;
