@@ -2,6 +2,7 @@ package com.xlxyvergil.tcclib.variant;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.xlxyvergil.tcclib.Tcclib;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -52,6 +53,49 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
 
     /** 所有已登记的加载源（通常只有 {@link #INSTANCE}）。 */
     private static final List<VariantDatapackSource> SOURCES = new CopyOnWriteArrayList<>();
+
+    /**
+     * 变体定义的构造方式，默认 {@link VariantDefinition#fromJson}。
+     *
+     * <p><b>这是给内容模组的扩展点</b>：内容模组若需要在变体 JSON 里放私有字段
+     * （例如 xlvb 的「档位」{@code tier}），应当<b>继承 {@link VariantDefinition}</b>，
+     * 自己解析私有字段，然后在 {@code @Mod} 构造器里把工厂换掉：</p>
+     * <pre>
+     * VariantDatapackSource.setDefinitionFactory(XlBoundVariantDefinition::parse);
+     * </pre>
+     * <p>共用库不认识这些私有字段，也不为它们保留通用容器。</p>
+     */
+    @FunctionalInterface
+    public interface DefinitionFactory {
+        /**
+         * @param id   变体 id（文件路径）
+         * @param json 文件内容（保证是 JSON 对象）
+         * @return 解析结果；非法返回 {@code null}（调用方跳过该条）
+         */
+        @Nullable
+        VariantDefinition create(ResourceLocation id, JsonObject json);
+    }
+
+    private static volatile DefinitionFactory definitionFactory = VariantDefinition::fromJson;
+
+    /** 是否已被内容模组替换过（只用于在重复替换时提示，不影响行为）。 */
+    private static volatile boolean factoryReplaced;
+
+    /**
+     * 替换变体定义的构造方式（见 {@link DefinitionFactory}）。
+     *
+     * <p>必须在数据包重载<b>之前</b>调用，即内容模组的 {@code @Mod} 构造器里。多次调用以最后一次为准。</p>
+     */
+    public static void setDefinitionFactory(DefinitionFactory factory) {
+        if (factory == null) {
+            return;
+        }
+        if (factoryReplaced) {
+            Tcclib.LOGGER.warn("变体定义工厂被重复替换，以最后一次为准");
+        }
+        definitionFactory = factory;
+        factoryReplaced = true;
+    }
 
     // 静态初始化顺序：SOURCES 必须先于 INSTANCE 完成初始化，register(INSTANCE) 才不是在写 null
     static {
@@ -108,7 +152,12 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
         for (Map.Entry<ResourceLocation, JsonElement> entry : new TreeMap<>(objects).entrySet()) {
             ResourceLocation id = entry.getKey();
             try {
-                VariantDefinition definition = VariantDefinition.fromJson(id, entry.getValue());
+                JsonElement element = entry.getValue();
+                if (element == null || !element.isJsonObject()) {
+                    Tcclib.LOGGER.warn("变体定义 {} 不是 JSON 对象，已跳过", id);
+                    continue;
+                }
+                VariantDefinition definition = definitionFactory.create(id, element.getAsJsonObject());
                 if (definition == null) {
                     // fromJson 内部已记 warn，这里不重复刷日志
                     continue;

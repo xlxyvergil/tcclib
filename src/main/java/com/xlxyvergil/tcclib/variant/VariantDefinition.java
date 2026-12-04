@@ -29,15 +29,13 @@ import java.util.Set;
  *       数据包是我们自己维护的，出错要立刻暴露，不做"缺省兜底"。</li>
  *   <li><b>按档位必填</b>：{@code evolutionTarget} 由内容模组自行校验（库不认识档位，见 {@link #extras()}）。</li>
  *   <li>{@code attributes} 可选；里层单条写坏 → 只丢弃该条并 warn（与 {@code RivenPoolManager} 逐条跳过一致）。</li>
- *   <li><b>未知字段</b>原样收进 {@link #extras()} —— 内容模组可以放私有语义字段，库既不理解也不拒绝。</li>
+ *   <li><b>本类不认识的字段一律忽略。</b>内容模组若需要私有字段（例如 xlvb 的「档位」），
+ *       应当<b>继承本类</b>并在自己的解析器里处理，通过
+ *       {@link VariantDatapackSource#setDefinitionFactory} 挂进装载流程 —— 私有语义不写进共用库。</li>
  * </ul>
  */
-public final class VariantDefinition {
+public class VariantDefinition {
 
-    /** 本类自用的字段名；其余字段全部进 {@link #extras()}。 */
-    private static final Set<String> KNOWN_KEYS = Set.of(
-            "series", "slot", "translationKey", "rarity", "icon",
-            "modelPredicateValue", "evolutionTarget", "attributes");
 
     /** 未写 {@code translationKey} 时的默认语言键前缀，拼成 {@code item.<namespace>.<path>}。 */
     public static final String DEFAULT_TRANSLATION_KEY_PREFIX = "item.";
@@ -55,19 +53,16 @@ public final class VariantDefinition {
     private final String evolutionTarget;
     private final float modelPredicateValue;
     private final Map<ResourceLocation, Double> attributes;
-    /**
-     * 本类不认识、但内容模组自己要用的字段，原样保留。
-     *
-     * <p>存在意义：内容模组可以在自己的变体 JSON 里放私有语义字段（例如 xlvb 的
-     * {@code tier}），共用库既不需要理解它，也不会因为不认识而拒绝整条定义。</p>
-     */
-    private final Map<String, JsonElement> extras;
 
-    private VariantDefinition(ResourceLocation id, String series, String translationKey,
-                              @Nullable ResourceLocation rarityId, @Nullable ResourceLocation icon,
-                              @Nullable String slot, @Nullable String evolutionTarget,
-                              float modelPredicateValue, Map<ResourceLocation, Double> attributes,
-                              Map<String, JsonElement> extras) {
+    /**
+     * 供内容模组的子类调用（继承扩展点）。
+     *
+     * <p>参数校验已在 {@link #fromJson} 里完成，这里默认信任入参。</p>
+     */
+    protected VariantDefinition(ResourceLocation id, String series, String translationKey,
+                                @Nullable ResourceLocation rarityId, @Nullable ResourceLocation icon,
+                                @Nullable String slot, @Nullable String evolutionTarget,
+                                float modelPredicateValue, Map<ResourceLocation, Double> attributes) {
         this.id = id;
         this.series = series;
         this.translationKey = translationKey;
@@ -77,7 +72,17 @@ public final class VariantDefinition {
         this.evolutionTarget = evolutionTarget;
         this.modelPredicateValue = modelPredicateValue;
         this.attributes = Collections.unmodifiableMap(new LinkedHashMap<>(attributes));
-        this.extras = Collections.unmodifiableMap(new LinkedHashMap<>(extras));
+    }
+
+    /**
+     * 供子类「用基类解析结果 + 自己的私有字段」构造时使用。
+     *
+     * <p>用法见 xlvb 的 {@code XlBoundVariantDefinition}：先 {@code VariantDefinition.fromJson(...)}
+     * 拿到基类实例，再读自己的字段（如 {@code tier}），最后一个构造器调用拷进子类。</p>
+     */
+    protected VariantDefinition(VariantDefinition base) {
+        this(base.id, base.series, base.translationKey, base.rarityId, base.icon, base.slot,
+                base.evolutionTarget, base.modelPredicateValue, base.attributes);
     }
 
     // ------------------------------------------------------------------ 解析
@@ -156,16 +161,8 @@ public final class VariantDefinition {
             }
         }
 
-        // ---- 其余字段：原样收进 extras，交给内容模组（库不认识也不拒绝） ----
-        Map<String, JsonElement> extras = new LinkedHashMap<>();
-        for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
-            if (!KNOWN_KEYS.contains(entry.getKey())) {
-                extras.put(entry.getKey(), entry.getValue());
-            }
-        }
-
         return new VariantDefinition(id, series, translationKey, rarityId, icon, slot,
-                evolutionTarget, modelPredicateValue, attributes, extras);
+                evolutionTarget, modelPredicateValue, attributes);
     }
 
     // ------------------------------------------------------------------ 访问
@@ -243,20 +240,8 @@ public final class VariantDefinition {
     }
 
     /**
-     * 内容模组私有字段，原样保留、只读。
-     *
-     * <p>典型用法：xlvb 在自己每份变体 JSON 里写 {@code "tier": 2}，
-     * 由 {@code KeyTier} 读 {@link #extra(String)} 解析；共用库不认识"档位"这个概念。</p>
+     * 内容模组私有字段请用继承实现（见类注释，以及 {@link VariantDatapackSource#setDefinitionFactory}）。
      */
-    public Map<String, JsonElement> extras() {
-        return this.extras;
-    }
-
-    /** 单个私有字段；不存在返回 {@code null}。 */
-    @Nullable
-    public JsonElement extra(String key) {
-        return this.extras.get(key);
-    }
 
     @Override
     public String toString() {
