@@ -1,0 +1,162 @@
+plugins {
+    // 钉选 6.0.54（MDK 写 [6.0,6.2)）；版本更新时同步 versions.js 矩阵。
+    id 'net.minecraftforge.gradle' version '6.0.54'
+    // Mixin：refmap 生成 + 把 config 登记进 manifest（org.spongepowered.mixin 在 Gradle 插件门户上）
+    id 'org.spongepowered.mixin' version '0.7.+'
+    // 库工程：需要 api 配置，使 Curios / TACZ 出现在下游（tcc / xlvergilbaubles）的编译期类路径上。
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+}
+
+version = "0.1.0"
+group = "com.xlxyvergil.tcclib"
+archivesBaseName = "tcclib"
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
+    runs {
+        client {
+            // 双端验证：客户端与服务端必须用不同工作目录，否则会抢 logs/options.txt/world
+            workingDirectory project.file('run-client')
+            // 进服后自动连本地专用服务端，无需人工点菜单
+            args '--quickPlayMultiplayer', '127.0.0.1:25565'
+        }
+        server {
+            workingDirectory project.file('run-server')
+        }
+        gameTestServer {
+            workingDirectory project.file('run')
+        }
+        data {
+            workingDirectory project.file('run')
+            args '--mod', mod_id, '--all'
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+
+    // Modrinth maven：Curios 走这里（与旧工程一致）
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        forRepositories(fg.repository)
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+
+    // CurseMaven：TACZ 与 TAA（TaczAttributeAdd）
+    maven {
+        name = "CurseMaven"
+        url = "https://www.cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
+
+    // JEI 官方 maven 与 ModMaven 镜像（只取 API 组件）
+    maven {
+        name = "Progwml6 maven"
+        url = "https://dvs1.progwml6.com/files/maven/"
+        content {
+            includeGroup "mezz.jei"
+        }
+    }
+    maven {
+        name = "ModMaven"
+        url = "https://modmaven.dev"
+        content {
+            includeGroup "mezz.jei"
+        }
+    }
+
+    // Fused Critical Core 官方 maven（GitHub Pages 托管）；只认 fusedcrit-core 这一个模块
+    maven {
+        name = "FusedCritCore"
+        url = uri("https://xlxyvergil.github.io/fusedcrit-core/")
+        content {
+            includeModule("com.xlxyvergil", "fusedcrit-core-${minecraft_version}")
+        }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    // Curios：出现在本库的公共签名（槽位/修饰符）里 → api
+    api fg.deobf("maven.modrinth:curios:5.14.1+1.20.1")
+    // TACZ：枪械类型判定出现在公共签名里 → api
+    api fg.deobf("curse.maven:timeless-and-classics-zero-1028108:9454481")
+    // TAA（TaczAttributeAdd）：只在实现内部使用 → implementation
+    implementation fg.deobf("curse.maven:taczattributeadd-1393583:8996993")
+    // Fused Critical Core：只在实现内部使用；本库不做 jarJar（内嵌由下游模组负责）
+    implementation fg.deobf("com.xlxyvergil:fusedcrit-core-${minecraft_version}:${fusedcrit_version}") {
+        transitive = false
+    }
+
+    // JEI：只编译期用 API，运行期由玩家自行安装；不引入 runtimeOnly 完整 jar
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
+
+    // 女仆模组（TLM）：compat.maid.MaidCompatInternal 直接引用 EntityMaid / AbstractMaidContainer，
+    // 需要编译期类型；运行期由玩家自行安装（MaidCompat 以 ModList 判空，未装时走降级分支）。
+    compileOnly fg.deobf("maven.modrinth:touhou-little-maid:1.1.14")
+
+    // Mixin 注解处理器：生成 tcclib.refmap.json（官方名 → SRG 名的映射表）
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // MixinExtras（从 Maven Central 拉取，非 JitPack）；当前 mixin 未用，但下游可能 @WrapOperation，
+    // 保持与旧工程一致的编译期可见性
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.3"))
+    compileOnly("io.github.llamalad7:mixinextras-forge:0.5.3")
+}
+
+// Mixin 接线：refmap 名字、配置文件名、manifest 的 MixinConfigs 三处必须完全一致。
+// mixin 用配置名原样去类路径找资源，写错只会静默不加载，不会报错。
+mixin {
+    add sourceSets.main, 'tcclib.refmap.json'
+    config 'META-INF/tcclib.mixins.json'
+}
+
+// 源码含中文注释：显式钉 UTF-8，避免 Windows 默认 GBK 报 unmappable character
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// mods.toml / pack.mcmeta 里的 ${mod_id} 等由 Gradle expand 替换（与 scaffold 的 {{}} 不冲突）。
+def replaceProperties = [
+    minecraft_version: minecraft_version, forge_version: forge_version,
+    minecraft_version_range: minecraft_version_range,
+    forge_version_range: forge_version_range,
+    loader_version_range: loader_version_range,
+    mod_id: mod_id, mod_name: mod_name, mod_license: mod_license,
+    mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description,
+]
+
+processResources {
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) { expand replaceProperties }
+}
+
+jar {
+    manifest {
+        attributes([
+            "Specification-Title": mod_id,
+            "Implementation-Version": project.version,
+            // 与 mixin { config } 里的配置名逐字一致：加载器按这个清单项去找 mixin 配置
+            "MixinConfigs": "META-INF/tcclib.mixins.json",
+        ])
+    }
+    finalizedBy 'reobfJar'
+}

@@ -1,0 +1,45 @@
+{
+  "tooltip.minecraft.rarity.common": "§7Rarity: §9Common",
+  "tooltip.minecraft.rarity.uncommon": "§7Rarity: §bUncommon",
+  "tooltip.minecraft.rarity.rare": "§7Rarity: §6Rare",
+  "tooltip.minecraft.rarity.epic": "§7Rarity: §fLegendary",
+
+  "tooltip.tcclib.rarity.rift": "§7Rarity: §dRiven",
+  "tooltip.tcclib.rarity.rift_legacy": "§7Rarity: §bStarlight",
+
+  "tooltip.tcclib.bound": "After use, requires a Collapse Crystal in inventory to unequip.",
+
+  "attribute.name.tcclib.life_steal": "Life Steal",
+  "attribute.name.tcclib.life_steal.desc": "Percentage of damage dealt converted to healing",
+  "attribute.name.tcclib.overheal": "Overheal",
+  "attribute.name.tcclib.overheal.desc": "Percentage of damage dealt converted to absorption, capped at half of max health",
+
+  "tooltip.tcclib.restricted_melee.line1": "§7Restricted:",
+  "tooltip.tcclib.restricted_melee.line2": "Melee weapons",
+  "tooltip.tcclib.restricted_all_guns.line1": "§7Restricted:",
+  "tooltip.tcclib.restricted_all_guns.line2": "All guns",
+  "tooltip.tcclib.restricted_gun_types.line1": "§7Restricted to:",
+  "tooltip.tcclib.restricted_gun_types.line2": "%s",
+
+  "effect.tcclib.argon_scope": "Argon Scope",
+  "effect.tcclib.fragment_shot": "Fragment Shot",
+  "effect.tcclib.gilded_argon_scope": "Gilded Argon Scope",
+  "effect.tcclib.gilded_argon_scope_kill": "Gilded Argon Scope Stack",
+  "effect.tcclib.gilded_bullet_spread": "Gilded Bullet Spread",
+  "effect.tcclib.gilded_hydraulic_crosshair": "Gilded Hydraulic Crosshair",
+  "effect.tcclib.gilded_hydraulic_crosshair_kill": "Gilded Hydraulic Crosshair Stack",
+  "effect.tcclib.gilded_infernal_chamber": "Gilded Infernal Chamber",
+  "effect.tcclib.gilded_split_chamber": "Gilded Split Chamber",
+  "effect.tcclib.gilded_steel_slash": "Gilded Steel Slash",
+  "effect.tcclib.heaven_fire_apocalypse_buff": "Heaven Fire Boost",
+  "effect.tcclib.heaven_fire_apocalypse_delay": "Heaven Fire Apocalypse Delay",
+  "effect.tcclib.heaven_fire_bleeding": "Heaven Fire Bleeding",
+  "effect.tcclib.hydraulic_crosshair": "Hydraulic Crosshair",
+  "effect.tcclib.laser_scope": "Laser Scope",
+  "effect.tcclib.qi_xi_zhe_bi": "Presence Concealment",
+  "effect.tcclib.sharp_ammo": "Sharp Ammo",
+  "effect.tcclib.sharp_bullet": "Sharp Bullet",
+
+  "death.attack.tcclib.heaven_fire_bleeding": "%1$s bled out from heaven fire",
+  "death.attack.tcclib.heaven_fire_bleeding.player": "%1$s was burned to death by %2$s's heaven fire"
+}
