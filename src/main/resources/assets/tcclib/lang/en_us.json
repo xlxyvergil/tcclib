@@ -26,6 +26,14 @@
   "tooltip.tcclib.restricted_gun_types.line1": "§7Restricted to:",
   "tooltip.tcclib.restricted_gun_types.line2": "%s",
 
+  "gun_type.tcclib.pistol": "Pistol",
+  "gun_type.tcclib.rifle": "Rifle",
+  "gun_type.tcclib.shotgun": "Shotgun",
+  "gun_type.tcclib.sniper": "Sniper",
+  "gun_type.tcclib.smg": "SMG",
+  "gun_type.tcclib.mg": "Machine Gun",
+  "gun_type.tcclib.rpg": "Launcher",
+
   "effect.tcclib.argon_scope": "Argon Scope",
   "effect.tcclib.fragment_shot": "Fragment Shot",
   "effect.tcclib.gilded_argon_scope": "Gilded Argon Scope",

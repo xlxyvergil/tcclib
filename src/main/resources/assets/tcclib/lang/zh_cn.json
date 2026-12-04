@@ -26,6 +26,14 @@
   "tooltip.tcclib.restricted_gun_types.line1": "§7限定枪械：",
   "tooltip.tcclib.restricted_gun_types.line2": "%s",
 
+  "gun_type.tcclib.pistol": "手枪",
+  "gun_type.tcclib.rifle": "步枪",
+  "gun_type.tcclib.shotgun": "霰弹枪",
+  "gun_type.tcclib.sniper": "狙击枪",
+  "gun_type.tcclib.smg": "冲锋枪",
+  "gun_type.tcclib.mg": "机枪",
+  "gun_type.tcclib.rpg": "重型武器",
+
   "effect.tcclib.argon_scope": "氩晶瞄具",
   "effect.tcclib.fragment_shot": "破片射击",
   "effect.tcclib.gilded_argon_scope": "镀层氩晶瞄具",

@@ -42,18 +42,18 @@ public class GunTypeChecker {
 
     /**
      * 枪械类型 → 语言键。
-     * <p>P1b：键名仍是内容模组的 {@code gun_type.tcc.*}（tooltip 由物品侧渲染，语言文件随物品留在内容模组），
-     * 暂不改名，避免本库单方面改键导致全部 tooltip 变原始键名。是否统一到 {@code gun_type.tcclib.*}
-     * 属工具提示改造（SPLIT-PLAN §7.8 TooltipBuilder）的范围。</p>
+     * <p>键归本库所有（{@code gun_type.tcclib.*}）：枪型分类是库定义的枚举，翻译随枚举走，
+     * 内容模组不再各自复制一份。此前沿用旧内容模组的 {@code gun_type.tcc.*}，在只有库 + 新内容模组
+     * 的组合下会显示成原始键名（缺翻译），故收敛到本库。</p>
      */
     private static final Map<String, String> GUN_TYPE_LANG_KEYS = Map.of(
-        "pistol", "gun_type.tcc.pistol",
-        "rifle", "gun_type.tcc.rifle",
-        "shotgun", "gun_type.tcc.shotgun",
-        "sniper", "gun_type.tcc.sniper",
-        "smg", "gun_type.tcc.smg",
-        "mg", "gun_type.tcc.mg",
-        "rpg", "gun_type.tcc.rpg"
+        "pistol", "gun_type.tcclib.pistol",
+        "rifle", "gun_type.tcclib.rifle",
+        "shotgun", "gun_type.tcclib.shotgun",
+        "sniper", "gun_type.tcclib.sniper",
+        "smg", "gun_type.tcclib.smg",
+        "mg", "gun_type.tcclib.mg",
+        "rpg", "gun_type.tcclib.rpg"
     );
 
     /**
