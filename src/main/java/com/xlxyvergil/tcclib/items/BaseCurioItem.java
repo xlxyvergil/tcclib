@@ -260,6 +260,28 @@ public abstract class BaseCurioItem extends Item implements ICurioItem, Vanishab
         instance.addTransientModifier(modifier);
     }
 
+    /**
+     * 让本 tick 的声明缓存失效，强制下一次 {@link #declaredEffects} 重新求值。
+     *
+     * <p><b>为什么必须有这个方法：</b>{@code CurioEffectRefresher} 的刷新是"先写后读"两遍——
+     * 第一遍重建写方（自身属性依赖别的东西的饰品），第二遍重算读方（依赖其它属性值的饰品）。
+     * 但声明缓存按 (实体, tick) 记忆，同一 tick 内第二遍会直接命中第一遍的结果，
+     * 于是"跨饰品属性链即时同步"会退化成滞后一 tick；若此后没人再触发刷新，就一直不收敛。</p>
+     *
+     * <p>清除范围限于该实体（缓存本身按线程隔离），成本只有一次 map 清空。</p>
+     */
+    public static void invalidateDeclarationCache(LivingEntity entity) {
+        if (entity == null) {
+            return;
+        }
+        DeclarationCache cache = DECLARATION_CACHE.get();
+        if (cache.entity == entity) {
+            cache.entity = null;
+            cache.tick = Integer.MIN_VALUE;
+            cache.byStack.clear();
+        }
+    }
+
     /** 声明之外的副作用（直接下发药水效果等）写在这里，只在真正施加时调用，收集模式下不执行。 */
     protected void applySideEffects(LivingEntity entity, ItemStack stack) {
     }

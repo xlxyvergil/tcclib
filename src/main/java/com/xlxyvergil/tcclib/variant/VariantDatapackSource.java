@@ -134,7 +134,16 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
 
         this.variantsById = Collections.unmodifiableMap(byId);
         this.variantsBySeries = Collections.unmodifiableMap(frozenBySeries);
-        Tcclib.LOGGER.info("变体定义已装载：{} 条，{} 个系列", byId.size(), frozenBySeries.size());
+        // 必填字段改为强制后，rejected 必须能被一眼看到：有拒绝就升级为 warn，避免"变体莫名消失"却查不到原因
+        int rejected = objects.size() - byId.size();
+        if (rejected > 0) {
+            Tcclib.LOGGER.warn("变体定义已装载：{} 条，{} 个系列；<{} 条被拒绝>（原因见上方 warn；"
+                    + "数据包是我们自己的，出现拒绝说明该文件缺必填字段）",
+                    byId.size(), frozenBySeries.size(), rejected);
+        } else {
+            Tcclib.LOGGER.info("变体定义已装载：{} 条，{} 个系列，0 条被拒绝",
+                    byId.size(), frozenBySeries.size());
+        }
     }
 
     // ------------------------------------------------------------------ 实例查询

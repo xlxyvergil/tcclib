@@ -55,6 +55,8 @@ public final class CurioEffectRefresher {
      * 武器类型等会改变“是否生效”的输入由切枪事件负责清理，不依赖此处。
      */
     private static void reapplyDerived(LivingEntity entity) {
+        // 必须让第一遍写入后的结果对第二遍可见：声明缓存按 (实体, tick) 记忆，不清就会读到旧值
+        BaseCurioItem.invalidateDeclarationCache(entity);
         CurioSearchHelper.forEachEquippedStack(entity, stack -> {
             if (stack.getItem() instanceof BaseCurioItem item && item.dependsOnOtherAttributes()) {
                 item.reapplyEffects(entity, stack);
@@ -70,6 +72,8 @@ public final class CurioEffectRefresher {
         if (entity == null) {
             return false;
         }
+        // 同 tick 内若声明已被别处求过值（例如刚触发的 Curios 属性事件），这里必须重新求值
+        BaseCurioItem.invalidateDeclarationCache(entity);
         boolean[] changed = {false};
         CurioSearchHelper.forEachEquippedStack(entity, stack -> {
             if (stack.getItem() instanceof BaseCurioItem item && filter.test(item)) {

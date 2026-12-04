@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 一个「变体」的不可变数据描述，对应数据包文件 {@code data/<ns>/curio_variants/<path>.json}
@@ -19,20 +20,24 @@ import java.util.Objects;
  * {@code tcc:zhuhuo_3}。{@code namespace} 不写在 JSON 里，一律由 id 反推
  * （{@link #namespace()}），这样文件搬目录即完成归属，不需要额外判断。</p>
  *
- * <p><b>解析失败语义（与 {@code RivenData.from()} 一致）：</b>
+ * <p><b>解析语义：必填字段缺失即整条拒绝。</b>
  * {@link #fromJson(ResourceLocation, JsonElement)} <b>永不抛异常</b>，非法数据返回 {@code null}，
  * 由调用方（{@link VariantDatapackSource}）跳过该条并记日志。判定细则：</p>
  * <ul>
- *   <li><b>结构化字段</b>（{@code series} 缺失/为空、{@code attributes} 不是对象）→ 整条 {@code null}。</li>
- *   <li><b>决定行为的数值字段</b>（{@code modelPredicateValue}）非法 → 整条 {@code null}；
- *       写错的谓词值会直接导致错误的模型/属性，宁可整条不生效。</li>
- *   <li><b>纯元数据 id</b>（{@code rarity}、{@code icon}、{@code slot}、{@code evolutionTarget}）写坏
- *       → 只丢弃该字段并 warn，变体本身仍生效。</li>
- *   <li>{@code attributes} 里的单条写坏 → 只丢弃该条并 warn（与 {@code RivenPoolManager} 逐条跳过一致）。</li>
- *   <li>未知字段一律忽略，为后续扩展留余地。</li>
+ *   <li><b>必填</b>：{@code series}、{@code slot}、{@code translationKey}、{@code rarity}、
+ *       {@code icon}、{@code modelPredicateValue} —— 缺任何一个或类型不对都<b>整条 {@code null}</b>。
+ *       数据包是我们自己维护的，出错要立刻暴露，不做"缺省兜底"。</li>
+ *   <li><b>按档位必填</b>：{@code evolutionTarget} 由内容模组自行校验（库不认识档位，见 {@link #extras()}）。</li>
+ *   <li>{@code attributes} 可选；里层单条写坏 → 只丢弃该条并 warn（与 {@code RivenPoolManager} 逐条跳过一致）。</li>
+ *   <li><b>未知字段</b>原样收进 {@link #extras()} —— 内容模组可以放私有语义字段，库既不理解也不拒绝。</li>
  * </ul>
  */
 public final class VariantDefinition {
+
+    /** 本类自用的字段名；其余字段全部进 {@link #extras()}。 */
+    private static final Set<String> KNOWN_KEYS = Set.of(
+            "series", "slot", "translationKey", "rarity", "icon",
+            "modelPredicateValue", "evolutionTarget", "attributes");
 
     /** 未写 {@code translationKey} 时的默认语言键前缀，拼成 {@code item.<namespace>.<path>}。 */
     public static final String DEFAULT_TRANSLATION_KEY_PREFIX = "item.";
@@ -50,11 +55,19 @@ public final class VariantDefinition {
     private final String evolutionTarget;
     private final float modelPredicateValue;
     private final Map<ResourceLocation, Double> attributes;
+    /**
+     * 本类不认识、但内容模组自己要用的字段，原样保留。
+     *
+     * <p>存在意义：内容模组可以在自己的变体 JSON 里放私有语义字段（例如 xlvb 的
+     * {@code tier}），共用库既不需要理解它，也不会因为不认识而拒绝整条定义。</p>
+     */
+    private final Map<String, JsonElement> extras;
 
     private VariantDefinition(ResourceLocation id, String series, String translationKey,
                               @Nullable ResourceLocation rarityId, @Nullable ResourceLocation icon,
                               @Nullable String slot, @Nullable String evolutionTarget,
-                              float modelPredicateValue, Map<ResourceLocation, Double> attributes) {
+                              float modelPredicateValue, Map<ResourceLocation, Double> attributes,
+                              Map<String, JsonElement> extras) {
         this.id = id;
         this.series = series;
         this.translationKey = translationKey;
@@ -64,6 +77,7 @@ public final class VariantDefinition {
         this.evolutionTarget = evolutionTarget;
         this.modelPredicateValue = modelPredicateValue;
         this.attributes = Collections.unmodifiableMap(new LinkedHashMap<>(attributes));
+        this.extras = Collections.unmodifiableMap(new LinkedHashMap<>(extras));
     }
 
     // ------------------------------------------------------------------ 解析
@@ -84,44 +98,34 @@ public final class VariantDefinition {
         }
         JsonObject json = element.getAsJsonObject();
 
-        // series：系列归属，唯一的结构化必填字段
-        JsonElement seriesElement = json.get("series");
-        if (seriesElement == null || seriesElement.isJsonNull() || !isString(seriesElement)) {
-            Tcclib.LOGGER.warn("变体定义 {} 缺少合法的 series 字段，已跳过", id);
+        // ---- 必填字段：缺任何一个都拒绝整条（数据包是我们自己的，出错要立刻暴露） ----
+
+        String series = requireString(json, "series", id);
+        if (series == null) {
             return null;
         }
-        String series = seriesElement.getAsString().trim();
-        if (series.isEmpty()) {
-            Tcclib.LOGGER.warn("变体定义 {} 的 series 为空，已跳过", id);
+        String slot = requireString(json, "slot", id);
+        if (slot == null) {
             return null;
         }
-
-        // modelPredicateValue：缺省 0；非数字或 NaN/Infinity = 非法
-        float modelPredicateValue = 0.0F;
-        JsonElement predicateElement = json.get("modelPredicateValue");
-        if (predicateElement != null && !predicateElement.isJsonNull()) {
-            if (!isNumber(predicateElement)) {
-                Tcclib.LOGGER.warn("变体定义 {} 的 modelPredicateValue 不是数字，已跳过", id);
-                return null;
-            }
-            double rawValue = predicateElement.getAsDouble();
-            if (!Double.isFinite(rawValue)) {
-                Tcclib.LOGGER.warn("变体定义 {} 的 modelPredicateValue 不是有限数，已跳过", id);
-                return null;
-            }
-            modelPredicateValue = (float) rawValue;
-        }
-
-        // translationKey：缺省按 item.<namespace>.<path> 兜底（只兜底，不覆写内容模组给的键）
-        String translationKey = optString(json, "translationKey", id, "translationKey");
+        String translationKey = requireString(json, "translationKey", id);
         if (translationKey == null) {
-            translationKey = DEFAULT_TRANSLATION_KEY_PREFIX + id.getNamespace() + "." + id.getPath();
+            return null;
+        }
+        ResourceLocation rarityId = requireId(json, "rarity", id);
+        if (rarityId == null) {
+            return null;
+        }
+        ResourceLocation icon = requireId(json, "icon", id);
+        if (icon == null) {
+            return null;
+        }
+        Float modelPredicateValue = requireFloat(json, "modelPredicateValue", id);
+        if (modelPredicateValue == null) {
+            return null;
         }
 
-        // 纯元数据 id：写坏只丢字段
-        ResourceLocation rarityId = optId(json, "rarity", id, "rarity");
-        ResourceLocation icon = optId(json, "icon", id, "icon");
-        String slot = optString(json, "slot", id, "slot");
+        // ---- 选填字段：evolutionTarget 的「哪一档该有」由内容模组自己校验（库不认识档位） ----
         String evolutionTarget = optString(json, "evolutionTarget", id, "evolutionTarget");
 
         // attributes：结构性对象；单条非法逐条跳过
@@ -152,8 +156,16 @@ public final class VariantDefinition {
             }
         }
 
+        // ---- 其余字段：原样收进 extras，交给内容模组（库不认识也不拒绝） ----
+        Map<String, JsonElement> extras = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
+            if (!KNOWN_KEYS.contains(entry.getKey())) {
+                extras.put(entry.getKey(), entry.getValue());
+            }
+        }
+
         return new VariantDefinition(id, series, translationKey, rarityId, icon, slot,
-                evolutionTarget, modelPredicateValue, attributes);
+                evolutionTarget, modelPredicateValue, attributes, extras);
     }
 
     // ------------------------------------------------------------------ 访问
@@ -230,12 +242,74 @@ public final class VariantDefinition {
         return this.attributes.get(attributeId);
     }
 
+    /**
+     * 内容模组私有字段，原样保留、只读。
+     *
+     * <p>典型用法：xlvb 在自己每份变体 JSON 里写 {@code "tier": 2}，
+     * 由 {@code KeyTier} 读 {@link #extra(String)} 解析；共用库不认识"档位"这个概念。</p>
+     */
+    public Map<String, JsonElement> extras() {
+        return this.extras;
+    }
+
+    /** 单个私有字段；不存在返回 {@code null}。 */
+    @Nullable
+    public JsonElement extra(String key) {
+        return this.extras.get(key);
+    }
+
     @Override
     public String toString() {
         return "VariantDefinition[" + this.id + ", series=" + this.series + "]";
     }
 
     // ------------------------------------------------------------------ 小工具
+
+    /** 读必填字符串；缺失/非字符串/空串 → warn 并返回 null（调用方据此拒绝整条）。 */
+    @Nullable
+    private static String requireString(JsonObject json, String key, ResourceLocation id) {
+        JsonElement element = json.get(key);
+        if (element == null || element.isJsonNull() || !isString(element)) {
+            Tcclib.LOGGER.warn("变体定义 {} 缺少必填字段 {}（字符串），已整条拒绝", id, key);
+            return null;
+        }
+        String value = element.getAsString().trim();
+        if (value.isEmpty()) {
+            Tcclib.LOGGER.warn("变体定义 {} 的必填字段 {} 为空，已整条拒绝", id, key);
+            return null;
+        }
+        return value;
+    }
+
+    /** 读必填 id；解析失败 → warn 并返回 null。 */
+    @Nullable
+    private static ResourceLocation requireId(JsonObject json, String key, ResourceLocation id) {
+        String raw = requireString(json, key, id);
+        if (raw == null) {
+            return null;
+        }
+        ResourceLocation parsed = ResourceLocation.tryParse(raw);
+        if (parsed == null) {
+            Tcclib.LOGGER.warn("变体定义 {} 的必填字段 {} 不是合法 id（'{}'），已整条拒绝", id, key, raw);
+        }
+        return parsed;
+    }
+
+    /** 读必填浮点；缺失/非数字/NaN/Infinity → warn 并返回 null。 */
+    @Nullable
+    private static Float requireFloat(JsonObject json, String key, ResourceLocation id) {
+        JsonElement element = json.get(key);
+        if (element == null || element.isJsonNull() || !isNumber(element)) {
+            Tcclib.LOGGER.warn("变体定义 {} 缺少必填字段 {}（数字），已整条拒绝", id, key);
+            return null;
+        }
+        double raw = element.getAsDouble();
+        if (!Double.isFinite(raw)) {
+            Tcclib.LOGGER.warn("变体定义 {} 的必填字段 {} 不是有限数，已整条拒绝", id, key);
+            return null;
+        }
+        return (float) raw;
+    }
 
     private static boolean isString(JsonElement element) {
         return element.isJsonPrimitive() && element.getAsJsonPrimitive().isString();
