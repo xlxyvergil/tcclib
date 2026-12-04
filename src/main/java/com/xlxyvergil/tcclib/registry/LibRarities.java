@@ -70,6 +70,12 @@ public final class LibRarities {
         // 常量创建后立刻登记，保证 line() 在 declare() 之前也能工作。
         declare(RIFT_ID, RIFT);
         declare(RIFT_LEGACY_ID, RIFT_LEGACY);
+        // 原版四档必须在类初始化时就登记好：数据包里写的是 minecraft:common/uncommon/rare/epic，
+        // 缺了它们 {@link #get} 恒返回 null，{@code CurioVariantItem#getRarity} 会静默回落成
+        // {@code Properties} 的默认值（COMMON）——表现就是同一宿主的两个变体稀有度同色。
+        // 曾经只在 xlvb 主类里调 declare()，tcc 漏了这一步，tcc 的 57 个宿主全部退化成同样颜色。
+        // 放在这里之后，下游不必记得调用（{@link #declare()} 保留为幂等入口，调用无副作用）。
+        registerVanillaDefaults();
     }
 
     private LibRarities() {}
