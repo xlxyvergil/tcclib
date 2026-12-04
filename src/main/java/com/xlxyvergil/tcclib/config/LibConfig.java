@@ -3,7 +3,6 @@ package com.xlxyvergil.tcclib.config;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.xlxyvergil.tcclib.Tcclib;
 import com.xlxyvergil.tcclib.util.LibAttributeBonus;
-import com.xlxyvergil.tcclib.util.LibConflicts;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.config.ConfigTracker;
 import net.minecraftforge.fml.config.ModConfig;
@@ -11,9 +10,6 @@ import net.minecraftforge.fml.config.ModConfig;
 import javax.annotation.Nullable;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,10 +31,6 @@ import java.util.Set;
  *       效果表层保护的运行期开关，判定见 {@link com.xlxyvergil.tcclib.util.LibEffectGuard}。</li>
  * </ul>
  * 其余配置键（最大等级、持续时间、延迟时长、各种黑名单等）一律留在各内容模组，不进库。
- * </p>
- * <p>
- * 另一段「跨族共享」的数据 {@code curio_conflicts}（饰品互斥表）仍沿用推送式注入：
- * 父模组在配置载入/重载后调用 {@link #contribute(List)} 把当前值推给本库。
  * </p>
  */
 public final class LibConfig {
@@ -161,63 +153,21 @@ public final class LibConfig {
         EFFECT_VALUE_DEFAULTS.put(key, defaultValue);
     }
 
-    /** curio_conflicts 的当前值；null 表示父模组尚未注入（配置还没载入）。 */
-    private static volatile List<String> curioConflicts;
-
-    /** 由 curio_conflicts 解析出的互斥表；未注入时为 null，调用方不要缓存这个结果。 */
-    private static volatile Map<String, Set<String>> conflictMap;
-
     private LibConfig() {
     }
 
     /**
-     * 扩展点：父模组把当前配置里的 {@code curio_conflicts} 推送进来。
-     * <p>可重复调用；每次调用都会重建互斥表，因此配置重载后调用一次即可。</p>
+     * 扩展点：内容模组在配置载入/重载后调用一次，让本库按最新配置刷新属性黑名单。
      *
-     * <p>本方法同时把这份组表转交给 {@link LibConflicts#setOwnGroups(List)}：
-     * <b>判定唯一真值源是 {@link LibConflicts}</b>，{@link #conflicts()} 只是为了不打断旧调用方
-     * 才继续维护一份「全限定名」视角的兼容表。新代码请直接用
-     * {@link LibConflicts#isConflicting(net.minecraft.world.item.ItemStack, net.minecraft.world.item.ItemStack)}。</p>
+     * <p>可重复调用。参数是旧互斥组表的兼容入口，互斥机制移除后不再读取，保留签名只为不打断既有调用方。</p>
      *
-     * @param conflictGroups 每组是一串用逗号分隔的物品注册名
+     * @param ignored 历史参数，当前实现忽略
      */
-    public static synchronized void contribute(List<? extends String> conflictGroups) {
-        List<String> copy = conflictGroups == null ? List.of() : List.copyOf(conflictGroups);
-        conflictMap = buildConflicts(copy);
-        // 先写表再写标记，保证读到 isLoaded()==true 的一方一定能看到已建好的表
-        curioConflicts = copy;
-        // 互斥引擎：本库这一份走 setOwnGroups，内容模组的走 LibConflicts.setOtherGroups
-        LibConflicts.setOwnGroups(copy);
+    public static synchronized void contribute(List<? extends String> ignored) {
         // 属性黑名单顺带刷新一次：内容模组重载时一并调用，避免库的配置后载入后永远读不到真值
         if (COMMON_SPEC.isLoaded()) {
             LibAttributeBonus.setOwn(attributeBonusBlacklist());
         }
-    }
-
-    /** 父模组是否已经注入过配置。未注入前互斥表按「空表且不缓存」处理。 */
-    public static boolean isLoaded() {
-        return curioConflicts != null;
-    }
-
-    /** 当前 curio_conflicts 值；未注入时返回空表。 */
-    public static List<String> curioConflicts() {
-        List<String> list = curioConflicts;
-        return list == null ? List.of() : list;
-    }
-
-    /**
-     * 解析好的互斥表：物品注册名 → 与之冲突的物品注册名集合。
-     *
-     * <p><b>这是兼容视图，不是判定入口。</b>键与值都是全限定名（如 {@code tcc:argon_scope}），
-     * 拆分后命名空间一改就对不上；真正的判定请用
-     * {@link LibConflicts#isConflicting(net.minecraft.world.item.ItemStack, net.minecraft.world.item.ItemStack)}
-     * （它把名字归一化成 path 再比）。</p>
-     *
-     * @return 未注入配置时返回 null（调用方据此判断「还不能缓存」）
-     */
-    @Nullable
-    public static Map<String, Set<String>> conflicts() {
-        return conflictMap;
     }
 
     /**
@@ -362,12 +312,7 @@ public final class LibConfig {
     /**
      * 重建从 spec 派生的数据。
      *
-     * <p>两个派生层，顺序无依赖，逐个重建：</p>
-     * <ul>
-     *   <li>{@link LibConflicts#rebuild()}：合并所有 provider 的互斥组表（本库这份已在
-     *       {@link #contribute(List)} 里写入，此处只做合并）；</li>
-     *   <li>{@link LibAttributeBonus#setOwn(List)}：用新配置重建属性黑名单。</li>
-     * </ul>
+     * <p>当前只有一个派生层：{@link LibAttributeBonus#setOwn(List)} 用新配置重建属性黑名单。</p>
      *
      * <p>{@link #effectValue(String)} 与 {@link #heavenFireBleedingDamagePerLevel()} 都是「用时现读」，
      * 不需要重建；已经挂在实体上的属性修饰符由客户端主线程的 {@code SyncLibConfigS2CPacket} 重放，
@@ -376,7 +321,6 @@ public final class LibConfig {
      * <p>保留这个显式钩子是为了让「写盘 → 重载 → 灌 spec → 重建派生数据」四步顺序在代码里可见。</p>
      */
     private static void rebuildDerivedData() {
-        LibConflicts.rebuild();
         LibAttributeBonus.setOwn(attributeBonusBlacklist());
     }
 
@@ -400,26 +344,5 @@ public final class LibConfig {
             }
         }
         return null;
-    }
-
-    /** 同一组的成员互相冲突（含自身），与旧实现语义一致。 */
-    private static Map<String, Set<String>> buildConflicts(List<String> groups) {
-        Map<String, Set<String>> map = new HashMap<>();
-        for (String group : groups) {
-            if (group == null || group.isBlank()) {
-                continue;
-            }
-            Set<String> groupSet = new HashSet<>();
-            for (String item : group.split(",")) {
-                String name = item.trim();
-                if (!name.isEmpty()) {
-                    groupSet.add(name);
-                }
-            }
-            for (String name : groupSet) {
-                map.computeIfAbsent(name, k -> new HashSet<>()).addAll(groupSet);
-            }
-        }
-        return Collections.unmodifiableMap(map);
     }
 }

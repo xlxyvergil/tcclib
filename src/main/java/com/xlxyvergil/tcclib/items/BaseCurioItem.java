@@ -19,12 +19,10 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Vanishable;
-import net.minecraftforge.common.util.LazyOptional;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.capability.ICurio.DropRule;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
-import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 
 import javax.annotation.Nullable;
@@ -32,25 +30,13 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 全部饰品的公共基类：互斥判定、栏位校验、属性声明的收集与幂等施加。
+ * 全部饰品的公共基类：栏位校验、属性声明的收集与幂等施加。
  * <p>
- * 配置读取统一走 {@link LibConfig}（跨族共享的唯一一段），本类不再认识任何内容模组的配置类；
- * 互斥判定的唯一实现是 {@link com.xlxyvergil.tcclib.util.LibConflicts}（本库与各内容模组的组表合并后按 path 比对）。
+ * 同名物品不可重复佩戴由 {@link #isSameItemAlreadyWorn(LivingEntity, SlotContext, ItemStack)} 保证，
+ * 本类不做组表互斥。配置读取统一走 {@link LibConfig}，本类不再认识任何内容模组的配置类。
  * </p>
  */
 public abstract class BaseCurioItem extends Item implements ICurioItem, Vanishable {
-
-    /**
-     * 配置加载/重载（含客户端接收服务端配置）后调用，重建互斥表。
-     *
-     * <p>本类<b>不再自己缓存</b>互斥表：判定统一交给 {@link com.xlxyvergil.tcclib.util.LibConflicts}，
-     * 它同时保存本库与各内容模组推送的组表，并按「去命名空间只留 path」归一化后比较
-     * （拆分后物品命名空间会在 {@code tcc} 与 {@code xlvergilbaubles} 之间变化，全限定名一比就永远对不上）。
-     * 这里保留方法只是为了让既有的重载调用点不用改。</p>
-     */
-    public static synchronized void reloadConflicts() {
-        com.xlxyvergil.tcclib.util.LibConflicts.rebuild();
-    }
 
     public BaseCurioItem(Properties properties) {
         super(properties);
@@ -93,29 +79,7 @@ public abstract class BaseCurioItem extends Item implements ICurioItem, Vanishab
         if (!isAllowedInSlot(slotId, stack)) {
             return false;
         }
-        if (isSameItemAlreadyWorn(entity, slotContext, stack)) {
-            return false;
-        }
-
-        // 互斥判定走 LibConflicts：它把注册名归一化成 path 再比，命名空间变化不影响结果；
-        // 同组成员（含物品自身）互相冲突，语义沿用旧实现，见 LibConflicts 的 javadoc。
-        LazyOptional<ICuriosItemHandler> curiosInventory = CuriosApi.getCuriosInventory(entity);
-        Boolean hasConflict = curiosInventory.map(inv -> {
-            var handlerOpt = inv.getStacksHandler(slotId);
-            if (handlerOpt.isPresent()) {
-                var handler = handlerOpt.orElse(null);
-                for (int i = 0; i < handler.getSlots(); i++) {
-                    if (i == slotContext.index()) continue;
-                    ItemStack slotStack = handler.getStacks().getStackInSlot(i);
-                    if (!slotStack.isEmpty() && com.xlxyvergil.tcclib.util.LibConflicts.isConflicting(stack, slotStack)) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }).orElse(false);
-
-        return !hasConflict;
+        return !isSameItemAlreadyWorn(entity, slotContext, stack);
     }
 
     @Override

@@ -27,7 +27,7 @@ import java.util.Set;
  * 判定时同时比 {@link ResourceLocation#toString()} 与 {@link ResourceLocation#getPath()}，
  * 因此手写配置少打命名空间不会静默失效。统一转小写同理（属性 path 规范上就是小写）。</p>
  *
- * <p><b>为什么也按 provider 分开存：</b>与 {@link LibConflicts} 同一套理由——
+ * <p><b>为什么也按 provider 分开存：</b>各内容模组各自一份配置，互不覆盖——
  * 拆分后多个内容模组各有自己的黑名单，库不能读它们的配置类，只能接收上报再合并。
  * 合并规则是<b>并集</b>：任何一方点名跳过，这条属性就跳过（黑名单天然是「多重保护」语义，
  * 取交集会让某个模组以为自己排除了、实际没有）。</p>

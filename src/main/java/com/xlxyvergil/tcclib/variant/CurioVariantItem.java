@@ -153,7 +153,7 @@ public class CurioVariantItem extends BaseCurioItem {
      * 视为无效物品，绝不允许装备，也不回落到父类的那套检查。
      *
      * <p>变体声明了 {@code slot} 时，要求当前栏位标识与其一致，之后仍走父类的完整检查
-     * （标签白名单、同物品只许一件、互斥表）。父类的 {@code isAllowedInSlot} 是 {@code static}，
+     * （标签白名单、同物品只许一件）。父类的 {@code isAllowedInSlot} 是 {@code static}，
      * 无法覆写，所以这里做「前置与运算」，而不是替换槽位判断。</p>
      */
     @Override
