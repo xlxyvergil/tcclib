@@ -18,7 +18,7 @@ import java.util.Set;
 /**
  * tcclib 的配置真值源。
  * <p>
- * 本库的配置面被压到最小：只有三段
+ * 本库的配置面被压到最小：只有下面几段
  * <ul>
  *   <li>{@code heaven_fire_bleeding.damagePerLevel}（见 {@link #COMMON_SPEC}），
  *       天火流血效果的跨模组共享参数，必须由库自己声明才能在注册期可用；</li>
@@ -27,6 +27,11 @@ import java.util.Set;
  *       注册期读不到配置也没关系——那时只登记效果本身，不登记数值；</li>
  *   <li>{@code attribute_bonus_blacklist.attributes}（{@link #attributeBonusBlacklist()}），
  *       全属性加成时要跳过的属性清单，判定见 {@link LibAttributeBonus}；</li>
+ *   <li>{@code golden_buff_blacklist.effects}（{@link #goldenBeneficialBuffBlacklist()}）与
+ *       {@code discipline_buff_blacklist.effects}（{@link #disciplineHarmfulBuffBlacklist()}），
+ *       黄金系列正面池 / 戒律系列负面池的黑名单，效果池在
+ *       {@link com.xlxyvergil.tcclib.util.MobEffectPoolHelper}。这两张表的作用对象是本库的效果，
+ *       放在内容模组里会让「库的效果被内容模组过滤」——已从内容模组迁回本库；</li>
  *   <li>{@code core_effect_map_guard.enabled}（{@link #coreEffectMapGuard()}），
  *       效果表层保护的运行期开关，判定见 {@link com.xlxyvergil.tcclib.util.LibEffectGuard}。</li>
  * </ul>
@@ -55,6 +60,33 @@ public final class LibConfig {
 
     /** {@code attribute_bonus_blacklist.attributes}：全属性加成时要跳过的属性注册名。 */
     private static final ForgeConfigSpec.ConfigValue<List<? extends String>> ATTRIBUTE_BONUS_BLACKLIST_ATTRIBUTES;
+
+    /** 黄金系列正面效果黑名单的段名。 */
+    private static final String GOLDEN_BUFF_BLACKLIST = "golden_buff_blacklist";
+
+    /** {@code golden_buff_blacklist.effects}：黄金系列随机正面效果时要排除的效果注册名。 */
+    private static final ForgeConfigSpec.ConfigValue<List<? extends String>> GOLDEN_BUFF_BLACKLIST_EFFECTS;
+
+    /** 戒律系列负面效果黑名单的段名。 */
+    private static final String DISCIPLINE_BUFF_BLACKLIST = "discipline_buff_blacklist";
+
+    /** {@code discipline_buff_blacklist.effects}：戒律系列随机负面效果时要排除的效果注册名。 */
+    private static final ForgeConfigSpec.ConfigValue<List<? extends String>> DISCIPLINE_BUFF_BLACKLIST_EFFECTS;
+
+    /**
+     * 黄金系列正面池的默认黑名单。
+     *
+     * <p>旧工程默认就是这两个：都是「越小越好」的负面语义效果（{@code heaven_fire_bleeding} 持续掉血、
+     * {@code qi_xi_zhe_bi} 气息遮蔽），被正面池随机抽到等于给玩家上减益。
+     * 拆分后两个效果的命名空间都变成 {@code tcclib}（效果本体在
+     * {@link com.xlxyvergil.tcclib.registry.LibMobEffects}），所以旧默认值里的 {@code tcc:} 前缀必须换成
+     * {@code tcclib:}，否则黑名单里的条目永远匹配不到任何效果。</p>
+     */
+    private static final List<String> GOLDEN_BUFF_BLACKLIST_DEFAULT = List.of(
+        "tcclib:heaven_fire_bleeding", "tcclib:qi_xi_zhe_bi");
+
+    /** 戒律系列负面池的默认黑名单：旧工程就是空表，照旧留空。 */
+    private static final List<String> DISCIPLINE_BUFF_BLACKLIST_DEFAULT = List.of();
 
     /** 效果表层保护开关的段名。 */
     private static final String CORE_EFFECT_MAP_GUARD = "core_effect_map_guard";
@@ -137,6 +169,26 @@ public final class LibConfig {
                 "gunsmithlib:vert_recoil", "gunsmithlib:horz_recoil", "gunsmithlib:reload_speed",
                 "sometaczaddon:gun_recoil_effect", "forge:step_height_addition", "forge:entity_gravity"
             ), o -> o instanceof String);
+        builder.pop();
+
+        // 黄金系列正面池黑名单：命中的效果不会被随机施加
+        builder.comment("黄金系列（伊甸 / 璀耀之歌 / 黄金）随机正面效果的黑名单",
+            "命中的效果不会被随机施加，填效果注册名（如 minecraft:speed）。",
+            "默认排除天火流血与气息遮蔽：这两个效果是负面语义，抽到等于给佩戴者上减益。")
+            .push(GOLDEN_BUFF_BLACKLIST);
+        GOLDEN_BUFF_BLACKLIST_EFFECTS = builder
+            .comment("黑名单中的正面效果注册名列表。")
+            .defineListAllowEmpty(List.of("effects"), GOLDEN_BUFF_BLACKLIST_DEFAULT, o -> o instanceof String);
+        builder.pop();
+
+        // 戒律系列负面池黑名单：命中的效果不会被随机施加
+        builder.comment("戒律系列（阿波尼亚 / 深罪之槛 / 戒律）随机负面效果的黑名单",
+            "命中的效果不会被随机施加，填效果注册名（如 minecraft:poison）。",
+            "默认空表，与旧工程一致。")
+            .push(DISCIPLINE_BUFF_BLACKLIST);
+        DISCIPLINE_BUFF_BLACKLIST_EFFECTS = builder
+            .comment("黑名单中的负面效果注册名列表。")
+            .defineListAllowEmpty(List.of("effects"), DISCIPLINE_BUFF_BLACKLIST_DEFAULT, o -> o instanceof String);
         builder.pop();
 
         // 效果表层保护开关：getActiveEffectsMap()/getActiveEffects() 是否返回受控视图
@@ -263,6 +315,38 @@ public final class LibConfig {
         }
         List<? extends String> raw = ATTRIBUTE_BONUS_BLACKLIST_ATTRIBUTES.get();
         return raw == null ? List.of() : List.copyOf(raw);
+    }
+
+    /**
+     * 配置键 {@code golden_buff_blacklist.effects} 的当前值：黄金系列随机正面效果时要排除的效果。
+     *
+     * <p>条目写效果注册名 {@code minecraft:speed} 或只写 path {@code speed}；归一化与判定在
+     * {@link com.xlxyvergil.tcclib.util.MobEffectPoolHelper}。默认值来自旧工程
+     * （{@code tcc:heaven_fire_bleeding} / {@code tcc:qi_xi_zhe_bi}），拆分后前缀换成 {@code tcclib:}。</p>
+     *
+     * <p>配置尚未载入时返回默认清单，而不是空表：与旧实现「读不到配置就按默认过滤」一致，
+     * 避免在极早期把天火流血抽成「正面 buff」。任何条目解析失败都只是被跳过，不抛异常。</p>
+     */
+    public static List<String> goldenBeneficialBuffBlacklist() {
+        if (!COMMON_SPEC.isLoaded()) {
+            return GOLDEN_BUFF_BLACKLIST_DEFAULT;
+        }
+        List<? extends String> raw = GOLDEN_BUFF_BLACKLIST_EFFECTS.get();
+        return raw == null ? GOLDEN_BUFF_BLACKLIST_DEFAULT : List.copyOf(raw);
+    }
+
+    /**
+     * 配置键 {@code discipline_buff_blacklist.effects} 的当前值：戒律系列随机负面效果时要排除的效果。
+     *
+     * <p>与 {@link #goldenBeneficialBuffBlacklist()} 同构，作用对象是负面池。旧工程默认空表，
+     * 这里照旧留空——空表表示「不排除任何负面效果」，不是「禁用随机」。</p>
+     */
+    public static List<String> disciplineHarmfulBuffBlacklist() {
+        if (!COMMON_SPEC.isLoaded()) {
+            return DISCIPLINE_BUFF_BLACKLIST_DEFAULT;
+        }
+        List<? extends String> raw = DISCIPLINE_BUFF_BLACKLIST_EFFECTS.get();
+        return raw == null ? DISCIPLINE_BUFF_BLACKLIST_DEFAULT : List.copyOf(raw);
     }
 
     /**
