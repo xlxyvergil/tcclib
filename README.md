@@ -1,29 +1,70 @@
-# tcclib
+# TCC Lib
 
-tcclib — a NeoForge mod for Minecraft 1.21.1 (NeoForge 21.1.249), scaffolded by minecraft-dev.
+Shared library for **TaczCurios** and **XLVerGil Baubles**. It holds everything the two mods have in common: the
+curio variant system, rarity tiers, attribute and mob-effect helpers, the reward/loot plumbing and the client-server
+sync layer. It ships no content on its own - install it because one of those two mods requires it.
 
-## Build
+## Requirements
+
+| | Version |
+|---|---|
+| Minecraft | 1.21.1 |
+| Mod loader | NeoForge 21.1.x |
+| Java | 21 |
+| Required mods | Curios, TACZ (Timeless and Classics Zero), TAA (TACZ Attribute Add) |
+| Optional | JEI (variant subtypes in the recipe viewer) |
+
+The bundled **Fused Critical Core** (1.0.2) is shaded into this jar, so do not install it separately.
+
+## Install
+
+1. Install the loader for 1.21.1.
+2. Drop `tcclib-0.1.1.jar` and the required mods above into your `mods/` folder.
+3. Launch the game once, then tune `config/tcclib-common.toml` if needed.
+
+The same jar works on a dedicated server; nothing is client-only.
+
+## Versions
+
+| Minecraft | Branch | Loader | Artifact |
+|---|---|---|---|
+| 1.20.1 | `1.20.1` | Forge 47.x | `tcclib-<version>.jar` |
+| 1.21.1 | `1.21.1` | NeoForge 21.1.x | `tcclib-<version>.jar` |
+
+The Minecraft version is chosen by the branch, so the file name carries no MC suffix.
+
+## Build from source
 
 ```sh
 # Windows
 gradlew.bat build
-
 # Linux / macOS
 ./gradlew build
 ```
 
-产物 `build/libs/tcclib-0.1.0.jar` 拖入客户端 `mods/` 启动测试；`gradlew runClient`/`runServer`/`runData` 可用（runServer 需改 eula.txt 与 online-mode=false）。
+The first build downloads NeoForm/MCP mappings and takes a while. Output: `build/libs/tcclib-0.1.1.jar`.
 
-## Notes
+In an IDE, run `gradlew runClient` / `runServer` / `runData`. `runServer` needs `eula.txt` with `eula=true`.
 
-- 首次构建 NeoForm 反编译可达一小时（R9），请设足够超时。
-- 1.21.1 走 NeoForge 21.1.x：`neoforge.mods.toml` **必须**声明 `modLoader="javafml"` 与 `loaderVersion`，
-  否则客户端加载即报 `Missing ModLoader`（javafml 成为默认值是更晚的 21.x 才有的）。
-- 本线不启用 Parchment（少一个版本猜测点；需要参数名可自行加回）。
-- 无 pack.mcmeta（官方 MDK 现状）。
+## Release
+
+Pushing a tag `v<mod_version>-<minecraft_version>` (for example `v0.1.1-1.21.1`) triggers
+`.github/workflows/build.yml`, which builds the jar, publishes a GitHub release, and uploads to CurseForge.
+Modrinth upload is currently disabled (`if: false`).
+
+Release notes are taken verbatim from the matching section of [CHANGELOG.md](CHANGELOG.md) - edit that file, not
+the release body.
 
 ## Layout
 
-- `src/main/java/com/xlxyvergil/tcclib/Tcclib.java` — `@Mod` 主类 + mod bus / game bus 注册点
-- `src/main/resources/META-INF/neoforge.mods.toml` — 1.21.1 形态（含 modLoader / loaderVersion，license 必填）
-- `build.gradle` — moddev 2.0.144 + Java 21 toolchain
+- `src/main/java/com/xlxyvergil/tcclib/` - `@Mod` entry point, variant system, attributes, effects, networking
+- `src/main/resources/` - `META-INF/neoforge.mods.toml` and `assets/tcclib/lang/`
+- `build.gradle` - moddev, Java 21 toolchain
+
+## License
+
+GPL-3.0. See [LICENSE.md](LICENSE.md).
+
+---
+
+TCC Lib 是 TaczCurios 与 XLVerGil Baubles 共用的基础库，本身不提供游戏内容，必须配合这两者之一使用。

@@ -1,0 +1,8 @@
+# 只声明二进制与脚本的行尾，避免一次性重写全仓库行尾产生巨大 diff
+*.jar binary
+*.png binary
+*.ogg binary
+*.bat text eol=crlf
+*.cmd text eol=crlf
+gradlew text eol=lf
+*.sh text eol=lf
