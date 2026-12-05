@@ -117,11 +117,26 @@ public final class LibConfig {
         // 全属性加成黑名单：属性注册名如 minecraft:generic.attack_damage
         builder.comment("全属性加成时要跳过的属性清单（本库不自己用，供内容模组的「全属性」类饰品读取）",
             "写属性注册名，例如 minecraft:generic.attack_damage；也可只写 path（generic.attack_damage）。",
-            "默认空表示不排除任何属性。")
+            "默认值照旧工程原样迁入：这些属性越小越好（后坐力/扩散/击退）、或是布尔/阈值类（点燃、爆炸启用），不应被全属性加成拉一遍。")
             .push(ATTRIBUTE_BONUS_BLACKLIST);
         ATTRIBUTE_BONUS_BLACKLIST_ATTRIBUTES = builder
             .comment("要跳过的属性注册名列表。")
-            .defineListAllowEmpty(List.of("attributes"), List.<String>of(), o -> o instanceof String);
+            .defineListAllowEmpty(List.of("attributes"), List.of(
+                "gunsmithlib:bullet_damage",
+                // 本模组自己的属性：拆分后命名空间从 tcc 改为 xlvergilbaubles（属性本体随饰品线迁移）
+                "xlvergilbaubles:imaginary_damage_resistance",
+                "minecraft:generic.movement_speed", "minecraft:bounciness", "minecraft:burning_time", "minecraft:gravity",
+                "taa:explosion_knockbacknew", "taa:explosion_enabled",
+                "taa:ignitefire", "taa:inaccuracy", "taa:inaccuracy_stand",
+                "taa:inaccuracy_move", "taa:inaccuracy_sneak", "taa:inaccuracy_lie",
+                "taa:inaccuracy_aim", "taa:knockback", "taa:recoil",
+                "taa:recoil_pitch", "taa:recoil_yaw", "taa:silencenew",
+                "taa:weight", "taa:bounciness", "taa:burning_time", "taa:gravity",
+                "taa:ads_time", "taa:heat_overheat_time", "taa:reload_time",
+                "taa:explosion_destroy_blocknew", "taa:explosion_delay",
+                "gunsmithlib:vert_recoil", "gunsmithlib:horz_recoil", "gunsmithlib:reload_speed",
+                "sometaczaddon:gun_recoil_effect", "forge:step_height_addition", "forge:entity_gravity"
+            ), o -> o instanceof String);
         builder.pop();
 
         // 效果表层保护开关：getActiveEffectsMap()/getActiveEffects() 是否返回受控视图
