@@ -167,19 +167,31 @@ public final class LibClientTooltip {
     private static List<Component> buildRestrictionComponents(List<String> restriction) {
         List<Component> lines = new ArrayList<>(2);
         if (restriction.size() == 1 && "melee".equals(restriction.get(0))) {
-            lines.add(Component.translatable(key("restricted_melee.line1")));
-            lines.add(Component.translatable(key("restricted_melee.line2")));
+            addTranslatable(lines, key("restricted_melee.line1"));
+            addTranslatable(lines, key("restricted_melee.line2"));
             return lines;
         }
         if (restriction.equals(GunTypeChecker.ALL_GUN_TYPES_LIST)) {
-            lines.add(Component.translatable(key("restricted_all_guns.line1")));
-            lines.add(Component.translatable(key("restricted_all_guns.line2")));
+            addTranslatable(lines, key("restricted_all_guns.line1"));
+            addTranslatable(lines, key("restricted_all_guns.line2"));
             return lines;
         }
         String gunTypes = GunTypeChecker.formatGunTypes(restriction);
-        lines.add(Component.translatable(key("restricted_gun_types.line1")));
-        lines.add(Component.translatable(key("restricted_gun_types.line2"), gunTypes));
+        addTranslatable(lines, key("restricted_gun_types.line1"));
+        addTranslatable(lines, key("restricted_gun_types.line2"), gunTypes);
         return lines;
+    }
+
+    /**
+     * 缺键保护：语言文件里没有这个 key 时直接不添加该行，避免 tooltip 里冒出
+     * {@code tooltip.tcclib.restricted_melee.line1} 这种原文（与 {@link #appendBindHint} 的
+     * {@code Language.has} 判定保持同一套口径）。
+     */
+    private static void addTranslatable(List<Component> lines, String key, Object... args) {
+        if (!net.minecraft.locale.Language.getInstance().has(key)) {
+            return;
+        }
+        lines.add(Component.translatable(key, args));
     }
 
     // ---------------------------------------------------------------- 佩戴者

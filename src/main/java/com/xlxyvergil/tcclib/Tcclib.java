@@ -7,6 +7,7 @@ import com.xlxyvergil.tcclib.config.LibConfig;
 import com.xlxyvergil.tcclib.event.HeavenFireBleedingHandler;
 import com.xlxyvergil.tcclib.net.LibNet;
 import com.xlxyvergil.tcclib.net.LibNetSync;
+import com.xlxyvergil.tcclib.net.VariantSyncHandler;
 import com.xlxyvergil.tcclib.registry.LibMobEffects;
 import com.xlxyvergil.tcclib.registry.LibRarities;
 import com.xlxyvergil.tcclib.util.LibEffectGuard;
@@ -67,15 +68,20 @@ public class Tcclib {
         // 天火流血结算：订阅 MobEffectEvent.Expired
         NeoForge.EVENT_BUS.register(HeavenFireBleedingHandler.class);
 
-        // 变体定义数据源：数据包重载时重建
+        // 变体定义数据源：数据包重载时重建（服务端走 addListener；客户端不再注册监听器，
+        // 改由服务端经网络下发，见 PLAN §4 N1/N6）
         NeoForge.EVENT_BUS.addListener(VariantDatapackSource::onAddReloadListener);
+        // 数据包重载完成 / 玩家登录时，把服务端的变体定义表下发给客户端
+        NeoForge.EVENT_BUS.addListener(VariantSyncHandler::onDatapackSync);
 
         // 创造页填充分配表（BuildCreativeModeTabContentsEvent 在 1.21.1 是 mod 总线事件）
         modEventBus.register(TabFillingRegistry.class);
 
         // 客户端专属入口：专用服务端上这个分支不会执行，TcclibClient 因此不会被加载
         if (FMLEnvironment.dist.isClient()) {
-            TcclibClient.registerClientReloadListeners(modEventBus);
+            // 1.21.1：客户端不再注册 RegisterClientReloadListenersEvent（客户端读不到服务端数据包，
+            // 注册只会把变体表覆盖成空表）。改为挂"退出登录时清表"钩子，数据由网络同步填充。
+            TcclibClient.registerClientHooks();
         }
 
         // 稀有度：本类初始化会强制触发 Rarity 枚举扩展取值并登记默认行文本，
