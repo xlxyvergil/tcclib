@@ -15,6 +15,9 @@ jobs:
         run: |
           set -euo pipefail
           curl -sS -H "X-Api-Token: ${CF_TOKEN}" 'https://www.curseforge.com/api/game/versions' -o /tmp/v.json
+          echo "--- raw shape ---"
+          jq -r 'type' /tmp/v.json
+          head -c 400 /tmp/v.json; echo
           echo "total entries: $(jq 'length' /tmp/v.json)"
           echo "--- type buckets (gameVersionTypeID -> count) ---"
           jq -r 'group_by(.gameVersionTypeID) | map({t:.[0].gameVersionTypeID, n:length}) | .[] | "type=\(.t) n=\(.n)"' /tmp/v.json
