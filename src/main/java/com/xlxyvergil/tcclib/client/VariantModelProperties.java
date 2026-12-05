@@ -23,11 +23,11 @@ import javax.annotation.Nullable;
  * <p><b>调用时机：</b>必须在模型烘焙之前，惯例是在 {@code FMLClientSetupEvent#enqueueWork} 里
  * 调用；早于物品注册表冻结、晚于模型烘焙都会导致谓词不生效。</p>
  *
- * <p><b>无效变体的模型表现：</b>没有变体 NBT、NBT 非法、或数据包查不到定义时，
- * 谓词读取函数一律返回 {@link VariantPredicateRegistry#DEFAULT_VALUE}（{@code 0.0F}）。
- * 因此内容模组只要把根模型（没有 {@code overrides} 命中时使用的那份）指向一个不存在的贴图，
- * 无效物品就会渲染成紫黑「缺贴图」格，与 TACZ 对无效枪械的处理一致——
- * 本库不提供任何默认变体贴图。</p>
+ * <p><b>无效变体的模型表现：</b>没有变体 NBT、NBT 非法、或数据包查不到定义时，谓词读取函数先回落到
+ * <b>宿主自身的基础变体</b>（基础变体 id 与物品 id 同名），所以裸栈、JEI 的物品标签页、
+ * 任何 {@code new ItemStack(item)} 的展示都渲染成该物品的基础样式。只有连基础变体都没有的宿主
+ * （例如只提供 {@code riven_pistol} 一类类型变体的裂罅）才返回
+ * {@link VariantPredicateRegistry#DEFAULT_VALUE}（{@code 0.0F}），由根模型决定占位表现。</p>
  */
 @OnlyIn(Dist.CLIENT)
 public final class VariantModelProperties {
@@ -49,8 +49,11 @@ public final class VariantModelProperties {
         if (item == null) {
             return;
         }
-        ResourceLocation predicate = VariantPredicateRegistry.registerVariantModel(
-                VariantPredicateRegistry.PREDICATE_VARIANT);
+        ResourceLocation predicate = VariantPredicateRegistry.PREDICATE_VARIANT;
+        // 谓词是全局的，只有第一次登记才有意义；每件物品都再登记一遍会刷出同一条 WARN。
+        if (!VariantPredicateRegistry.isRegistered(predicate)) {
+            VariantPredicateRegistry.registerVariantModel(predicate);
+        }
         ItemProperties.register(item, predicate,
                 (stack, level, entity, seed) -> VariantPredicateRegistry.value(predicate, stack));
     }
