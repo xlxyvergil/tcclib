@@ -52,6 +52,14 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
      */
     public static final String DEFAULT_DIRECTORY = "curio_variants";
 
+    /**
+     * 序列化原始 JSON 文本用。
+     *
+     * <p>不复用父类里的 Gson 字段：那是 {@code SimpleJsonResourceReloadListener} 的私有实现细节
+     * （且开了 lenient），网络同步只需要标准序列化。</p>
+     */
+    private static final Gson GSON = new Gson();
+
     /** 默认实例；已登记在 {@link #SOURCES} 中。 */
     public static final VariantDatapackSource INSTANCE;
 
@@ -114,8 +122,12 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
     }
 
     /**
-     * 已登记源的只读快照，供客户端注册 {@code RegisterClientReloadListenersEvent}
-     * （服务端走 {@link #onAddReloadListener(AddReloadListenerEvent)}，两端的回调类型不同）。
+     * 已登记源的只读快照。
+     *
+     * <p><b>不要</b>再把它挂到客户端资源重载（{@code RegisterClientReloadListenersEvent}）：
+     * 客户端资源管理器只暴露 {@code assets/}，读不到 {@code data/<ns>/curio_variants/}，
+     * 这样注册只会得到空表并覆盖服务端刚灌进来的数据。客户端的定义一律由
+     * {@code VariantSyncS2CPacket} 从服务端下发（见 {@link #applySnapshot}）。</p>
      *
      * @return 不可变快照；调用方只读
      */
@@ -128,10 +140,73 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager resourceManager,
                          ProfilerFiller profiler) {
+        rebuild(objects, "数据包", true);
+    }
+
+    /**
+     * 服务端同步快照的落表入口（{@code VariantSyncS2CPacket} 专用）。
+     *
+     * <p><b>空表保护：</b>发送侧已经保证「服务端变体表为空时绝不下发」，这里再挡一次——空包绝不
+     * 覆盖已有非空表。「服务端真的没有变体」不应该被理解成「清空客户端」。</p>
+     *
+     * <p><b>不刷新服务端玩家：</b>解析/校验/日志与数据包路径共用 {@link #rebuild}，但落表后不遍历
+     * 在线玩家：本方法会在客户端主线程执行，而 {@code ServerPlayer} 只能在服务端线程触碰。</p>
+     *
+     * @param raw    id → 原始 JSON 对象（网络包解码后在客户端线程重新解析的结果）
+     * @param source 数据来源描述，只用于日志
+     */
+    public void applySnapshot(Map<ResourceLocation, JsonObject> raw, String source) {
+        if (raw == null || raw.isEmpty()) {
+            Tcclib.LOGGER.warn("tcclib: 收到空的变体同步包，已忽略（保留已有 {} 条）", this.variantsById.size());
+            return;
+        }
+        rebuild(raw, source, false);
+    }
+
+    /**
+     * 清空本源的变体表（客户端断开连接时调用，避免残留上一台服务器的数据）。
+     *
+     * <p>只清内存表，不触发模型重烘焙：{@code ItemProperties} 谓词逐帧读取定义，
+     * 下一帧自然回到 {@code invalid_variant} 占位。</p>
+     */
+    public void clear() {
+        this.variantsById = Collections.emptyMap();
+        this.variantsBySeries = Collections.emptyMap();
+        this.rawById = Collections.emptyMap();
+        Tcclib.LOGGER.debug("tcclib: 变体定义表已清空");
+    }
+
+    /**
+     * 全部变体的原始 JSON 文本（id → 文件内容），供服务端原样下发。
+     *
+     * <p>传原文而不是解析后的 DTO：内容模组的私有字段（如 xlvb 的 {@code tier}）只在原文里，
+     * 客户端落表后仍能通过 {@link #rawJson(ResourceLocation)} 读到。</p>
+     *
+     * @return 不可变快照；变体表为空时返回空表
+     */
+    public Map<ResourceLocation, String> allRawJson() {
+        Map<ResourceLocation, String> snapshot = new LinkedHashMap<>(this.rawById.size());
+        for (Map.Entry<ResourceLocation, JsonObject> entry : this.rawById.entrySet()) {
+            snapshot.put(entry.getKey(), GSON.toJson(entry.getValue()));
+        }
+        return Collections.unmodifiableMap(snapshot);
+    }
+
+    /**
+     * 唯一的解析 / 校验 / 落表路径：数据包重载与网络快照都从这里进。
+     *
+     * @param objects              id → JSON；值只需是 {@link JsonElement}，数据包原文与网络解析结果都能直接传
+     * @param source               数据来源，只用于日志
+     * @param refreshOnlinePlayers 落表后是否刷新在线玩家的饰品属性（只有服务端数据包重载需要）
+     */
+    private void rebuild(Map<ResourceLocation, ? extends JsonElement> objects, String source,
+                         boolean refreshOnlinePlayers) {
+        String origin = source == null || source.isBlank() ? "未知来源" : source;
         // TreeMap 保证按 id 排序，日志与 bySeries 的顺序在多次重载间稳定
+        Map<ResourceLocation, JsonElement> sorted = new TreeMap<>(objects);
         Map<ResourceLocation, VariantDefinition> byId = new LinkedHashMap<>();
         Map<ResourceLocation, JsonObject> raw = new LinkedHashMap<>();
-        for (Map.Entry<ResourceLocation, JsonElement> entry : new TreeMap<>(objects).entrySet()) {
+        for (Map.Entry<ResourceLocation, JsonElement> entry : sorted.entrySet()) {
             ResourceLocation id = entry.getKey();
             try {
                 JsonElement element = entry.getValue();
@@ -156,6 +231,16 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
             }
         }
 
+        // 空表保护：没有服务端生命周期时（客户端资源重载）解析出 0 条，保留已有表，
+        // 否则 F3+T / 资源包切换会把服务端刚灌进来的定义清空。专用服 / 单机集成服有 server，
+        // 数据包真的删空变体时仍允许合法清空。
+        if (byId.isEmpty() && !this.variantsById.isEmpty()
+                && ServerLifecycleHooks.getCurrentServer() == null) {
+            Tcclib.LOGGER.warn("变体定义本次解析为 0 条，保留已有 {} 条（数据源：{}）",
+                    this.variantsById.size(), origin);
+            return;
+        }
+
         Map<String, List<VariantDefinition>> bySeries = new TreeMap<>();
         for (VariantDefinition definition : byId.values()) {
             bySeries.computeIfAbsent(definition.series(), key -> new ArrayList<>()).add(definition);
@@ -172,19 +257,32 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
         int rejected = objects.size() - byId.size();
         if (rejected > 0) {
             Tcclib.LOGGER.warn("变体定义已装载：{} 条，{} 个系列；<{} 条被拒绝>（原因见上方 warn；"
-                    + "数据包是我们自己的，出现拒绝说明该文件缺必填字段）",
-                    byId.size(), frozenBySeries.size(), rejected);
+                    + "数据包是我们自己的，出现拒绝说明该文件缺必填字段；数据源：{}）",
+                    byId.size(), frozenBySeries.size(), rejected, origin);
+        } else if (byId.isEmpty()) {
+            // 「0 条」在正常环境里不该出现；降到 debug，避免脏日志压过真正的装载记录
+            Tcclib.LOGGER.debug("变体定义已装载：0 条，0 个系列，0 条被拒绝（数据源：{}）", origin);
         } else {
-            Tcclib.LOGGER.info("变体定义已装载：{} 条，{} 个系列，0 条被拒绝",
-                    byId.size(), frozenBySeries.size());
+            Tcclib.LOGGER.info("变体定义已装载：{} 条，{} 个系列，0 条被拒绝（数据源：{}）",
+                    byId.size(), frozenBySeries.size(), origin);
         }
 
-        // ---- 重载后刷新在线实体 ----
-        // 重载会整体替换变体定义，其中的 attributes 可能变化；已经写在实体上的修饰符是"上一次定义"的产物，
-        // 不主动刷新就会留下与当前定义不符的旧修饰符，一直拖到下次装备变化或切枪才收敛。
-        // 因此这里在定义表替换完成之后，对所有在线玩家做一次全量重建。
-        // 只在服务端做：客户端也会经 RegisterClientReloadListenersEvent 触发本方法，但没有服务端
-        // 生命周期服务（getCurrentServer() 为 null），而且客户端没有需要刷新的在线实体。
+        if (refreshOnlinePlayers) {
+            refreshOnlineCurioEffects();
+        }
+    }
+
+    /**
+     * 数据包重载后刷新在线实体。
+     *
+     * <p>重载会整体替换变体定义，其中的 attributes 可能变化；已经写在实体上的修饰符是"上一次定义"的产物，
+     * 不主动刷新就会留下与当前定义不符的旧修饰符，一直拖到下次装备变化或切枪才收敛。
+     * 因此这里在定义表替换完成之后，对所有在线玩家做一次全量重建。</p>
+     *
+     * <p>只从服务端数据包重载路径调用：{@link #applySnapshot} 可能在客户端主线程执行，
+     * 不能在这里触碰 {@code ServerPlayer}。</p>
+     */
+    private void refreshOnlineCurioEffects() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
             return;

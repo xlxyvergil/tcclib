@@ -163,23 +163,39 @@ public final class LibClientTooltip {
         return buildRestrictionComponents(restriction);
     }
 
-    /** 「限定：xxx」统一两行：前缀一行、内容一行。 */
+    /**
+     * 「限定：xxx」统一两行：前缀一行、内容一行。
+     *
+     * <p>每一行都先查语言文件里有没有这个键：缺键时整行跳过，绝不把 raw key 直接塞进 tooltip。</p>
+     */
     private static List<Component> buildRestrictionComponents(List<String> restriction) {
         List<Component> lines = new ArrayList<>(2);
         if (restriction.size() == 1 && "melee".equals(restriction.get(0))) {
-            lines.add(Component.translatable(key("restricted_melee.line1")));
-            lines.add(Component.translatable(key("restricted_melee.line2")));
+            addLineIfTranslated(lines, key("restricted_melee.line1"));
+            addLineIfTranslated(lines, key("restricted_melee.line2"));
             return lines;
         }
         if (restriction.equals(GunTypeChecker.ALL_GUN_TYPES_LIST)) {
-            lines.add(Component.translatable(key("restricted_all_guns.line1")));
-            lines.add(Component.translatable(key("restricted_all_guns.line2")));
+            addLineIfTranslated(lines, key("restricted_all_guns.line1"));
+            addLineIfTranslated(lines, key("restricted_all_guns.line2"));
             return lines;
         }
         String gunTypes = GunTypeChecker.formatGunTypes(restriction);
-        lines.add(Component.translatable(key("restricted_gun_types.line1")));
-        lines.add(Component.translatable(key("restricted_gun_types.line2"), gunTypes));
+        addLineIfTranslated(lines, key("restricted_gun_types.line1"));
+        addLineIfTranslated(lines, key("restricted_gun_types.line2"), gunTypes);
         return lines;
+    }
+
+    /**
+     * 键缺失时整行跳过（P1 缺键保护）；存在时按有无参数组装。
+     */
+    private static void addLineIfTranslated(List<Component> lines, String translationKey, Object... args) {
+        if (!net.minecraft.locale.Language.getInstance().has(translationKey)) {
+            return;
+        }
+        lines.add(args.length == 0
+                ? Component.translatable(translationKey)
+                : Component.translatable(translationKey, args));
     }
 
     // ---------------------------------------------------------------- 佩戴者

@@ -12,6 +12,38 @@
 以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，已内嵌 Fused Critical Core）。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.1.2-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+#### 修复
+
+- 变体定义改为服务端权威下发：客户端不再读取本地 `data/`（此前客户端重载器按 `assets` 根枚举，永远读不到变体定义，导致多人服与客户端资源重载后变体恒为 0 条）。
+- 修复空表覆盖：客户端资源重载或收到空表时不再清空已同步的变体表。
+- 修复 tooltip 缺键显示原始语言键的问题；清理语言文件里的注释伪键。
+- 网络协议升级到 5（旧版客户端会被拒绝连接，需与下游 mod 同批升级）。
+
+#### 构建
+
+- 产物版本号 0.1.2；内嵌的 Fused Critical Core 仍为 1.0.3。
+
+### English
+
+Supported version: Forge 1.20.1.
+
+#### Fixed
+
+- Variant definitions are now pushed by the server; the client no longer reads local `data/` (its reload listener enumerated the `assets` root, so variants were always empty on multiplayer servers and after client resource reloads).
+- An empty variant snapshot no longer overwrites a populated table after a client resource reload.
+- Tooltips no longer show raw translation keys; comment pseudo-keys were removed from the language files.
+- Network protocol bumped to 5 (old clients are rejected; update all mods together).
+
+#### Build
+
+- Artifact version is 0.1.2; the bundled Fused Critical Core stays at 1.0.3.
+
 ## v0.1.1-1.20.1
 
 ### 中文
