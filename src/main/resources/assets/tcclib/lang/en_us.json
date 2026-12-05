@@ -6,6 +6,8 @@
 
   "tooltip.tcclib.rarity.rift": "§7Rarity: §dRiven",
   "tooltip.tcclib.rarity.rift_legacy": "§7Rarity: §bStarlight",
+  "rarity.tcclib_rift": "Riven",
+  "rarity.tcclib_rift_legacy": "Starlight",
 
   "tooltip.tcclib.bound": "After use, requires a Collapse Crystal in inventory to unequip.",
 

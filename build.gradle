@@ -10,7 +10,7 @@ plugins {
     id 'maven-publish'
 }
 
-version = "0.1.0"
+version = mod_version
 group = "com.xlxyvergil.tcclib"
 archivesBaseName = "tcclib"
 
