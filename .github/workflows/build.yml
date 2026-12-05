@@ -304,15 +304,18 @@ jobs:
           versions=$(curl -sS -H "X-Api-Token: ${CURSEFORGE_TOKEN}" 'https://minecraft.curseforge.com/api/game/versions')
           mc_id=$(echo "$versions" | jq -r --arg n "$mc" '[.[] | select(.name == $n)][0].id // empty')
           loader_id=$(echo "$versions" | jq -r --arg n "$loader_name" '[.[] | select(.name == $n)][0].id // empty')
-          env_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Client and Server")][0].id // empty')
-          if [ -z "$env_id" ]; then env_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Client")][0].id // empty'); fi
-          if [ -z "$mc_id" ] || [ -z "$loader_id" ] || [ -z "$env_id" ]; then
-            echo "::error::could not resolve CurseForge game version ids for ${mc} / ${loader_name} / environment"
+          # CurseForge 的 API 里环境是两个独立条目（Client=9638 / Server=9639），没有 "Client and Server" 这个 id；
+          # 只有 gameVersions 同时带上两者，文件页面才会显示 "Client and Server"。
+          # 这些 mod 客户端和服务端都要装，所以两个 id 都必须解析到，缺一个就直接报错，不要静默降级成仅客户端。
+          client_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Client")][0].id // empty')
+          server_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Server")][0].id // empty')
+          if [ -z "$mc_id" ] || [ -z "$loader_id" ] || [ -z "$client_id" ] || [ -z "$server_id" ]; then
+            echo "::error::could not resolve CurseForge game version ids for ${mc} / ${loader_name} / environment (client=${client_id:-?} server=${server_id:-?})"
             exit 1
           fi
           meta=$(jq -n --arg cl "$changelog" --arg name "$name" --arg rt "$release_type" \
-            --argjson mid "$mc_id" --argjson lid "$loader_id" --argjson eid "$env_id" \
-            '{changelog:$cl, changelogType:"markdown", displayName:$name, gameVersions:[$mid,$lid,$eid], releaseType:$rt, isMarkedForManualRelease:false}')
+            --argjson mid "$mc_id" --argjson lid "$loader_id" --argjson cid "$client_id" --argjson sid "$server_id" \
+            '{changelog:$cl, changelogType:"markdown", displayName:$name, gameVersions:[$mid,$lid,$cid,$sid], releaseType:$rt, isMarkedForManualRelease:false}')
           meta_file=$(mktemp)
           printf '%s' "$meta" > "$meta_file"
           upload() {
