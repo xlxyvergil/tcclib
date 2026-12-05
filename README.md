@@ -1,27 +1,70 @@
-# tcclib
+# TCC Lib
 
-tcclib — a Forge mod for Minecraft 1.20.1 (Forge 47.3.0), scaffolded by minecraft-dev.
+Shared library for **TaczCurios** and **XLVerGil Baubles**. It holds everything the two mods have in common: the
+curio variant system, rarity tiers, attribute and mob-effect helpers, the reward/loot plumbing and the client-server
+sync layer. It ships no content on its own - install it because one of those two mods requires it.
 
-## Build
+## Requirements
+
+| | Version |
+|---|---|
+| Minecraft | 1.20.1 |
+| Mod loader | Forge 47.x |
+| Java | 17 |
+| Required mods | Curios, TACZ (Timeless and Classics Zero), TAA (TACZ Attribute Add) |
+| Optional | JEI (variant subtypes in the recipe viewer) |
+
+The bundled **Fused Critical Core** (1.0.3) is shaded into this jar, so do not install it separately.
+
+## Install
+
+1. Install the loader for 1.20.1.
+2. Drop `tcclib-0.1.1.jar` and the required mods above into your `mods/` folder.
+3. Launch the game once, then tune `config/tcclib-common.toml` if needed.
+
+The same jar works on a dedicated server; nothing is client-only.
+
+## Versions
+
+| Minecraft | Branch | Loader | Artifact |
+|---|---|---|---|
+| 1.20.1 | `1.20.1` | Forge 47.x | `tcclib-<version>.jar` |
+| 1.21.1 | `1.21.1` | NeoForge 21.1.x | `tcclib-<version>.jar` |
+
+The Minecraft version is chosen by the branch, so the file name carries no MC suffix.
+
+## Build from source
 
 ```sh
 # Windows
 gradlew.bat build
-
 # Linux / macOS
 ./gradlew build
 ```
 
-产物 `build/libs/tcclib-0.1.0.jar` 拖入 `mods/` 启动测试；`gradlew runClient`/`runServer`/`runData` 可用。
+The first build downloads NeoForm/MCP mappings and takes a while. Output: `build/libs/tcclib-0.1.1.jar`.
 
-## Wrapper
+In an IDE, run `gradlew runClient` / `runServer` / `runData`. `runServer` needs `eula.txt` with `eula=true`.
 
-本模板自带 `gradle/wrapper/gradle-wrapper.properties`，钉 **Gradle 8.8**（distributionUrl 指向 `gradle-8.8-bin.zip`，官方 MDK 钉 8.8）；`gradlew` / `gradlew.bat` / `gradle-wrapper.jar` 由脚手架从全局 `assets/templates/common/wrapper/` 复制（wrapper jar 时代无关）。common 的 properties 指向 8.14.3，仅作模板漏放时的兜底，本模板以自带 properties 为准。构建报错先核对 distributionUrl 与 JDK 配对（Gradle 8.8 需 JDK 17+，settings.gradle 的 foojay 可自动装 toolchain，见 minecraft-java-build）。
+## Release
+
+Pushing a tag `v<mod_version>-<minecraft_version>` (for example `v0.1.1-1.20.1`) triggers
+`.github/workflows/build.yml`, which builds the jar, publishes a GitHub release, and uploads to CurseForge.
+Modrinth upload is currently disabled (`if: false`).
+
+Release notes are taken verbatim from the matching section of [CHANGELOG.md](CHANGELOG.md) - edit that file, not
+the release body.
 
 ## Layout
 
-- `src/main/java/com/xlxyvergil/tcclib/Tcclib.java` — `@Mod` 主类 + mod bus / game bus 注册点
-- `src/main/resources/META-INF/mods.toml` — mods.toml（`${mod_id}` 等由 Gradle expand 替换）
-- `src/main/resources/pack.mcmeta` — pack_format 15
-- `build.gradle` — ForgeGradle 6（坐标 `net.minecraftforge.gradle:ForgeGradle:6.0.54`）+ official 映射 + Java 17 toolchain + reobfJar
-- `settings.gradle` — foojay 0.7.0 自动装 JDK
+- `src/main/java/com/xlxyvergil/tcclib/` - `@Mod` entry point, variant system, attributes, effects, networking
+- `src/main/resources/` - `META-INF/mods.toml` and `assets/tcclib/lang/`
+- `build.gradle` - ForgeGradle 6, Java 17 toolchain
+
+## License
+
+GPL-3.0. See [LICENSE.md](LICENSE.md).
+
+---
+
+TCC Lib 是 TaczCurios 与 XLVerGil Baubles 共用的基础库，本身不提供游戏内容，必须配合这两者之一使用。
