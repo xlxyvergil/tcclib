@@ -67,11 +67,12 @@ public class Tcclib {
         MinecraftForge.EVENT_BUS.addListener(
                 (AddReloadListenerEvent event) -> VariantDatapackSource.onAddReloadListener(event));
 
-        // 变体定义的客户端接收端：只注册「断开连接就清表」。
-        // 这里刻意不注册 PlayerLoggedInEvent 之类的自动广播——变体是内容模组的数据，
-        // 由它们自己在 OnDatapackSyncEvent 里调 VariantSync.onDatapackSync / broadcast。
+        // 客户端自己读一遍 jar 内的变体定义：AddReloadListenerEvent 只在服务端触发，
+        // 不补这一条，客户端在单人 / 资源包未到位时变体表就是空的（创造页缺条目、物品退化成无效变体模型）。
+        // 变体定义是静态资源数据（模型谓词、译名、稀有度、槽位），不是玩家状态，因此两端各读自己那份，
+        // 不做服务端下发——与 TACZ 客户端读自己枪包的做法一致。
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> com.xlxyvergil.tcclib.client.VariantSyncClient::install);
+                () -> () -> com.xlxyvergil.tcclib.client.TcclibClient.registerClientReloadListeners(modBus));
 
         // 创造页填充：BuildCreativeModeTabContentsEvent 在 mod 总线上触发（仅客户端）
         modBus.register(TabFillingRegistry.class);
