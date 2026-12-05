@@ -47,13 +47,9 @@ versionRange="[1.4.2,)"
 ordering="AFTER"
 side="BOTH"
 
-# Fused Critical Core（modId: fusedcritical）：硬依赖，但本库不 jarJar 内嵌
-[[dependencies.tcclib]]
-modId="fusedcritical"
-mandatory=true
-versionRange="[1.0,)"
-ordering="AFTER"
-side="BOTH"
+# Fused Critical Core（modId: fusedcritical）：本库已以 jarJar 内嵌（build.gradle 的
+# jarJar(...) 记号），玩家的 mods 目录里不需要它——因此这里**不能**再声明 mandatory，
+# 否则加载器会要求用户单独安装，内嵌就白做了。内嵌清单里的版本区间由 jarJar.ranged 写入。
 
 # JEI：仅客户端可选
 [[dependencies.tcclib]]

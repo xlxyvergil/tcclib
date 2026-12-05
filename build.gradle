@@ -100,9 +100,13 @@ dependencies {
     api fg.deobf("curse.maven:timeless-and-classics-zero-1028108:9454481")
     // TAA（TaczAttributeAdd）：只在实现内部使用 → implementation
     implementation fg.deobf("curse.maven:taczattributeadd-1393583:8996993")
-    // Fused Critical Core：只在实现内部使用；本库不做 jarJar（内嵌由下游模组负责）
-    implementation fg.deobf("com.xlxyvergil:fusedcrit-core-${minecraft_version}:${fusedcrit_version}") {
+    // Fused Critical Core：硬依赖，以 jarJar 内嵌进本库的生产 jar（写法照 tcc 1.20.1 已验证的
+    // 「implementation fg.deobf(jarJar(...)) { jarJar.ranged(...) }」）。
+    // 内嵌后玩家不需要单独安装 fusedcritical，所以 mods.toml 里不再声明它为 mandatory。
+    // 只能嵌这一层：tcc / xlvergilbaubles 不再内嵌本库（见它们 build.gradle 的说明）。
+    implementation fg.deobf(jarJar("com.xlxyvergil:fusedcrit-core-${minecraft_version}:${fusedcrit_version}")) {
         transitive = false
+        jarJar.ranged(it, '[1.0.3,2.0.0)')
     }
 
     // JEI：只编译期用 API，运行期由玩家自行安装；不引入 runtimeOnly 完整 jar
@@ -150,6 +154,10 @@ processResources {
 }
 
 jar {
+    // jarJar 的产物落在 build/libs 并占用正式文件名；plain jar（不含内嵌件）挪到
+    // build/jar-plain，避免下游/玩家在 libs 里看到两个 jar 挑错。
+    // reobfJar 仍作用在 jar 任务的输出上（原地改写成 SRG 名）。
+    destinationDirectory = layout.buildDirectory.dir('jar-plain')
     manifest {
         attributes([
             "Specification-Title": mod_id,
@@ -163,6 +171,16 @@ jar {
         ])
     }
     finalizedBy 'reobfJar'
+}
+
+// ── jarJar：把 fusedcrit-core 内嵌进生产 jar ───────────────────────────────────
+// build/libs/tcclib-0.1.0.jar = reobfJarJar 的输出，即「唯一可发布给玩家」的 jar；
+// plain jar 在 build/jar-plain（未内嵌），devJar 在 build/devlibs（official 名，供下游编译）。
+jarJar.enable()
+tasks.named('jarJar') {
+    archiveClassifier = ''
+    // FG6 必须显式再把 jarJar 产物 reobf，否则外层类还是 official 名，真机直接崩
+    finalizedBy 'reobfJarJar'
 }
 
 // ——— 发布：向下游提供 official 映射（dev）jar ———
@@ -198,17 +216,18 @@ publishing {
             // 编译与 dev 类路径（tcc/build.gradle 明确写了「不要再 fg.deobf」），不能动。
             artifact tasks.named('devJar')
         }
-        // 生产构件（artifactId 带 -prod）：给下游用 jarJar 内嵌进出口 jar 用。
+        // 生产构件（artifactId 带 -prod）：玩家直接安装的那个 jar（内含 jarJar 内嵌的
+        // fusedcrit-core），内容 = reobf 后的 SRG 生产 jar（jarJar 任务被 reobfJarJar 原地改写）。
         // 为什么不用 classifier：FG6 的 jarJar.ranged() 内部要写版本约束，而 Gradle 禁止
         // 对带 artifact 信息的依赖加属性/约束（"Cannot add attributes or capabilities on a
         // dependency that specifies artifacts or configuration information"），
         // 所以生产 jar 换一个 artifactId 单独发布，主构件布局保持不变。
-        // 内容 = reobf 后的 SRG 生产 jar（jar 任务被 reobfJar 原地改写）。
+        // 注意：下游 tcc / xlvergilbaubles 自本版起不再内嵌本库，它们只引用主构件（devJar）。
         mavenProd(MavenPublication) {
             groupId = 'com.xlxyvergil'
             artifactId = "tcclib-${minecraft_version}-prod"
             version = mod_version
-            artifact tasks.named('jar')
+            artifact tasks.named('jarJar')
         }
     }
     repositories {
