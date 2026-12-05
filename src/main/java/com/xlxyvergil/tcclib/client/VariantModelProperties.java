@@ -23,11 +23,10 @@ import javax.annotation.Nullable;
  * <p><b>调用时机：</b>必须在模型烘焙之前，惯例是在 {@code FMLClientSetupEvent#enqueueWork} 里
  * 调用；早于物品注册表冻结、晚于模型烘焙都会导致谓词不生效。</p>
  *
- * <p><b>无效变体的模型表现：</b>没有变体 NBT、NBT 非法、或数据包查不到定义时，谓词读取函数先回落到
- * <b>宿主自身的基础变体</b>（基础变体 id 与物品 id 同名），所以裸栈、JEI 的物品标签页、
- * 任何 {@code new ItemStack(item)} 的展示都渲染成该物品的基础样式。只有连基础变体都没有的宿主
- * （例如只提供 {@code riven_pistol} 一类类型变体的裂罅）才返回
- * {@link VariantPredicateRegistry#DEFAULT_VALUE}（{@code 0.0F}），由根模型决定占位表现。</p>
+ * <p><b>无效变体的模型表现：</b>没有变体 NBT、NBT 非法、或数据包查不到定义时，谓词读取函数返回
+ * {@link VariantPredicateRegistry#DEFAULT_VALUE}（{@code 0.0F}），命中宿主模型的根样式
+ * {@code invalid_variant}——即「缺变体数据」的占位贴图。裸栈不猜任何真实变体：
+ * 猜成基础变体会让人把无效栈当成可用的真饰品。</p>
  */
 @OnlyIn(Dist.CLIENT)
 public final class VariantModelProperties {

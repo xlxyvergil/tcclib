@@ -3,7 +3,6 @@ package com.xlxyvergil.tcclib.variant;
 import com.xlxyvergil.tcclib.Tcclib;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.Collections;
@@ -27,10 +26,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>物品层通常不自己写读取逻辑，直接
  * {@link #registerVariantModel(ResourceLocation)} 把谓词绑到「定义里的 {@code modelPredicateValue}」。</p>
  *
- * <p><b>null 安全（对齐 {@code RivenModelProperties} 分支）：</b>没有 NBT、没有变体、变体定义缺失、
- * 读取函数抛异常——一律返回安全值，绝不抛异常。没有 NBT 的裸栈会先回落到宿主的基础变体
- * （见 {@link #baseVariantValue(ItemStack)}），因此只有「连基础变体都没有」的宿主才真正落到
- * {@link #DEFAULT_VALUE}（0.0F）。</p>
+ * <p><b>null 安全：</b>没有 NBT、没有变体、变体定义缺失、读取函数抛异常——一律返回
+ * {@link #DEFAULT_VALUE}（0.0F），绝不抛异常。0 号值命中宿主模型的根样式（{@code invalid_variant}），
+ * 因此「没有变体 NBT 的裸栈」在游戏里是明确的「缺数据」表现，而不是被悄悄渲染成某个真实变体。</p>
  */
 public final class VariantPredicateRegistry {
 
@@ -94,30 +92,9 @@ public final class VariantPredicateRegistry {
                     return definition.modelPredicateValue();
                 }
             }
-            return baseVariantValue(stack);
+            return DEFAULT_VALUE;
         });
         return name;
-    }
-
-    /**
-     * 裸栈（没有 {@code tcc_variant}、NBT 非法、定义查不到）回落到<b>宿主自身的基础变体</b>：
-     * 内容模组的基础变体 id 与宿主物品 id 同名，因此拿物品注册名再查一次定义即可。
-     *
-     * <p>这一步让任何第三方按 {@code Item} 枚举出来的栈（JEI 的物品标签页、配方书、
-     * {@code new ItemStack(item)} 的展示槽位）都渲染成真实贴图，而不是「缺贴图」占位；
-     * 宿主没有同名基础变体（例如只有 {@code riven_pistol} 一类类型变体的裂罅）时仍回落
-     * {@link #DEFAULT_VALUE}，由根模型决定占位表现。</p>
-     */
-    private static float baseVariantValue(@Nullable ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return DEFAULT_VALUE;
-        }
-        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (itemId == null) {
-            return DEFAULT_VALUE;
-        }
-        VariantDefinition definition = VariantDatapackSource.get(itemId);
-        return definition == null ? DEFAULT_VALUE : definition.modelPredicateValue();
     }
 
     // ------------------------------------------------------------------ 查询
