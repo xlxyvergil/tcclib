@@ -19,7 +19,7 @@ The bundled **Fused Critical Core** (1.0.3) is shaded into this jar, so do not i
 ## Install
 
 1. Install the loader for 1.20.1.
-2. Drop `tcclib-0.1.1.jar` and the required mods above into your `mods/` folder.
+2. Drop `tcclib-0.1.3.jar` and the required mods above into your `mods/` folder.
 3. Launch the game once, then tune `config/tcclib-common.toml` if needed.
 
 The same jar works on a dedicated server; nothing is client-only.
@@ -42,13 +42,13 @@ gradlew.bat build
 ./gradlew build
 ```
 
-The first build downloads NeoForm/MCP mappings and takes a while. Output: `build/libs/tcclib-0.1.1.jar`.
+The first build downloads NeoForm/MCP mappings and takes a while. Output: `build/libs/tcclib-0.1.3.jar`.
 
 In an IDE, run `gradlew runClient` / `runServer` / `runData`. `runServer` needs `eula.txt` with `eula=true`.
 
 ## Release
 
-Pushing a tag `v<mod_version>-<minecraft_version>` (for example `v0.1.1-1.20.1`) triggers
+Pushing a tag `v<mod_version>-<minecraft_version>` (for example `v0.1.3-1.20.1`) triggers
 `.github/workflows/build.yml`, which builds the jar, publishes a GitHub release, and uploads to CurseForge.
 Modrinth upload is currently disabled (`if: false`).
 

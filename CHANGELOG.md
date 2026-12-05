@@ -12,6 +12,34 @@
 以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，已内嵌 Fused Critical Core）。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.1.3-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+#### 修复
+
+- 修复单机（集成服）进入世界后变体定义全部丢失的问题：客户端原本在「登出」时清空变体定义表，而建图过程中的数据包装载与登出事件之间没有先后保证，实测出现过「已装载 74 条」后 0.36 秒就被「表已清空」抹掉的时序，集成服在玩家加入时读到空表便跳过同步，于是 JEI 进化配方（48 条全部解析失败→0 条展示配方）、变体物品模型与 tooltip 都拿不到定义。
+- 现在只在**连接远程服务器**时清表（登录事件），单机/局域网主机的本地数据包定义保留；换服时仍由服务端快照整体替换。
+
+#### 构建
+
+- 产物版本号 0.1.3；内嵌的 Fused Critical Core 仍为 1.0.3。
+
+### English
+
+Supported version: Forge 1.20.1.
+
+#### Fixed
+
+- Singleplayer (integrated server) no longer loses every variant definition after joining a world. The client used to clear the variant table on logout, but datapack loading during world creation and the logout event have no guaranteed ordering: logs showed "loaded 74" followed 0.36 s later by "table cleared", after which the integrated server read an empty table and skipped the sync, leaving JEI evolution recipes (all 48 stacks failed to resolve → 0 shown recipes), variant item models and tooltips without definitions.
+- The table is now cleared only when connecting to a **remote** server (login event), so singleplayer/LAN host definitions from the local datapack survive; switching servers still replaces the table wholesale from the server snapshot.
+
+#### Build
+
+- Artifact version 0.1.3; bundled Fused Critical Core stays at 1.0.3.
+
 ## v0.1.2-1.20.1
 
 ### 中文
