@@ -6,6 +6,8 @@
 
   "tooltip.tcclib.rarity.rift": "§7稀有度：§d裂罅",
   "tooltip.tcclib.rarity.rift_legacy": "§7稀有度：§b星辉",
+  "rarity.tcclib_rift": "裂罅",
+  "rarity.tcclib_rift_legacy": "星辉",
 
   "tooltip.tcclib.bound": "使用后，需要拥有崩坏结晶，才可卸下。",
 
