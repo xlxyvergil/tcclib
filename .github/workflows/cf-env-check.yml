@@ -1,0 +1,24 @@
+name: CurseForge Env Check
+
+# 一次性诊断：打印 CurseForge 的 game/versions 里环境类条目的真实 name 与 id，
+# 用来确认 CI 上传时应选哪个 environment id。只读，不创建/修改任何东西。
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect game/versions
+        env:
+          CF_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -sS -H "X-Api-Token: ${CF_TOKEN}" 'https://www.curseforge.com/api/game/versions' -o /tmp/v.json
+          echo "total entries: $(jq 'length' /tmp/v.json)"
+          echo "--- type buckets (gameVersionTypeID -> count) ---"
+          jq -r 'group_by(.gameVersionTypeID) | map({t:.[0].gameVersionTypeID, n:length}) | .[] | "type=\(.t) n=\(.n)"' /tmp/v.json
+          echo "--- entries whose name mentions client or server ---"
+          jq -r '.[] | select((.name|ascii_downcase)|test("client|server")) | "\(.id)\ttype=\(.gameVersionTypeID)\t\(.name)"' /tmp/v.json
+          echo "--- entries named 1.20.1 / 1.21.1 / Forge / NeoForge ---"
+          jq -r '.[] | select(.name=="1.20.1" or .name=="1.21.1" or .name=="Forge" or .name=="NeoForge") | "\(.id)\ttype=\(.gameVersionTypeID)\t\(.name)"' /tmp/v.json

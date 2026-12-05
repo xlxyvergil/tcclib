@@ -128,12 +128,16 @@ jobs:
           sha256sum dist/*.jar
 
       - name: Publish GitHub release
+        # 标签与标题通过 env 传进来：mod_name 里可能有单引号（如 Xlvergil's ...），
+        # 直接拼进 shell 脚本会把引号截断成语法错误。
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          TITLE: ${{ steps.meta.outputs.title }}
         run: |
           set -euo pipefail
-          tag='${{ steps.meta.outputs.tag }}'
-          title='${{ steps.meta.outputs.title }}'
+          tag="$TAG"
+          title="$TITLE"
 
           # GitHub Release 的更新日志始终按提交历史生成（旧逻辑）；
           # CHANGELOG.md 只提供给 Modrinth / CurseForge 的上传说明，不参与 Release 文案。
