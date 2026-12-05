@@ -309,12 +309,13 @@ jobs:
           fi
           # 未过审的项目（例如 tcclib 刚建时）暂时不能挂，等审核通过再补进这个列表。
           # File-level relations for CurseForge: the launcher app installs these too.
+          # 2026-12 CurseForge Upload API 校验要求 relations.projects[] 使用 slug + type
+          # （旧 projectID / relationType 字段会被 400 拒绝：Required properties are missing: slug, type）。
           # requiredDependency = must be installed; embeddedLibrary = bundled inside our jar.
-          # Projects still under review cannot be referenced here yet - add them after approval.
           relations='[
-            {"projectID": 309927, "relationType": "requiredDependency"},
-            {"projectID": 1028108, "relationType": "requiredDependency"},
-            {"projectID": 1393583, "relationType": "requiredDependency"}
+            {"slug": "curios", "type": "requiredDependency"},
+            {"slug": "timeless-and-classics-zero", "type": "requiredDependency"},
+            {"slug": "taczattributeadd", "type": "requiredDependency"}
           ]'
           meta=$(jq -n --arg cl "$changelog" --arg name "$name" --arg rt "$release_type" \
             --argjson rel "$relations" \
