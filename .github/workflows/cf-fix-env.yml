@@ -1,0 +1,56 @@
+name: CurseForge File Metadata Fix
+
+# One-shot maintenance: rewrite a file's metadata (game versions + relations)
+# without re-uploading the jar. Delete this workflow after the files are fixed.
+on:
+  workflow_dispatch:
+    inputs:
+      project_id:
+        description: "CurseForge project ID"
+        required: true
+      file_id:
+        description: "CurseForge file ID"
+        required: true
+      line:
+        description: "1.20.1 or 1.21.1"
+        required: true
+      file_name:
+        description: "display name"
+        required: true
+      relations_json:
+        description: "relations.projects array JSON"
+        required: true
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update file metadata
+        env:
+          CF_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          PROJECT_ID: ${{ inputs.project_id }}
+          FILE_ID: ${{ inputs.file_id }}
+          LINE: ${{ inputs.line }}
+          FILE_NAME: ${{ inputs.file_name }}
+          RELATIONS: ${{ inputs.relations_json }}
+        run: |
+          set -euo pipefail
+          versions=$(curl -sS -H "X-Api-Token: ${CF_TOKEN}" 'https://minecraft.curseforge.com/api/game/versions')
+          if [ "$LINE" = "1.20.1" ]; then loadername=Forge; else loadername=NeoForge; fi
+          mc_id=$(echo "$versions" | jq -r --arg n "$LINE" '[.[] | select(.name == $n)][0].id // empty')
+          loader_id=$(echo "$versions" | jq -r --arg n "$loadername" '[.[] | select(.name == $n)][0].id // empty')
+          client_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Client")][0].id // empty')
+          server_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Server")][0].id // empty')
+          echo "ids: mc=$mc_id loader=$loader_id client=$client_id server=$server_id"
+
+          meta=$(jq -n --arg fid "$FILE_ID" --arg name "$FILE_NAME" --argjson rel "$RELATIONS" \
+            --argjson mid "$mc_id" --argjson lid "$loader_id" --argjson cid "$client_id" --argjson sid "$server_id" \
+            '{fileID:($fid|tonumber), changelog:"Release notes live in CHANGELOG.md of this repository.", changelogType:"text", displayName:$name, gameVersions:[$mid,$lid,$cid,$sid], releaseType:"release", isMarkedForManualRelease:false, relations:{projects:$rel}}')
+          printf '%s' "$meta" > /tmp/meta.json
+          cat /tmp/meta.json; echo
+
+          code=$(curl -sS -o /tmp/upd.json -w '%{http_code}' -X POST \
+            "https://minecraft.curseforge.com/api/projects/${PROJECT_ID}/update-file?fileID=${FILE_ID}" \
+            -H "X-Api-Token: ${CF_TOKEN}" -F "metadata=</tmp/meta.json")
+          echo "POST update-file -> HTTP $code"
+          head -c 600 /tmp/upd.json || true; echo
