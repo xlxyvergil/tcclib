@@ -14,7 +14,7 @@ jobs:
           CF_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
         run: |
           set -euo pipefail
-          curl -sS -H "X-Api-Token: ${CF_TOKEN}" 'https://www.curseforge.com/api/game/versions' -o /tmp/v.json
+          curl -sS -H "X-Api-Token: ${CF_TOKEN}" 'https://minecraft.curseforge.com/api/game/versions' -o /tmp/v.json
           echo "--- raw shape ---"
           jq -r 'type' /tmp/v.json
           head -c 400 /tmp/v.json; echo
