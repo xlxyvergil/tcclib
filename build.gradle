@@ -149,6 +149,9 @@ def replaceProperties = [
 ]
 
 processResources {
+    // 源文件是 UTF-8（清单里有中文描述）。不钉住字符集时 Gradle 用平台默认
+    // （中文 Windows = GBK）解码再写出，jar 里的中文会静默变成乱码。
+    filteringCharset = 'UTF-8'
     inputs.properties replaceProperties
     filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) { expand replaceProperties }
 }
