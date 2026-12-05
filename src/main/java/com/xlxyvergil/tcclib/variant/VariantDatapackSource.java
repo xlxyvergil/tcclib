@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -63,11 +64,16 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
      *
      * <p><b>这是给内容模组的扩展点</b>：内容模组若需要在变体 JSON 里放私有字段
      * （例如 xlvb 的「档位」{@code tier}），应当<b>继承 {@link VariantDefinition}</b>，
-     * 自己解析私有字段，然后在 {@code @Mod} 构造器里把工厂换掉：</p>
+     * 自己解析私有字段，然后在 {@code @Mod} 构造器里登记<b>自己命名空间</b>的工厂：</p>
      * <pre>
-     * VariantDatapackSource.setDefinitionFactory(XlBoundVariantDefinition::parse);
+     * VariantDatapackSource.registerDefinitionFactory("xlvergilbaubles", XlBoundVariantDefinition::parse);
      * </pre>
      * <p>共用库不认识这些私有字段，也不为它们保留通用容器。</p>
+     *
+     * <p><b>为什么必须按命名空间而不是全局</b>：一个客户端/服务端会同时装多个内容模组，
+     * 它们共用同一个 {@link #INSTANCE} 去读所有 {@code data/<ns>/curio_variants}。
+     * 全局工厂会让最后登记的那个模组的校验规则作用到别人的文件上——xlvb 的子类要求
+     * {@code tier} 必填，tcc 的 88 条变体没有这个字段，于是被整批拒绝、创造页全空。</p>
      */
     @FunctionalInterface
     public interface DefinitionFactory {
@@ -80,25 +86,30 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
         VariantDefinition create(ResourceLocation id, JsonObject json);
     }
 
-    private static volatile DefinitionFactory definitionFactory = VariantDefinition::fromJson;
-
-    /** 是否已被内容模组替换过（只用于在重复替换时提示，不影响行为）。 */
-    private static volatile boolean factoryReplaced;
+    /** 各命名空间自己的解析工厂；未登记的命名空间走默认的 {@link VariantDefinition#fromJson}。 */
+    private static final Map<String, DefinitionFactory> FACTORIES = new ConcurrentHashMap<>();
 
     /**
-     * 替换变体定义的构造方式（见 {@link DefinitionFactory}）。
+     * 登记某个命名空间的变体解析工厂（见 {@link DefinitionFactory}）。
      *
-     * <p>必须在数据包重载<b>之前</b>调用，即内容模组的 {@code @Mod} 构造器里。多次调用以最后一次为准。</p>
+     * <p>必须在数据包重载<b>之前</b>调用，即内容模组的 {@code @Mod} 构造器里。
+     * 同一命名空间重复登记会 warn 并以最后一次为准；命名空间为 {@code null}/空时忽略。</p>
+     *
+     * @param namespace 只影响这个命名空间下的变体文件（如 {@code "tcc"}）
+     * @param factory   解析器；{@code null} 表示撤销登记
      */
-    public static void setDefinitionFactory(DefinitionFactory factory) {
-        if (factory == null) {
+    public static void registerDefinitionFactory(@Nullable String namespace, @Nullable DefinitionFactory factory) {
+        if (namespace == null || namespace.isEmpty()) {
             return;
         }
-        if (factoryReplaced) {
-            Tcclib.LOGGER.warn("变体定义工厂被重复替换，以最后一次为准");
+        if (factory == null) {
+            FACTORIES.remove(namespace);
+            return;
         }
-        definitionFactory = factory;
-        factoryReplaced = true;
+        if (FACTORIES.putIfAbsent(namespace, factory) != null) {
+            Tcclib.LOGGER.warn("命名空间 {} 的变体定义工厂被重复登记，以最后一次为准", namespace);
+            FACTORIES.put(namespace, factory);
+        }
     }
 
     // 静态初始化顺序：SOURCES 必须先于 INSTANCE 完成初始化，register(INSTANCE) 才不是在写 null
@@ -271,7 +282,11 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
             return null;
         }
         try {
-            return definitionFactory.create(id, json);
+            DefinitionFactory factory = FACTORIES.get(id.getNamespace());
+            if (factory == null) {
+                factory = VariantDefinition::fromJson;
+            }
+            return factory.create(id, json);
         } catch (RuntimeException exception) {
             Tcclib.LOGGER.warn("变体定义 {} 解析时发生异常，已跳过：{}", id, exception.toString());
             return null;
