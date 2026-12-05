@@ -127,6 +127,39 @@ jobs:
           # 记录出货 jar 的 sha256：事后可与 GitHub 附件、CurseForge 下载到的文件逐字节比对
           sha256sum dist/*.jar
 
+      - name: Build release notes from CHANGELOG.md
+        # 发布文案只取 CHANGELOG.md 里对应版本的段落，不拿提交历史拼。
+        # 想改 GitHub Release / CurseForge / Modrinth 上的说明，直接改 CHANGELOG.md。
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          mod_version=$(grep -E '^mod_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
+          : > release-notes.md
+          for key in "$tag" "${tag#v}" "$mod_version"; do
+            [ -z "$key" ] && continue
+            awk -v key="$key" '
+              { sub(/\r$/, "") }
+              /^##[[:space:]]/ {
+                if (found) exit
+                h = $0
+                sub(/^##[[:space:]]+/, "", h)
+                sub(/[[:space:]]+$/, "", h)
+                if (h == key) { found = 1; next }
+              }
+              found { print }
+            ' CHANGELOG.md > /tmp/section.md
+            if [ -n "$(tr -d '[:space:]' < /tmp/section.md)" ]; then
+              cp /tmp/section.md release-notes.md
+              echo "release notes from CHANGELOG.md section: $key"
+              break
+            fi
+          done
+          if [ ! -s release-notes.md ]; then
+            echo "::error::CHANGELOG.md 里找不到 ${tag} / ${mod_version} 的段落，先在 CHANGELOG.md 补上这一版再打标签"
+            exit 1
+          fi
+          cat release-notes.md
+
       - name: Publish GitHub release
         # 标签与标题通过 env 传进来：mod_name 里可能有单引号（如 Xlvergil's ...），
         # 直接拼进 shell 脚本会把引号截断成语法错误。
@@ -138,51 +171,12 @@ jobs:
           set -euo pipefail
           tag="$TAG"
           title="$TITLE"
-
-          # GitHub Release 的更新日志始终按提交历史生成（旧逻辑）；
-          # CHANGELOG.md 只提供给 Modrinth / CurseForge 的上传说明，不参与 Release 文案。
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release $tag already exists - refreshing its assets"
+            echo "Release $tag already exists - refreshing its title, notes and assets"
+            gh release edit "$tag" --title "$title" --notes-file release-notes.md
             gh release upload "$tag" dist/*.jar --clobber
             exit 0
           fi
-
-          # 以本分支上一个 tag 为 changelog 起点；找不到说明是该分支首发，改用全量提交。
-          prev_tag=$(git describe --tags --abbrev=0 --exclude="$tag" 2>/dev/null || true)
-          if [ -n "$prev_tag" ]; then
-            range="${prev_tag}..${GITHUB_SHA}"
-            echo "Building changelog from $range"
-          else
-            range="${GITHUB_SHA}"
-            echo "First release on this branch - building changelog from the full commit history"
-          fi
-
-          # 仓库直接推提交、不走 PR，GitHub 的 --generate-notes 只会给出一条
-          # compare 链接；所以这里自己按提交类型整理更新日志。
-          {
-            echo "## $title"
-            git log --no-merges --reverse --pretty=format:'%s%x09%h' "$range" \
-              | awk -F'\t' '
-                  {
-                    t = $1; h = $2;
-                    if (t ~ /^feat/)                  g = "新功能";
-                    else if (t ~ /^fix/)              g = "修复";
-                    else if (t ~ /^refactor/)         g = "重构";
-                    else if (t ~ /^docs/)             g = "文档";
-                    else if (t ~ /^(ci|build|chore)/) g = "构建与维护";
-                    else                              g = "其他";
-                    items[g] = items[g] "- " t " (" h ")\n";
-                  }
-                  END {
-                    n = split("新功能|修复|重构|文档|构建与维护|其他", order, "|");
-                    for (i = 1; i <= n; i++) {
-                      k = order[i];
-                      if (k in items) { print ""; print "### " k; printf "%s", items[k] }
-                    }
-                  }'
-          } > release-notes.md
-
-          cat release-notes.md
           gh release create "$tag" dist/*.jar \
             --title "$title" \
             --notes-file release-notes.md

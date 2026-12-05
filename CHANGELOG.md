@@ -2,11 +2,42 @@
 
 发布到 Modrinth / CurseForge 时优先使用本文件里的版本小节，匹配顺序：
 
-1. tag 全名，例如 `## v0.1.0-1.20.1`
+1. tag 全名，例如 `## v0.1.1-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+#### 修复
+
+- 补回「全属性加成黑名单」（`attribute_bonus_blacklist`）的默认属性清单：拆库时漏迁，导致全属性饰品会把后坐力、扩散、移动速度等一起当成加成。
+- 新增 `golden_buff_blacklist` 与 `discipline_buff_blacklist` 两个配置段，并接入增益 / 减益效果池的过滤。
+- 新增 `rarity.tcclib_rift` 与 `rarity.tcclib_rift_legacy` 语言键，第三方 tooltip 渲染器不再显示成裸键名。
+
+#### 构建
+
+- 产物版本号改为取自 `mod_version`，不再在 `build.gradle` 里写死。
+- 内嵌的 Fused Critical Core 仍为 1.0.3。
+
+### English
+
+Supported version: Forge 1.20.1.
+
+#### Fixed
+
+- Restored the default attribute list for the all-attribute bonus blacklist (`attribute_bonus_blacklist`); it was lost when the library was split out, which let all-attribute curios boost recoil, spread and movement speed as if they were buffs.
+- Added the `golden_buff_blacklist` and `discipline_buff_blacklist` sections and wired them into the beneficial / harmful effect pools.
+- Added the `rarity.tcclib_rift` and `rarity.tcclib_rift_legacy` language keys so third-party tooltip renderers no longer print raw keys.
+
+#### Build
+
+- The artifact version now comes from `mod_version` instead of being hardcoded in `build.gradle`.
+
+## v0.1.0-1.20.1`
 2. 去掉前导 `v` 的 tag，例如 `## 0.1.0-1.20.1`
 3. gradle.properties 里的 `mod_version`，例如 `## 0.1.0`
 
-小节内容只用于 Modrinth / CurseForge 的更新说明；GitHub Release 的说明始终由提交历史自动生成。
+同一段落同时用于 GitHub Release、Modrinth 与 CurseForge 的更新说明：发布前改这里就够了，不再从提交历史拼文案。
 
 对外坐标：`com.xlxyvergil:tcclib-<minecraft_version>:<mod_version>`（编译用，不含内嵌件），
 以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，已内嵌 Fused Critical Core）。
