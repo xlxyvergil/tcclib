@@ -314,8 +314,7 @@ jobs:
           relations='[
             {"projectID": 309927, "relationType": "requiredDependency"},
             {"projectID": 1028108, "relationType": "requiredDependency"},
-            {"projectID": 1393583, "relationType": "requiredDependency"},
-            {"projectID": 1395609, "relationType": "requiredDependency"}
+            {"projectID": 1393583, "relationType": "requiredDependency"}
           ]'
           meta=$(jq -n --arg cl "$changelog" --arg name "$name" --arg rt "$release_type" \
             --argjson rel "$relations" \
