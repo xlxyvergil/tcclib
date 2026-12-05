@@ -17,8 +17,8 @@ on:
       file_name:
         description: "display name"
         required: true
-      relations_json:
-        description: "relations.projects array JSON"
+      relation_ids:
+        description: "comma separated project IDs, all requiredDependency"
         required: true
 
 jobs:
@@ -32,7 +32,7 @@ jobs:
           FILE_ID: ${{ inputs.file_id }}
           LINE: ${{ inputs.line }}
           FILE_NAME: ${{ inputs.file_name }}
-          RELATIONS: ${{ inputs.relations_json }}
+          RELATION_IDS: ${{ inputs.relation_ids }}
         run: |
           set -euo pipefail
           versions=$(curl -sS -H "X-Api-Token: ${CF_TOKEN}" 'https://minecraft.curseforge.com/api/game/versions')
@@ -43,7 +43,10 @@ jobs:
           server_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Server")][0].id // empty')
           echo "ids: mc=$mc_id loader=$loader_id client=$client_id server=$server_id"
 
-          meta=$(jq -n --arg fid "$FILE_ID" --arg name "$FILE_NAME" --argjson rel "$RELATIONS" \
+          rel=$(printf '%s' "$RELATION_IDS" | tr ',' '\n' | jq -R 'select(length>0)' | jq -s '[.[] | {projectID: (tonumber), relationType: "requiredDependency"}]')
+          echo "relations: $rel"
+
+          meta=$(jq -n --arg fid "$FILE_ID" --arg name "$FILE_NAME" --argjson rel "$rel" \
             --argjson mid "$mc_id" --argjson lid "$loader_id" --argjson cid "$client_id" --argjson sid "$server_id" \
             '{fileID:($fid|tonumber), changelog:"Release notes live in CHANGELOG.md of this repository.", changelogType:"text", displayName:$name, gameVersions:[$mid,$lid,$cid,$sid], releaseType:"release", isMarkedForManualRelease:false, relations:{projects:$rel}}')
           printf '%s' "$meta" > /tmp/meta.json
