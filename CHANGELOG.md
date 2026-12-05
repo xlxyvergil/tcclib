@@ -1,0 +1,55 @@
+# 更新日志
+
+发布到 Modrinth / CurseForge 时优先使用本文件里的版本小节，匹配顺序：
+
+1. tag 全名，例如 `## v0.1.0-1.20.1`
+2. 去掉前导 `v` 的 tag，例如 `## 0.1.0-1.20.1`
+3. gradle.properties 里的 `mod_version`，例如 `## 0.1.0`
+
+小节内容只用于 Modrinth / CurseForge 的更新说明；GitHub Release 的说明始终由提交历史自动生成。
+
+对外坐标：`com.xlxyvergil:tcclib-<minecraft_version>:<mod_version>`（编译用，不含内嵌件），
+以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，已内嵌 Fused Critical Core）。
+发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
+
+## v0.1.0-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+#### 新增
+
+- 首个版本：把 TACZ Curios 与 XLVerGil Baubles 共用的基础代码抽成独立库。
+- 变体系统：`data/<命名空间>/curio_variants/*.json` 描述每个变体的档位、稀有度、栏位、贴图与属性；`VariantStacks` 负责造栈、`ItemVariantKey` 统一取键，变体标记写进物品数据（1.20.1 写 NBT 的 `tcc_variant` / `tcc_series`，1.21.1 写 `minecraft:custom_data` 的同名字段）。
+- 客户端表现：模型谓词 `tcclib:variant` 驱动双层贴图（底层图标 + 稀有度边框），`VariantSubtypeInterpreter` 让 JEI 把不同变体识别为不同子类型。
+- 变体定义由客户端与服务端各自读取本地的 jar 内资源，不依赖服务端下发；新增变体只需加数据包条目。
+- 稀有度扩展：新增 `tcclib:rift` 与 `tcclib:rift_legacy` 两档。
+- 天火系列状态效果，以及针对这些效果的移除保护。
+- 网络层、配置框架，以及枪械 / Curios 的兼容工具。
+
+#### 注意
+
+- 本库不提供独立的游戏内容，需配合 TACZ Curios 1.6.0+ 或 XLVerGil Baubles 0.1.0+ 使用。
+- 必需依赖：Curios、TACZ、TACZ Attribute Add；JEI 为可选。
+- Fused Critical Core 已内嵌（1.20.1 为 1.0.3），无需单独安装。
+
+### English
+
+Supported version: Forge 1.20.1.
+
+#### Added
+
+- First release: the shared base code of TACZ Curios and XLVerGil Baubles, extracted into a standalone library.
+- Variant system: `data/<namespace>/curio_variants/*.json` describes each variant's tier, rarity, slot, texture and stats. `VariantStacks` builds the item stacks, `ItemVariantKey` is the single source for variant keys, and the variant markers live in the item data (`tcc_variant` / `tcc_series` in NBT on 1.20.1, the same fields in `minecraft:custom_data` on 1.21.1).
+- Client side: the `tcclib:variant` model predicate drives the two-layer texture (base icon plus rarity border), and `VariantSubtypeInterpreter` makes JEI treat each variant as its own item subtype.
+- Variant definitions are read from the mod jar on both sides; nothing is pushed by the server, so adding variants only means adding datapack entries.
+- New rarities: `tcclib:rift` and `tcclib:rift_legacy`.
+- The Heaven Fire status effects, plus protection against having them removed.
+- Networking, a config framework, and gun / Curios compatibility helpers.
+
+#### Notes
+
+- The library ships no standalone content; it is used by TACZ Curios 1.6.0+ and XLVerGil Baubles 0.1.0+.
+- Required dependencies: Curios, TACZ, TACZ Attribute Add. JEI is optional.
+- Fused Critical Core (1.0.3 on 1.20.1) is bundled and needs no separate install.
