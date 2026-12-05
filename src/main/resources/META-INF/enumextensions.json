@@ -2,7 +2,7 @@
   "entries": [
     {
       "enum": "net/minecraft/world/item/Rarity",
-      "name": "TCCLIB_RARITY_RIFT",
+      "name": "tcclib_rift",
       "constructor": "(ILjava/lang/String;Ljava/util/function/UnaryOperator;)V",
       "parameters": {
         "class": "com/xlxyvergil/tcclib/registry/LibRarityProxies",
@@ -11,7 +11,7 @@
     },
     {
       "enum": "net/minecraft/world/item/Rarity",
-      "name": "TCCLIB_RARITY_RIFT_LEGACY",
+      "name": "tcclib_rift_legacy",
       "constructor": "(ILjava/lang/String;Ljava/util/function/UnaryOperator;)V",
       "parameters": {
         "class": "com/xlxyvergil/tcclib/registry/LibRarityProxies",

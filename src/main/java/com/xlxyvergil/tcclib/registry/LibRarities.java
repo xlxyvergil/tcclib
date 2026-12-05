@@ -33,7 +33,7 @@ import net.minecraft.world.item.Rarity;
  * </ol>
  *
  * <p>稀有度显示<b>不走</b> {@code Rarity#getDescriptionId()}（枚举扩展项的 key 是
- * {@code minecraft:tcclib_rift} 之类，渲染出来不是人话）。本库的做法是把<b>一整行文本</b>
+ * {@code tcclib:rift} 之类，渲染出来不是人话）。本库的做法是把<b>一整行文本</b>
  * 放进语言文件，例如 {@code tooltip.tcclib.rarity.rift = "§7Rarity: §dRiven"}，显示时整行取出。
  * 这样每种语言都能自由排版（中英顺序、冒号全半角都不同），也不会因为拼接产生两段不同颜色的文字。</p>
  *

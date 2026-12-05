@@ -4,6 +4,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -32,5 +33,22 @@ public final class LibAttributes {
     /** 由主类在构造器里调用，把 DeferredRegister 挂到 mod 事件总线。 */
     public static void register(IEventBus modEventBus) {
         ATTRIBUTES.register(modEventBus);
+    }
+
+    /**
+     * 把本库属性注入所有实体类型（不是只注入玩家）。
+     *
+     * <p>{@code LifeStealOverhealHandler} 订阅的是通用伤害事件，任何生物当攻击者都会走到，
+     * 缺少属性的生物（狼、僵尸、骷髅…）会在读属性时抛 {@code Can't find attribute}。</p>
+     *
+     * <p>1.21.1：事件仍是 mod 总线上的 {@link EntityAttributeModificationEvent}，
+     * 但 {@code add} 的第二个参数变成了 {@code Holder<Attribute>}；
+     * {@link DeferredHolder} 本身就是 {@code Holder}，直接传，不要再 {@code .get()}。</p>
+     */
+    public static void injectIntoEntities(EntityAttributeModificationEvent event) {
+        event.getTypes().forEach(type -> {
+            event.add(type, LIFE_STEAL);
+            event.add(type, OVERHEAL);
+        });
     }
 }

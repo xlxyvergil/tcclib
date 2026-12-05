@@ -1,0 +1,40 @@
+package com.xlxyvergil.tcclib.effect;
+
+import com.xlxyvergil.tcclib.util.AttributeHelper;
+import com.xlxyvergil.tcclib.util.LibEffectValues;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+
+/**
+ * 尖锐子弹：暴击伤害提升。
+ *
+ * <p>每级按 {@link AttributeModifier.Operation#MULTIPLY_BASE} 加到 {@code CRIT_DAMAGE}。
+ * 数值不烘焙进实例：只留 {@link #DEFAULT_VALUE_PER_LEVEL} 作基线，施加时从
+ * {@link LibEffectValues#value(String)} 读；UUID 沿用旧工程 tcc 的取值。</p>
+ */
+public class SharpAmmoEffect extends MobEffect {
+
+    /** 每级数值的编译期默认值（存档与平衡基线）；配置缺失或客户端未同步时回落到它。 */
+    public static final double DEFAULT_VALUE_PER_LEVEL = 0.08D;
+
+    /** 修饰符 UUID：必须与旧工程一致，否则存档里的旧修饰符会叠加而不是被替换。 */
+    public static final String MODIFIER_UUID = "7ebabc7f-2ccd-4217-8602-ea39b9263673";
+
+    public SharpAmmoEffect() {
+        super(MobEffectCategory.BENEFICIAL, 0xFF6644);
+    }
+
+    @Override
+    public void addAttributeModifiers(AttributeMap attributeMap, int amplifier) {
+        LibEffectValues.applyModifier(null, attributeMap, AttributeHelper.CRIT_DAMAGE, MODIFIER_UUID,
+            this::getDescriptionId, LibEffectValues.KEY_SHARP_AMMO, amplifier);
+    }
+
+    @Override
+    public void removeAttributeModifiers(AttributeMap attributeMap) {
+        LibEffectValues.removeModifier(attributeMap, AttributeHelper.CRIT_DAMAGE, MODIFIER_UUID);
+    }
+}
