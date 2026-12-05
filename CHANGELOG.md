@@ -2,7 +2,17 @@
 
 发布到 Modrinth / CurseForge 时优先使用本文件里的版本小节，匹配顺序：
 
-1. tag 全名，例如 `## v0.1.1-1.20.1
+1. tag 全名，例如 `## v0.1.1-1.20.1`
+2. 去掉前导 `v` 的 tag，例如 `## 0.1.1-1.20.1`
+3. gradle.properties 里的 `mod_version`，例如 `## 0.1.1`
+
+同一段落同时用于 GitHub Release、Modrinth 与 CurseForge 的更新说明：发布前改这里就够了，不再从提交历史拼文案。
+
+对外坐标：`com.xlxyvergil:tcclib-<minecraft_version>:<mod_version>`（编译用，不含内嵌件），
+以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，已内嵌 Fused Critical Core）。
+发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
+
+## v0.1.1-1.20.1
 
 ### 中文
 
@@ -32,16 +42,6 @@ Supported version: Forge 1.20.1.
 #### Build
 
 - The artifact version now comes from `mod_version` instead of being hardcoded in `build.gradle`.
-
-## v0.1.0-1.20.1`
-2. 去掉前导 `v` 的 tag，例如 `## 0.1.0-1.20.1`
-3. gradle.properties 里的 `mod_version`，例如 `## 0.1.0`
-
-同一段落同时用于 GitHub Release、Modrinth 与 CurseForge 的更新说明：发布前改这里就够了，不再从提交历史拼文案。
-
-对外坐标：`com.xlxyvergil:tcclib-<minecraft_version>:<mod_version>`（编译用，不含内嵌件），
-以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，已内嵌 Fused Critical Core）。
-发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
 ## v0.1.0-1.20.1
 
