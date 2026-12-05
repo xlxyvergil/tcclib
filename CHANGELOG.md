@@ -12,6 +12,32 @@
 以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，已内嵌 Fused Critical Core）。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.1.3-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1。
+
+#### 修复
+
+- 清空变体定义表的时机从「登出」改为「连接远程服务器」：登出时清表与建图/换图的数据包装载没有先后保证，单机或局域网主机可能因此在加入世界后读到空表，导致变体模型、tooltip 与 JEI 进化配方失去定义。现在单机/局域网主机不再清表，只在换服时清残留并由服务端快照重灌。
+
+#### 构建
+
+- 产物版本号 0.1.3；内嵌的 Fused Critical Core 仍为 1.0.3。
+
+### English
+
+Supported version: NeoForge 1.21.1.
+
+#### Fixed
+
+- The variant table is now cleared when connecting to a **remote** server instead of on logout. Logout-time clearing had no ordering guarantee against datapack loading during world creation, so singleplayer or LAN hosts could read an empty table after joining and lose variant models, tooltips and JEI evolution recipes. Singleplayer/LAN hosts keep their table; switching servers still clears it and re-fills from the server snapshot.
+
+#### Build
+
+- Artifact version 0.1.3; bundled Fused Critical Core stays at 1.0.3.
+
 ## v0.1.2-1.21.1
 
 ### 中文

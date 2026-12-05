@@ -1,6 +1,7 @@
 package com.xlxyvergil.tcclib.client;
 
 import com.xlxyvergil.tcclib.variant.VariantDatapackSource;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.Item;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -52,7 +53,7 @@ public final class TcclibClient {
     }
 
     /**
-     * 客户端钩子：注册"退出登录时清空变体表"的监听。
+     * 客户端钩子：注册"连接远程服务器时清空变体表"的监听。
      *
      * <p><b>1.21.1 起不再把 {@link VariantDatapackSource} 挂到客户端数据包重载
      * （{@code RegisterClientReloadListenersEvent}）上</b>：客户端的
@@ -62,15 +63,23 @@ public final class TcclibClient {
      * tooltip 读不到定义）。数据现在只由服务端经
      * {@code SyncVariantDefinitionsS2CPacket} 下发。</p>
      *
-     * <p>断开连接时清表，避免上一台服务器的定义残留到下一次进入别的服务器。</p>
+     * <p><b>为什么清表放在「登录」而不是「登出」：</b>单机的定义由集成服在数据包装载后下发，
+     * 清空动作只该发生在换服的时候；放在登出时，清表与建图过程中的装载没有先后保证
+     * （1.20.1 线实测出现「已装载 74 条」后 0.36 秒被清空，集成服加入时读到空表并跳过同步）。
+     * 因此这里只在<b>连远程服务器</b>的那一刻清残留，单机/局域网主机不动。</p>
      *
      * <p>由主类在 {@code Dist.CLIENT} 分支里调用一次（专用服不会加载本类）。</p>
      */
     public static void registerClientHooks() {
-        NeoForge.EVENT_BUS.addListener(TcclibClient::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(TcclibClient::onLoggingIn);
     }
 
-    private static void onLoggingOut(final ClientPlayerNetworkEvent.LoggingOut event) {
+    private static void onLoggingIn(final ClientPlayerNetworkEvent.LoggingIn event) {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.getSingleplayerServer() != null) {
+            // 单机 / 局域网主机：定义来自集成服下发，清空只会让后续逻辑读到空表
+            return;
+        }
         VariantDatapackSource.INSTANCE.clear();
     }
 }
