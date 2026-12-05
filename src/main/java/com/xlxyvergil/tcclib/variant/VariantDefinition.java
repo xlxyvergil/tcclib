@@ -30,8 +30,8 @@ import java.util.Set;
  *   <li><b>按档位必填</b>：{@code evolutionTarget} 由内容模组自行校验（库不认识档位，见 {@link #extras()}）。</li>
  *   <li>{@code attributes} 可选；里层单条写坏 → 只丢弃该条并 warn（与 {@code RivenPoolManager} 逐条跳过一致）。</li>
  *   <li><b>本类不认识的字段一律忽略。</b>内容模组若需要私有字段（例如 xlvb 的「档位」），
- *       应当<b>继承本类</b>并在自己的解析器里处理，通过
- *       {@link VariantDatapackSource#setDefinitionFactory} 挂进装载流程 —— 私有语义不写进共用库。</li>
+ *       用自己的类从 {@link VariantDatapackSource#rawJson(ResourceLocation)} 取原文自行解读与校验 ——
+ *       私有语义不写进共用库，库也不为任何模组保留解析钩子。</li>
  * </ul>
  */
 public class VariantDefinition {
@@ -240,7 +240,8 @@ public class VariantDefinition {
     }
 
     /**
-     * 内容模组私有字段请用继承实现（见类注释，以及 {@link VariantDatapackSource#setDefinitionFactory}）。
+     * 内容模组私有字段的读法：不经过本类，直接读
+     * {@link VariantDatapackSource#rawJson(ResourceLocation)} 的原文。
      */
 
     @Override

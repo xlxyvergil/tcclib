@@ -21,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -59,59 +58,6 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
     /** 所有已登记的加载源（通常只有 {@link #INSTANCE}）。 */
     private static final List<VariantDatapackSource> SOURCES = new CopyOnWriteArrayList<>();
 
-    /**
-     * 变体定义的构造方式，默认 {@link VariantDefinition#fromJson}。
-     *
-     * <p><b>这是给内容模组的扩展点</b>：内容模组若需要在变体 JSON 里放私有字段
-     * （例如 xlvb 的「档位」{@code tier}），应当<b>继承 {@link VariantDefinition}</b>，
-     * 自己解析私有字段，然后在 {@code @Mod} 构造器里登记<b>自己命名空间</b>的工厂：</p>
-     * <pre>
-     * VariantDatapackSource.registerDefinitionFactory("xlvergilbaubles", XlBoundVariantDefinition::parse);
-     * </pre>
-     * <p>共用库不认识这些私有字段，也不为它们保留通用容器。</p>
-     *
-     * <p><b>为什么必须按命名空间而不是全局</b>：一个客户端/服务端会同时装多个内容模组，
-     * 它们共用同一个 {@link #INSTANCE} 去读所有 {@code data/<ns>/curio_variants}。
-     * 全局工厂会让最后登记的那个模组的校验规则作用到别人的文件上——xlvb 的子类要求
-     * {@code tier} 必填，tcc 的 88 条变体没有这个字段，于是被整批拒绝、创造页全空。</p>
-     */
-    @FunctionalInterface
-    public interface DefinitionFactory {
-        /**
-         * @param id   变体 id（文件路径）
-         * @param json 文件内容（保证是 JSON 对象）
-         * @return 解析结果；非法返回 {@code null}（调用方跳过该条）
-         */
-        @Nullable
-        VariantDefinition create(ResourceLocation id, JsonObject json);
-    }
-
-    /** 各命名空间自己的解析工厂；未登记的命名空间走默认的 {@link VariantDefinition#fromJson}。 */
-    private static final Map<String, DefinitionFactory> FACTORIES = new ConcurrentHashMap<>();
-
-    /**
-     * 登记某个命名空间的变体解析工厂（见 {@link DefinitionFactory}）。
-     *
-     * <p>必须在数据包重载<b>之前</b>调用，即内容模组的 {@code @Mod} 构造器里。
-     * 同一命名空间重复登记会 warn 并以最后一次为准；命名空间为 {@code null}/空时忽略。</p>
-     *
-     * @param namespace 只影响这个命名空间下的变体文件（如 {@code "tcc"}）
-     * @param factory   解析器；{@code null} 表示撤销登记
-     */
-    public static void registerDefinitionFactory(@Nullable String namespace, @Nullable DefinitionFactory factory) {
-        if (namespace == null || namespace.isEmpty()) {
-            return;
-        }
-        if (factory == null) {
-            FACTORIES.remove(namespace);
-            return;
-        }
-        if (FACTORIES.putIfAbsent(namespace, factory) != null) {
-            Tcclib.LOGGER.warn("命名空间 {} 的变体定义工厂被重复登记，以最后一次为准", namespace);
-            FACTORIES.put(namespace, factory);
-        }
-    }
-
     // 静态初始化顺序：SOURCES 必须先于 INSTANCE 完成初始化，register(INSTANCE) 才不是在写 null
     static {
         INSTANCE = register(new VariantDatapackSource(DEFAULT_DIRECTORY));
@@ -122,6 +68,15 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
 
     /** 本源的变体：系列 key → 定义列表（按 id 排序）。 */
     private volatile Map<String, List<VariantDefinition>> variantsBySeries = Collections.emptyMap();
+
+    /**
+     * 本源的原始 JSON：id → 文件内容。
+     *
+     * <p>库只保留原文，<b>不解析内容模组的私有字段</b>。需要读私有字段的模组自己从
+     * {@link #rawJson(ResourceLocation)} 取值并自行校验、自行记日志（xlvb 的 {@code tier} 就是这样读的）。
+     * 这样公共类型上永远不会出现某一家独有的概念，也不存在"谁先登记谁说了算"的全局钩子。</p>
+     */
+    private volatile Map<ResourceLocation, JsonObject> rawById = Collections.emptyMap();
 
 
     /**
@@ -175,6 +130,7 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
                          ProfilerFiller profiler) {
         // TreeMap 保证按 id 排序，日志与 bySeries 的顺序在多次重载间稳定
         Map<ResourceLocation, VariantDefinition> byId = new LinkedHashMap<>();
+        Map<ResourceLocation, JsonObject> raw = new LinkedHashMap<>();
         for (Map.Entry<ResourceLocation, JsonElement> entry : new TreeMap<>(objects).entrySet()) {
             ResourceLocation id = entry.getKey();
             try {
@@ -183,11 +139,13 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
                     Tcclib.LOGGER.warn("变体定义 {} 不是 JSON 对象，已跳过", id);
                     continue;
                 }
-                VariantDefinition definition = parseDefinition(id, element.getAsJsonObject());
+                VariantDefinition definition = VariantDefinition.fromJson(id, element);
                 if (definition == null) {
                     // fromJson 内部已记 warn，这里不重复刷日志
                     continue;
                 }
+                // 原文一起留着：内容模组的私有字段由它自己从这里取，库不参与解读
+                raw.put(id, element.getAsJsonObject());
                 VariantDefinition previous = byId.put(id, definition);
                 if (previous != null) {
                     Tcclib.LOGGER.warn("变体 id {} 重复定义，后读取的覆盖先读取的", id);
@@ -209,6 +167,7 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
 
         this.variantsById = Collections.unmodifiableMap(byId);
         this.variantsBySeries = Collections.unmodifiableMap(frozenBySeries);
+        this.rawById = Collections.unmodifiableMap(raw);
         // 必填字段改为强制后，rejected 必须能被一眼看到：有拒绝就升级为 warn，避免"变体莫名消失"却查不到原因
         int rejected = objects.size() - byId.size();
         if (rejected > 0) {
@@ -266,31 +225,31 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
         return this.variantsBySeries.getOrDefault(series, List.of());
     }
 
-    // ------------------------------------------------------------------ 解析工厂
+    // ------------------------------------------------------------------ 原始 JSON
 
     /**
-     * 用装载工厂解析一份变体 JSON。
+     * 某个变体文件的原始 JSON，供内容模组读自己的私有字段。
      *
-     * <p>只在数据包重载里被 {@code apply} 使用；{@link #definitionFactory} 是内容模组
-     * 解析私有字段（如 xlvb 的 {@code tier}）的唯一扩展点。</p>
+     * <p>跨源查询（与 {@link #get(String)} 同一套多源合并规则）。返回的对象是重载时留下的原文，
+     * 调用方<b>只读</b>，不要修改。</p>
      *
-     * @return 解析结果；失败或工厂抛异常时返回 {@code null}，绝不抛出
+     * <p>私有字段的校验、拒绝、告警都由读它的模组负责：库只管公共字段，
+     * 不认得 {@code tier} 之类的概念，也不替任何一个命名空间挂解析钩子。</p>
+     *
+     * @return 定义不存在、或那次解析已被公共字段校验拒绝时返回 {@code null}
      */
     @Nullable
-    public static VariantDefinition parseDefinition(@Nullable ResourceLocation id, @Nullable JsonObject json) {
-        if (id == null || json == null) {
+    public static JsonObject rawJson(@Nullable ResourceLocation id) {
+        if (id == null) {
             return null;
         }
-        try {
-            DefinitionFactory factory = FACTORIES.get(id.getNamespace());
-            if (factory == null) {
-                factory = VariantDefinition::fromJson;
+        for (VariantDatapackSource source : SOURCES) {
+            JsonObject json = source.rawById.get(id);
+            if (json != null) {
+                return json;
             }
-            return factory.create(id, json);
-        } catch (RuntimeException exception) {
-            Tcclib.LOGGER.warn("变体定义 {} 解析时发生异常，已跳过：{}", id, exception.toString());
-            return null;
         }
+        return null;
     }
 
     // ------------------------------------------------------------------ 静态查询（跨源合并）
