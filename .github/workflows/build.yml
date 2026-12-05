@@ -307,9 +307,20 @@ jobs:
             echo "::error::could not resolve CurseForge game version ids for ${mc} / ${loader_name} / environment (client=${client_id:-?} server=${server_id:-?})"
             exit 1
           fi
+          # 未过审的项目（例如 tcclib 刚建时）暂时不能挂，等审核通过再补进这个列表。
+          # File-level relations for CurseForge: the launcher app installs these too.
+          # requiredDependency = must be installed; embeddedLibrary = bundled inside our jar.
+          # Projects still under review cannot be referenced here yet - add them after approval.
+          relations='[
+            {"projectID": 309927, "relationType": "requiredDependency"},
+            {"projectID": 1028108, "relationType": "requiredDependency"},
+            {"projectID": 1393583, "relationType": "requiredDependency"},
+            {"projectID": 1395609, "relationType": "requiredDependency"}
+          ]'
           meta=$(jq -n --arg cl "$changelog" --arg name "$name" --arg rt "$release_type" \
+            --argjson rel "$relations" \
             --argjson mid "$mc_id" --argjson lid "$loader_id" --argjson cid "$client_id" --argjson sid "$server_id" \
-            '{changelog:$cl, changelogType:"markdown", displayName:$name, gameVersions:[$mid,$lid,$cid,$sid], releaseType:$rt, isMarkedForManualRelease:false}')
+            '{changelog:$cl, changelogType:"markdown", displayName:$name, gameVersions:[$mid,$lid,$cid,$sid], releaseType:$rt, isMarkedForManualRelease:false, relations:{projects:$rel}}')
           meta_file=$(mktemp)
           printf '%s' "$meta" > "$meta_file"
           upload() {
