@@ -41,9 +41,9 @@ jobs:
           server_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Server")][0].id // empty')
           echo "resolved ids: mc=$mc_id loader=$loader_id client=$client_id server=$server_id"
 
-          meta=$(jq -n --arg name "$FILE_NAME" \
+          meta=$(jq -n --arg name "$FILE_NAME" --argjson fid "$FILE_ID" \
             --argjson mid "$mc_id" --argjson lid "$loader_id" --argjson cid "$client_id" --argjson sid "$server_id" \
-            '{changelog:"CurseForge 文件环境修正为 Client and Server。", changelogType:"markdown", displayName:$name, gameVersions:[$mid,$lid,$cid,$sid], releaseType:"release", isMarkedForManualRelease:false}')
+            '{fileID:$fid, changelog:"CurseForge 文件环境修正为 Client and Server。", changelogType:"markdown", displayName:$name, gameVersions:[$mid,$lid,$cid,$sid], releaseType:"release", isMarkedForManualRelease:false}')
           printf '%s' "$meta" > /tmp/meta.json
           cat /tmp/meta.json; echo
 
