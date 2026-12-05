@@ -17,8 +17,8 @@ on:
       file_name:
         description: "display name"
         required: true
-      relation_ids:
-        description: "comma separated project IDs, all requiredDependency"
+      relations_b64:
+        description: "base64 encoded relations.projects array"
         required: true
 
 jobs:
@@ -32,7 +32,7 @@ jobs:
           FILE_ID: ${{ inputs.file_id }}
           LINE: ${{ inputs.line }}
           FILE_NAME: ${{ inputs.file_name }}
-          RELATION_IDS: ${{ inputs.relation_ids }}
+          RELATIONS_B64: ${{ inputs.relations_b64 }}
         run: |
           set -euo pipefail
           versions=$(curl -sS -H "X-Api-Token: ${CF_TOKEN}" 'https://minecraft.curseforge.com/api/game/versions')
@@ -43,7 +43,7 @@ jobs:
           server_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Server")][0].id // empty')
           echo "ids: mc=$mc_id loader=$loader_id client=$client_id server=$server_id"
 
-          rel=$(printf '%s' "$RELATION_IDS" | tr ',' '\n' | jq -R 'select(length>0)' | jq -s '[.[] | {projectID: (tonumber), relationType: "requiredDependency"}]')
+          rel=$(printf '%s' "$RELATIONS_B64" | base64 -d)
           echo "relations: $rel"
 
           meta=$(jq -n --arg fid "$FILE_ID" --arg name "$FILE_NAME" --argjson rel "$rel" \
