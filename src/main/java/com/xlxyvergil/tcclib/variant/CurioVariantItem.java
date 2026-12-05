@@ -42,9 +42,11 @@ import java.util.List;
  * 施加挂在父类的 {@code applySideEffects} 上而不是声明通道里：父类的属性声明按
  * 「实体 + tick」缓存，声明通道可能整帧被跳过，而副作用每次真正施加都会执行。</p>
  *
- * <p><b>卸载为什么不能走 {@code removeModifiers(LivingEntity)}：</b>该钩子拿不到物品栈，
- * 也就不知道是哪个变体；真正的卸载由 {@link #removeAllVariantModifiers} 在调用方
- * 还持有栈（或已解出变体 id）时完成。{@code removeModifiers} 保持空实现是<b>有意为之</b>。</p>
+ * <p><b>卸载路径：</b>父类钩子 {@code removeModifiers(LivingEntity)} 已覆盖为分发到
+ * {@link #removeVariantModifiers}——该钩子只拿得到实体、拿不到物品栈，所以内容模组在这里
+ * 按变体摘掉自己那几组写死的 UUID（默认空实现，本库没有变体属性要走这条路）。
+ * 需要按变体 id 精确摘除、或调用方手上还持有物品栈时，用 {@link #removeAllVariantModifiers}，
+ * 它把 UUID 从「变体 id + 属性 id」重算出来再摘。</p>
  */
 public class CurioVariantItem extends BaseCurioItem {
 
@@ -215,18 +217,19 @@ public class CurioVariantItem extends BaseCurioItem {
     }
 
     /**
-     * 父类钩子：<b>不做任何事</b>，真正卸载见 {@link #removeAllVariantModifiers}。
+     * 父类钩子：分发到 {@link #removeVariantModifiers}，由内容模组摘掉自己的变体 UUID。
      *
-     * <p>原因很硬：这个方法只拿得到 {@code LivingEntity}，拿不到物品栈，
-     * 因此无法知道这是哪个变体、也就不知道要回收哪几个 UUID。
-     * 旧实现试图在这里遍历实体上的全部属性硬清，代价是高开销且可能误删其它饰品的修饰符。</p>
+     * <p>这个方法只拿得到 {@code LivingEntity}，拿不到物品栈，因此无法知道这是哪个变体、
+     * 也就无法从变体定义重算 UUID——内容模组在这里摘的是「自己写死了哪几个 UUID」。
+     * 需要按变体 id 精确摘除时改走 {@link #removeAllVariantModifiers}。
+     * 也不要在这里遍历实体上的全部属性硬清：开销高，且会误删其它饰品的修饰符。</p>
      */
     @Override
     protected void removeModifiers(LivingEntity entity) {
         removeVariantModifiers(entity);
     }
 
-    /** 与 {@link #declareVariantModifiers} 配对的移除扩展点；默认空实现，理由见 {@link #removeModifiers}。 */
+    /** 与 {@link #declareVariantModifiers} 配对的移除扩展点；默认空实现——本库没有变体属性要摘，内容模组按自己写死的 UUID 摘除。 */
     protected void removeVariantModifiers(LivingEntity entity) {
     }
 

@@ -292,8 +292,10 @@ public abstract class BaseCurioItem extends Item implements ICurioItem, Vanishab
      * 通过 {@code AttributeHelper.applyModifier} 等方法登记。禁止副作用：收集模式下本方法只登记不施加，
      * 真正的写入由 applyDeclaredEffects 统一完成，药水效果之类的副作用放 applySideEffects。
      *
-     * <p>条件不满足时直接提前 {@code return} 即可，不需要把每个属性都声明成 0.0：
-     * 本轮没声明到的 UUID 会被 {@link #applyDeclaredEffects} 的差集撤销从实体上摘掉。</p>
+     * <p><b>条件不满足时不要直接提前 {@code return}</b>：{@link #applyDeclaredEffects} 只写入本轮
+     * 声明到的 UUID，不会撤销上一轮留下的那些，所以「这次不声明」等于「保留上次的值」。
+     * 正确做法是恒声明，条件不满足时传中性值（{@code ADDITION} 与 {@code MULTIPLY_*} 都是
+     * {@code 0.0}）。只有「变体本身无效、物品根本不可装备」才允许整体不声明。</p>
      */
     protected abstract void declareModifiers(LivingEntity entity, ItemStack stack);
 
