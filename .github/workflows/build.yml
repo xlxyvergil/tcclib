@@ -1,0 +1,329 @@
+name: Build & Release (tcclib 1.20.1)
+
+# 只有推送 v* 标签才会构建并发布 Release；分支推送不触发。
+# 手动触发（workflow_dispatch）只构建，不发布。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      jar_base: ${{ steps.jar.outputs.jar_base }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve mod id and version
+        id: ver
+        run: |
+          set -euo pipefail
+          mod_id=$(grep -E '^mod_id=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
+          mod_version=$(grep -E '^mod_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
+          mc_version=$(grep -E '^minecraft_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
+          # 出货文件名全流程统一为 <mod_id>-<mod_version>.jar（MC 版本由分支决定，不再做后缀），
+          # 分隔符必须是 "-"，不要用 "+"（GitHub 附件 / Modrinth / CurseForge 名称都取这个名字）。
+          echo "jar_expected=${mod_id}-${mod_version}.jar" >> "$GITHUB_OUTPUT"
+          echo "resolved ${mod_id}-${mod_version}.jar"
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Build with Gradle
+        run: ./gradlew build
+
+      - name: Collect mod jars
+        id: jar
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          find build/libs -maxdepth 1 -name '*.jar' \
+            ! -name '*-sources.jar' ! -name '*-javadoc.jar' \
+            ! -name '*-core.jar' ! -name '*-dev.jar' \
+            -exec cp {} dist/ \;
+          count=$(ls -1 dist/*.jar 2>/dev/null | wc -l || true)
+          if [ "$count" -ne 1 ]; then
+            echo "::error::expected exactly one mod jar in build/libs, found ${count}"
+            ls -l dist || true
+            exit 1
+          fi
+          jar_name=$(basename "$(ls -1 dist/*.jar)")
+          # 硬校验：构建出的文件名必须就是约定的 <mod_id>-<mod_version>.jar，否则直接失败，
+          # 避免再把 "1.5.6+1.20.1" 这类旧式命名推到 GitHub / Modrinth / CurseForge。
+          expected='${{ steps.ver.outputs.jar_expected }}'
+          if [ "$jar_name" != "$expected" ]; then
+            echo "::error::built jar ${jar_name} does not match the fixed naming scheme ${expected}"
+            exit 1
+          fi
+          echo "jar_base=${jar_name%.jar}" >> "$GITHUB_OUTPUT"
+          ls -l dist
+
+      - name: Upload mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.jar.outputs.jar_base }}
+          path: dist/*.jar
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Download mod jar
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.jar_base }}
+          path: dist
+
+      - name: Verify tag matches gradle.properties
+        id: meta
+        run: |
+          set -euo pipefail
+          mod_version=$(grep -E '^mod_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
+          mc_version=$(grep -E '^minecraft_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
+          mod_name=$(grep -E '^mod_name=' gradle.properties | head -n1 | cut -d= -f2- | sed 's/[[:space:]]*$//')
+          tag="${GITHUB_REF_NAME}"
+          case "$tag" in
+            *"$mod_version"*) ;;
+            *) echo "::error::标签 $tag 与 gradle.properties 的 mod_version=$mod_version 不一致，先改 mod_version 再打标签"; exit 1 ;;
+          esac
+          case "$tag" in
+            *"$mc_version"*) ;;
+            *) echo "::error::标签 $tag 与 gradle.properties 的 minecraft_version=$mc_version 不一致，不要跨 MC 版本复用标签"; exit 1 ;;
+          esac
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "title=${mod_name} ${tag}" >> "$GITHUB_OUTPUT"
+          echo "resolved tag=${tag} title=${mod_name} ${tag} (mod_version=${mod_version}, mc=${mc_version})"
+          # 记录出货 jar 的 sha256：事后可与 GitHub 附件、CurseForge 下载到的文件逐字节比对
+          sha256sum dist/*.jar
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag='${{ steps.meta.outputs.tag }}'
+          title='${{ steps.meta.outputs.title }}'
+
+          # GitHub Release 的更新日志始终按提交历史生成（旧逻辑）；
+          # CHANGELOG.md 只提供给 Modrinth / CurseForge 的上传说明，不参与 Release 文案。
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists - refreshing its assets"
+            gh release upload "$tag" dist/*.jar --clobber
+            exit 0
+          fi
+
+          # 以本分支上一个 tag 为 changelog 起点；找不到说明是该分支首发，改用全量提交。
+          prev_tag=$(git describe --tags --abbrev=0 --exclude="$tag" 2>/dev/null || true)
+          if [ -n "$prev_tag" ]; then
+            range="${prev_tag}..${GITHUB_SHA}"
+            echo "Building changelog from $range"
+          else
+            range="${GITHUB_SHA}"
+            echo "First release on this branch - building changelog from the full commit history"
+          fi
+
+          # 仓库直接推提交、不走 PR，GitHub 的 --generate-notes 只会给出一条
+          # compare 链接；所以这里自己按提交类型整理更新日志。
+          {
+            echo "## $title"
+            git log --no-merges --reverse --pretty=format:'%s%x09%h' "$range" \
+              | awk -F'\t' '
+                  {
+                    t = $1; h = $2;
+                    if (t ~ /^feat/)                  g = "新功能";
+                    else if (t ~ /^fix/)              g = "修复";
+                    else if (t ~ /^refactor/)         g = "重构";
+                    else if (t ~ /^docs/)             g = "文档";
+                    else if (t ~ /^(ci|build|chore)/) g = "构建与维护";
+                    else                              g = "其他";
+                    items[g] = items[g] "- " t " (" h ")\n";
+                  }
+                  END {
+                    n = split("新功能|修复|重构|文档|构建与维护|其他", order, "|");
+                    for (i = 1; i <= n; i++) {
+                      k = order[i];
+                      if (k in items) { print ""; print "### " k; printf "%s", items[k] }
+                    }
+                  }'
+          } > release-notes.md
+
+          cat release-notes.md
+          gh release create "$tag" dist/*.jar \
+            --title "$title" \
+            --notes-file release-notes.md
+
+      # ---- 自动上传到 Modrinth / CurseForge ----
+      # 未配置 Secrets/Variables 时自动跳过，不影响 GitHub Release。
+      - name: Upload to Modrinth
+        id: modrinth
+        if: false
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+          RELEASE_TYPE: ${{ vars.RELEASE_TYPE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MODRINTH_TOKEN:-}" ] || [ -z "${MODRINTH_PROJECT_ID:-}" ]; then
+            echo "::notice::MODRINTH_TOKEN / MODRINTH_PROJECT_ID not configured - skipping Modrinth upload"
+            exit 0
+          fi
+          mc=$(grep -E '^minecraft_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
+          mod_version=$(grep -E '^mod_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
+          if grep -qE '^neo_version=' gradle.properties; then loader=neoforge; else loader=forge; fi
+          tag="${GITHUB_REF_NAME}"
+          # 版本号与出货文件名同一套规则：<mod_version>-<mc_version>（分隔符是 "-"，不是 "+"）
+          version="${mod_version}-${mc}"
+          release_type="${RELEASE_TYPE:-release}"
+          jar=$(ls -1 dist/*.jar 2>/dev/null | head -n1 || true)
+          if [ -z "$jar" ]; then echo '::error::no jar found in dist'; exit 1; fi
+          # 站点上的名称直接取实际 jar 文件名（<mod_id>-<mod_version>.jar），
+          # 与 GitHub Release 附件、CurseForge displayName 保持完全一致。
+          name=$(basename "$jar")
+          changelog=$(cat release-notes.md 2>/dev/null || true)
+          if [ -f CHANGELOG.md ]; then
+            mod_version=$(grep -E '^mod_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]' || true)
+            for key in "$tag" "${tag#v}" "$mod_version"; do
+              [ -z "$key" ] && continue
+              section=$(awk -v key="$key" '
+                { sub(/\r$/, "") }
+                /^##[[:space:]]/ {
+                  if (found) exit
+                  h = $0
+                  sub(/^##[[:space:]]+/, "", h)
+                  sub(/[[:space:]]+$/, "", h)
+                  if (h == key) { found = 1; next }
+                }
+                found { print }
+              ' CHANGELOG.md)
+              if [ -n "$(printf '%s' "$section" | tr -d '[:space:]')" ]; then
+                changelog="$section"
+                break
+              fi
+            done
+          fi
+          if [ -z "$changelog" ]; then changelog="$tag"; fi
+          existing=$(curl -sS "https://api.modrinth.com/v2/project/${MODRINTH_PROJECT_ID}/version" | jq -r --arg vn "$version" --arg ld "$loader" '[.[] | select(.version_number == $vn and ((.loaders // []) | index($ld)))][0].id // empty')
+          if [ -n "$existing" ]; then
+            echo "::notice::Modrinth version ${version} (${loader}) already exists (${existing}) - skipping upload"
+            exit 0
+          fi
+          data=$(jq -n \
+            --arg name "$name" --arg vn "$version" --arg cl "$changelog" \
+            --arg gv "$mc" --arg ld "$loader" --arg rt "$release_type" --arg pid "$MODRINTH_PROJECT_ID" \
+            '{name:$name, version_number:$vn, changelog:$cl, game_versions:[$gv], loaders:[$ld], version_type:$rt, dependencies:[], featured:false, project_id:$pid, file_parts:["file"], primary_file:"file"}')
+          data_file=$(mktemp)
+          printf '%s' "$data" > "$data_file"
+          http=$(curl -sS -o /tmp/modrinth.json -w '%{http_code}' -X POST 'https://api.modrinth.com/v2/version' \
+            -H "Authorization: ${MODRINTH_TOKEN}" \
+            -F "data=<${data_file}" \
+            -F "file=@${jar}")
+          if [ "$http" != "200" ]; then
+            echo "::error::Modrinth upload failed (HTTP $http): $(cat /tmp/modrinth.json)"
+            exit 1
+          fi
+          echo "Modrinth version created: $(jq -r '.id // "unknown"' /tmp/modrinth.json)"
+
+      - name: Upload to CurseForge
+        id: curseforge
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          RELEASE_TYPE: ${{ vars.RELEASE_TYPE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CURSEFORGE_TOKEN:-}" ] || [ -z "${CURSEFORGE_PROJECT_ID:-}" ]; then
+            echo "::notice::CURSEFORGE_TOKEN / CURSEFORGE_PROJECT_ID not configured - skipping CurseForge upload"
+            exit 0
+          fi
+          mc=$(grep -E '^minecraft_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
+          if grep -qE '^neo_version=' gradle.properties; then loader_name='NeoForge'; else loader_name='Forge'; fi
+          tag="${GITHUB_REF_NAME}"
+          release_type="${RELEASE_TYPE:-release}"
+          jar=$(ls -1 dist/*.jar 2>/dev/null | head -n1 || true)
+          if [ -z "$jar" ]; then echo '::error::no jar found in dist'; exit 1; fi
+          # CurseForge 的 displayName 同样直接用实际 jar 文件名，与 GitHub / Modrinth 一致。
+          name=$(basename "$jar")
+          changelog=$(cat release-notes.md 2>/dev/null || true)
+          if [ -f CHANGELOG.md ]; then
+            mod_version=$(grep -E '^mod_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]' || true)
+            for key in "$tag" "${tag#v}" "$mod_version"; do
+              [ -z "$key" ] && continue
+              section=$(awk -v key="$key" '
+                { sub(/\r$/, "") }
+                /^##[[:space:]]/ {
+                  if (found) exit
+                  h = $0
+                  sub(/^##[[:space:]]+/, "", h)
+                  sub(/[[:space:]]+$/, "", h)
+                  if (h == key) { found = 1; next }
+                }
+                found { print }
+              ' CHANGELOG.md)
+              if [ -n "$(printf '%s' "$section" | tr -d '[:space:]')" ]; then
+                changelog="$section"
+                break
+              fi
+            done
+          fi
+          if [ -z "$changelog" ]; then changelog="$tag"; fi
+          versions=$(curl -sS -H "X-Api-Token: ${CURSEFORGE_TOKEN}" 'https://minecraft.curseforge.com/api/game/versions')
+          mc_id=$(echo "$versions" | jq -r --arg n "$mc" '[.[] | select(.name == $n)][0].id // empty')
+          loader_id=$(echo "$versions" | jq -r --arg n "$loader_name" '[.[] | select(.name == $n)][0].id // empty')
+          env_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Client and Server")][0].id // empty')
+          if [ -z "$env_id" ]; then env_id=$(echo "$versions" | jq -r '[.[] | select(.name == "Client")][0].id // empty'); fi
+          if [ -z "$mc_id" ] || [ -z "$loader_id" ] || [ -z "$env_id" ]; then
+            echo "::error::could not resolve CurseForge game version ids for ${mc} / ${loader_name} / environment"
+            exit 1
+          fi
+          meta=$(jq -n --arg cl "$changelog" --arg name "$name" --arg rt "$release_type" \
+            --argjson mid "$mc_id" --argjson lid "$loader_id" --argjson eid "$env_id" \
+            '{changelog:$cl, changelogType:"markdown", displayName:$name, gameVersions:[$mid,$lid,$eid], releaseType:$rt, isMarkedForManualRelease:false}')
+          meta_file=$(mktemp)
+          printf '%s' "$meta" > "$meta_file"
+          upload() {
+            curl -sS -o /tmp/cf.json -w '%{http_code}' -X POST "$1" \
+              -H "X-Api-Token: ${CURSEFORGE_TOKEN}" \
+              -F "metadata=<${meta_file}" \
+              -F "file=@${jar}"
+          }
+          http=$(upload "https://minecraft.curseforge.com/api/projects/${CURSEFORGE_PROJECT_ID}/upload-file")
+          if [ "$http" = "404" ]; then
+            echo "::notice::upload-file endpoint not found, retrying legacy uploadFile endpoint"
+            http=$(upload "https://minecraft.curseforge.com/api/projects/${CURSEFORGE_PROJECT_ID}/uploadFile")
+          fi
+          if [ "$http" != "200" ]; then
+            echo "::error::CurseForge upload failed (HTTP $http): $(cat /tmp/cf.json)"
+            exit 1
+          fi
+          echo "CurseForge file uploaded: $(jq -r '.id // "unknown"' /tmp/cf.json 2>/dev/null || cat /tmp/cf.json)"
