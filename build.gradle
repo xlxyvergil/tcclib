@@ -82,9 +82,14 @@ dependencies {
     // TAA（TaczAttributeAdd）：只在实现内部使用 → implementation
     implementation "curse.maven:taczattributeadd-1393583:${taa_cf}"
 
-    // Fused Critical Core：只在实现内部使用；本库不做 jarJar（内嵌由下游模组负责），
-    // 因此关掉传递依赖，避免把它的依赖面带到下游。
-    implementation("com.xlxyvergil:fusedcrit-core-${minecraft_version}:${fusedcrit_version}") {
+    // Fused Critical Core：硬依赖，以 jarJar 内嵌进本库 jar（1.21.1 的 moddev 插件提供
+    // jarJar(...) 依赖记号，写法与 1.21.1 单体的 build.gradle 一致）。
+    // 内嵌之后玩家不需要单独安装 fusedcritical，所以 neoforge.mods.toml 里不再声明它为 required。
+    // 注意只能嵌这一层：tcc / xlvergilbaubles 不再内嵌本库（见它们 build.gradle 的说明）。
+    // 这里不写 version { strictly ... }：1.21.1 线只发布了 1.0.2，且带版本区间的写法会强制
+    // Gradle 去各仓库列版本元数据（本机 maven.neoforged.net 的 TLS 会握手失败），
+    // 内嵌清单锁定精确版本足够，实际用哪个由加载器在玩家装多份时择优。
+    jarJar(implementation("com.xlxyvergil:fusedcrit-core-${minecraft_version}:${fusedcrit_version}")) {
         transitive = false
     }
 
