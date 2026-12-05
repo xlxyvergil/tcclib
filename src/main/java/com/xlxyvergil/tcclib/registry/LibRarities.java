@@ -57,14 +57,20 @@ public final class LibRarities {
     /** 裂隙（紫色）稀有度 id。 */
     public static final ResourceLocation RIFT_ID = new ResourceLocation(MODID, "rift");
 
-    /** 裂隙·传承（紫色，旧版词条沿用）稀有度 id。 */
+    /** 裂隙·传承（青色，旧版词条沿用）稀有度 id。 */
     public static final ResourceLocation RIFT_LEGACY_ID = new ResourceLocation(MODID, "rift_legacy");
 
     /** 裂隙（紫色）。 */
     public static final Rarity RIFT = Rarity.create("tcclib_rift", ChatFormatting.LIGHT_PURPLE);
 
-    /** 裂隙·传承（紫色，旧版词条沿用）。 */
-    public static final Rarity RIFT_LEGACY = Rarity.create("tcclib_rift_legacy", ChatFormatting.LIGHT_PURPLE);
+    /**
+     * 裂隙·传承（<b>青色</b>，旧版词条沿用）。
+     *
+     * <p>颜色必须是 {@code AQUA}：旧工程 {@code tcc_rift_legacy} 用的就是 AQUA，而星辉档
+     * （{@code kikaku_ichijin}）是唯一使用它的物品，改成 LIGHT_PURPLE 会让它和裂罅同色，
+     * 玩家分不出「星辉」与「裂罅」两档。</p>
+     */
+    public static final Rarity RIFT_LEGACY = Rarity.create("tcclib_rift_legacy", ChatFormatting.AQUA);
 
     static {
         // 常量创建后立刻登记，保证 line() 在 declare() 之前也能工作。
