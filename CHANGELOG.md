@@ -48,7 +48,7 @@ Supported version: NeoForge 1.21.1.
 
 #### 构建
 
-- 产物版本号 0.1.3；内嵌的 Fused Critical Core 仍为 1.0.3。
+- 产物版本号 0.1.3；内嵌的 Fused Critical Core 仍为 1.0.2。
 
 ### English
 
@@ -60,7 +60,7 @@ Supported version: NeoForge 1.21.1.
 
 #### Build
 
-- Artifact version 0.1.3; bundled Fused Critical Core stays at 1.0.3.
+- Artifact version 0.1.3; bundled Fused Critical Core stays at 1.0.2.
 
 ## v0.1.2-1.21.1
 
@@ -77,7 +77,7 @@ Supported version: NeoForge 1.21.1.
 
 #### 构建
 
-- 产物版本号 0.1.2；内嵌的 Fused Critical Core 仍为 1.0.3。
+- 产物版本号 0.1.2；内嵌的 Fused Critical Core 仍为 1.0.2。
 
 ### English
 
@@ -92,7 +92,7 @@ Supported version: NeoForge 1.21.1.
 
 #### Build
 
-- Artifact version is 0.1.2; the bundled Fused Critical Core stays at 1.0.3.
+- Artifact version is 0.1.2; the bundled Fused Critical Core stays at 1.0.2.
 
 ## v0.1.1-1.21.1
 
