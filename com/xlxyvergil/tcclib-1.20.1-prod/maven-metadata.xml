@@ -3,13 +3,14 @@
   <groupId>com.xlxyvergil</groupId>
   <artifactId>tcclib-1.20.1-prod</artifactId>
   <versioning>
-    <latest>0.1.2</latest>
-    <release>0.1.2</release>
+    <latest>0.1.4</latest>
+    <release>0.1.4</release>
     <versions>
       <version>0.1.0</version>
       <version>0.1.1</version>
       <version>0.1.2</version>
+      <version>0.1.4</version>
     </versions>
-    <lastUpdated>20261205190554</lastUpdated>
+    <lastUpdated>20261207174927</lastUpdated>
   </versioning>
 </metadata>
