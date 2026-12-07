@@ -19,7 +19,7 @@ The bundled **Fused Critical Core** (1.0.3) is shaded into this jar, so do not i
 ## Install
 
 1. Install the loader for 1.20.1.
-2. Drop `tcclib-0.1.3.jar` and the required mods above into your `mods/` folder.
+2. Drop `tcclib-0.1.3-1.20.1.jar` and the required mods above into your `mods/` folder.
 3. Launch the game once, then tune `config/tcclib-common.toml` if needed.
 
 The same jar works on a dedicated server; nothing is client-only.
@@ -28,10 +28,11 @@ The same jar works on a dedicated server; nothing is client-only.
 
 | Minecraft | Branch | Loader | Artifact |
 |---|---|---|---|
-| 1.20.1 | `1.20.1` | Forge 47.x | `tcclib-<version>.jar` |
-| 1.21.1 | `1.21.1` | NeoForge 21.1.x | `tcclib-<version>.jar` |
+| 1.20.1 | `1.20.1` | Forge 47.x | `tcclib-<version>-1.20.1.jar` |
+| 1.21.1 | `1.21.1` | NeoForge 21.1.x | `tcclib-<version>-1.21.1.jar` |
 
-The Minecraft version is chosen by the branch, so the file name carries no MC suffix.
+Every artifact is named `<mod_id>-<mod_version>-<minecraft_version>.jar`, so the file name alone says
+which Minecraft line it belongs to. Do not drop a 1.20.1 jar into a 1.21.1 instance.
 
 ## Build from source
 
@@ -42,7 +43,7 @@ gradlew.bat build
 ./gradlew build
 ```
 
-The first build downloads NeoForm/MCP mappings and takes a while. Output: `build/libs/tcclib-0.1.3.jar`.
+The first build downloads NeoForm/MCP mappings and takes a while. Output: `build/libs/tcclib-0.1.3-1.20.1.jar`.
 
 In an IDE, run `gradlew runClient` / `runServer` / `runData`. `runServer` needs `eula.txt` with `eula=true`.
 

@@ -14,6 +14,12 @@ version = mod_version
 group = "com.xlxyvergil.tcclib"
 archivesBaseName = "tcclib"
 
+// 出货文件名全流程统一为 <mod_id>-<mod_version>-<minecraft_version>.jar
+// 例：tcclib-0.1.3-1.20.1.jar
+// 名字在三处必须一致：这里的 Gradle 产物、.github/workflows/build.yml 的 jar_expected 校验、
+// 以及 README 里写给玩家看的文件名。改一处就要改三处。
+def jarFileName = "${mod_id}-${mod_version}-${minecraft_version}.jar"
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 minecraft {
@@ -160,6 +166,7 @@ jar {
     // jarJar 的产物落在 build/libs 并占用正式文件名；plain jar（不含内嵌件）挪到
     // build/jar-plain，避免下游/玩家在 libs 里看到两个 jar 挑错。
     // reobfJar 仍作用在 jar 任务的输出上（原地改写成 SRG 名）。
+    archiveFileName = jarFileName
     destinationDirectory = layout.buildDirectory.dir('jar-plain')
     manifest {
         attributes([
@@ -177,11 +184,13 @@ jar {
 }
 
 // ── jarJar：把 fusedcrit-core 内嵌进生产 jar ───────────────────────────────────
-// build/libs/tcclib-0.1.0.jar = reobfJarJar 的输出，即「唯一可发布给玩家」的 jar；
-// plain jar 在 build/jar-plain（未内嵌），devJar 在 build/devlibs（official 名，供下游编译）。
+// build/libs/tcclib-<mod_version>-<minecraft_version>.jar = reobfJarJar 的输出，
+// 即「唯一可发布给玩家」的 jar；plain jar 在 build/jar-plain（未内嵌），
+// devJar 在 build/devlibs（official 名，供下游编译）。
 jarJar.enable()
 tasks.named('jarJar') {
     archiveClassifier = ''
+    archiveFileName = jarFileName
     // FG6 必须显式再把 jarJar 产物 reobf，否则外层类还是 official 名，真机直接崩
     finalizedBy 'reobfJarJar'
 }
@@ -193,7 +202,7 @@ tasks.named('jarJar') {
 tasks.register('devJar', Jar) {
     group = 'build'
     description = 'official 映射（dev）jar，供下游编译期引用'
-    archiveFileName = "${archivesBaseName}-${project.version}.jar"
+    archiveFileName = jarFileName
     destinationDirectory = layout.buildDirectory.dir('devlibs')
     from sourceSets.main.output
     // Mixin AP 的 refmap 落在 build/tmp/compileJava，jar 任务由 mixin 插件挂载，这里显式带上
