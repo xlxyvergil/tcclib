@@ -76,6 +76,10 @@ public final class LibNetSync {
      * <p>为什么重载时要在服务端重施效果修饰符：玩家身上已有的效果实例不会因为配置变化而重建，
      * 属性修饰符还停留在旧数值上；下一级的数值变化只有等效果重新施加才会生效。这里主动重施一遍，
      * 「改配置 → 立即生效」才成立。</p>
+     *
+     * <p>本线<b>不</b>需要 1.21.1 那条线里的「挡回响」判断：本线灌 spec 的
+     * {@code acceptConfig} 不派发事件，唯一会回响的是 {@code FileWatcher} 的异步重载，
+     * 而它已由 {@link LibConfig#applySynced(String)} 的幂等挡掉（正文没变就不再写盘，也就不再有重载）。</p>
      */
     @SubscribeEvent
     public static void onConfigReload(ModConfigEvent.Reloading event) {

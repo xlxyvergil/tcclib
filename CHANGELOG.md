@@ -12,6 +12,26 @@
 以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，已内嵌 Fused Critical Core）。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.1.4-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+#### 修复
+
+- 单人游戏里的配置同步自激：客户端应用服务端下发的配置时会写盘，写盘唤醒 Forge 的 `FileWatcher`，其重载派发 `ModConfigEvent.Reloading`；本库的重载监听据此把配置再广播给所有玩家，而单人游戏里客户端与内置服务端同处一个 JVM、共用同一个 config 目录，于是「应用 → 写盘 → 重载 → 广播 → 再应用」永不终止（1.21.1 那条线因为灌 spec 时还会同步派发一次 `Reloading`，实测成 65 次/秒并刷爆日志；本线不刷屏，因为 Forge 的 `ConfigTracker` 不打印，但环一样在跑）。现在 `LibConfig.applySynced` 对同一份正文幂等：不写盘、不重读文件。
+- 同步不再无条件写盘：配置正文与磁盘内容一致时跳过写入，避免无谓唤醒 `FileWatcher`。
+
+### English
+
+Supported version: Forge 1.20.1.
+
+#### Fixed
+
+- Config-sync feedback loop in singleplayer: applying the server-synced config writes the file, which wakes Forge's `FileWatcher`; its reload dispatches `ModConfigEvent.Reloading`, our reload listener broadcasts the config to all players, and since singleplayer keeps the client and the integrated server in one JVM with a shared config directory, "apply → write → reload → broadcast → apply" never ends (the 1.21.1 line also dispatches a synchronous `Reloading` while applying, which turned this into 65 rounds/s and jammed the log; this line stays silent only because Forge's `ConfigTracker` does not log, but the loop runs all the same). `LibConfig.applySynced` is now idempotent for the same content: no disk write, no re-reading the file.
+- The sync no longer writes the config file unconditionally: when the text already matches the file it is skipped, so the `FileWatcher` is not woken up for nothing.
+
 ## v0.1.3-1.20.1
 
 ### 中文

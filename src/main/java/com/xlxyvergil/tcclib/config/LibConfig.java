@@ -8,8 +8,10 @@ import net.minecraftforge.fml.config.ConfigTracker;
 import net.minecraftforge.fml.config.ModConfig;
 
 import javax.annotation.Nullable;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -349,6 +351,21 @@ public final class LibConfig {
         return raw == null ? DISCIPLINE_BUFF_BLACKLIST_DEFAULT : List.copyOf(raw);
     }
 
+    // ── 服务端 → 客户端的配置同步状态 ─────────────────────────────────────────
+
+    /**
+     * 最近一次成功应用的服务端配置正文。
+     *
+     * <p>用来让 {@link #applySynced(String)} 幂等——同一份正文再次到达时什么都不做。
+     * 这不是省性能的缓存，而是断环的开关，原因见 {@link #applySynced(String)}。</p>
+     */
+    @Nullable
+    private static volatile String lastAppliedSync;
+
+    /** 最近一次应用所用的 {@link ModConfig} 实例；配置会在加载/卸载/重载之间换实例，所以必须一起比对。 */
+    @Nullable
+    private static volatile ModConfig lastAppliedSyncConfig;
+
     /**
      * 取出本库自己那份 {@code tcclib-common.toml} 的<b>全文</b>（含注释），用于整份下发给客户端。
      *
@@ -379,11 +396,23 @@ public final class LibConfig {
      * 所以必须先 {@code load()}；而 {@code acceptConfig} <b>不会</b>触发
      * {@link net.minecraftforge.fml.event.config.ModConfigEvent}，依赖配置的数据必须显式重建。</p>
      *
+     * <p><b>这个方法必须幂等，否则单人游戏会自激</b>：写盘会唤醒 Forge 的 {@code FileWatcher}，
+     * 它重载配置后派发 {@link net.minecraftforge.fml.event.config.ModConfigEvent.Reloading}；
+     * {@code LibNetSync#onConfigReload} 收到 Reloading 就把服务端配置广播给所有玩家。
+     * 单人游戏（内置服务端）里客户端与服务端同处一个 JVM、共用同一个 config 目录，于是构成
+     * 「应用 → 写盘 → 重载 → 广播 → 再应用 → ……」的无限环（1.21.1 那条线因为
+     * {@code acceptSyncedConfig} 自己还会同步派发一次 Reloading，实测成 65 次/秒、日志刷爆；
+     * 这里不刷屏只是因为 Forge 的 {@code ConfigTracker} 不打印，环本身一样在跑）。
+     * 所以同一份正文 + 同一个 {@link ModConfig} 实例第二次进来时直接返回，不写盘、不重读文件。</p>
+     *
+     * <p>写盘也只在正文与磁盘内容不同时进行，避免无谓唤醒 {@code FileWatcher}。</p>
+     *
      * <p>任何一步失败都只打 warn 并<b>保留本地配置</b>：同步是锦上添花，
      * 写盘失败（只读目录、磁盘满、文件被占用）不该让玩家进不了服。</p>
      *
      * @param toml 服务端下发的配置全文
-     * @return 是否成功应用；失败时本地配置保持原样
+     * @return 是否真的应用了新配置；正文未变化（幂等跳过）与失败都返回 {@code false}，
+     *         调用方据此决定要不要重施玩家身上的效果修饰符
      */
     public static boolean applySynced(@Nullable String toml) {
         if (toml == null || toml.isBlank()) {
@@ -394,10 +423,18 @@ public final class LibConfig {
             Tcclib.LOGGER.warn("tcclib: 找不到本库的 COMMON 配置文件，已忽略服务端下发的配置");
             return false;
         }
+        Path path = fileConfig.getNioPath();
+        if (alreadyApplied(config, path, toml)) {
+            // 幂等跳过：这一行就是断环点，别改成「无论如何都应用一次」
+            Tcclib.LOGGER.debug("tcclib: 服务端下发的 COMMON 配置与本端已应用的一致，跳过");
+            return false;
+        }
         try {
-            Files.writeString(fileConfig.getNioPath(), toml, StandardCharsets.UTF_8);
+            writeIfChanged(path, toml);
             fileConfig.load();
             COMMON_SPEC.acceptConfig(fileConfig);
+            lastAppliedSyncConfig = config;
+            lastAppliedSync = toml;
             rebuildDerivedData();
             Tcclib.LOGGER.debug("tcclib: 已应用服务端下发的 COMMON 配置");
             return true;
@@ -406,6 +443,33 @@ public final class LibConfig {
             Tcclib.LOGGER.warn("tcclib: 应用服务端下发的 COMMON 配置失败，保留本地配置", e);
             return false;
         }
+    }
+
+    /**
+     * 判断这份正文是否已经应用过：正文一致、{@link ModConfig} 实例没换、且磁盘上的文件仍是这份正文。
+     *
+     * <p>最后一条不能省：玩家可能在我们应用完之后手改本地文件（FileWatcher 会把它重载进 spec），
+     * 这时 spec 里已经不是服务端那份值，即使正文相同也必须重新应用一次。</p>
+     */
+    private static boolean alreadyApplied(ModConfig config, Path path, String toml) {
+        if (config != lastAppliedSyncConfig || !toml.equals(lastAppliedSync)) {
+            return false;
+        }
+        try {
+            return toml.equals(Files.readString(path, StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            // 读不出来就不当作「已应用」：宁可多应用一次，也不要漏应用
+            return false;
+        }
+    }
+
+    /** 正文与磁盘内容一致时就不写盘，避免无谓地唤醒 Forge 的 {@code FileWatcher}（见 {@link #applySynced(String)}）。 */
+    private static void writeIfChanged(Path path, String toml) throws IOException {
+        if (Files.exists(path) && toml.equals(Files.readString(path, StandardCharsets.UTF_8))) {
+            return;
+        }
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, toml, StandardCharsets.UTF_8);
     }
 
     /**
