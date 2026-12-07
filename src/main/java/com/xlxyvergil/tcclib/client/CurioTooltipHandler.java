@@ -69,6 +69,38 @@ public final class CurioTooltipHandler {
         TooltipBuilder builder = TooltipBuilder.of(stack, tooltip);
         LibClientTooltip.extraLines(stack, builder);
         builder.done();
+
+        // 4) 摘掉 Curios 给「空属性段」画的段标题
+        removeDanglingCurioModifierHeader(tooltip);
+    }
+
+    /**
+     * 本库知道的饰品槽位 id；Curios 给每个槽位都定义了 {@code curios.modifiers.<id>} 段标题。
+     *
+     * <p>{@code tcc_tdk} 是 xlvb（神之键）的槽位，和本库共用，所以也列进来。</p>
+     */
+    private static final String[] CURIO_SLOTS = {"tcc_slot", "tcc_tdk", "tcc_3rd", "tcc_kb"};
+
+    /**
+     * 摘掉槽位属性段标题（{@code curios.modifiers.<槽位>}）。
+     *
+     * <p><b>无条件移除</b>：内容模组有自己的属性显示，Curios 的段标题一律不要 ——
+     * 段为空时它只是一条光秃秃的标题（Curios 9.5.x 连空段都画），段有内容时它又和
+     * 内容模组自己的属性行重复；而且槽位 lang 由各模组各自维护，删掉标题后还可能退化成
+     * 原始 key（{@code curios.modifiers.tcc_tdk} 这种），比不显示更糟。</p>
+     *
+     * <p>段下面的 {@code AttributeModifier} 行保留：那是真实生效的原版属性，与标题无关。</p>
+     */
+    private static void removeDanglingCurioModifierHeader(List<Component> tooltip) {
+        for (int i = tooltip.size() - 1; i >= 0; i--) {
+            String text = tooltip.get(i).getString();
+            for (String slot : CURIO_SLOTS) {
+                if (text.equals(Component.translatable("curios.modifiers." + slot).getString())) {
+                    tooltip.remove(i);
+                    break;
+                }
+            }
+        }
     }
 
     /** 限宽：本库饰品 tooltip 宽度压到 {@link #MAX_TOOLTIP_WIDTH} 以内，避免宽屏下伸进其它 mod UI。 */
