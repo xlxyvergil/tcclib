@@ -92,9 +92,19 @@ public abstract class BaseCurioItem extends Item implements ICurioItem {
      * 所以官方属性段整段关掉：官方段只能追加在 tooltip 末尾、位置不可控，
      * 全属性加成类饰品会把每个属性各展开一行、长达上百行，且按「佩戴时当前是否生效」求值，没拿枪时整段消失。
      * 属性面板里的来源图标不受影响，那边用的是 {@code getAttributeModifiers}。
+     *
+     * <p><b>两个重载都要覆写</b>：Curios 9.x 在 {@code ICurioItem} 上新增了带
+     * {@code Item.TooltipContext} 的三参版本，运行期走的是它；只覆写两参版本等于没关，
+     * 官方属性段会照常渲染（表现为属性行出现两遍：Curios 一遍 + 各饰品手写一遍）。</p>
      */
     @Override
     public List<Component> getAttributesTooltip(List<Component> tooltips, ItemStack stack) {
+        return List.of();
+    }
+
+    @Override
+    public List<Component> getAttributesTooltip(List<Component> tooltips, Item.TooltipContext context,
+                                                ItemStack stack) {
         return List.of();
     }
 
