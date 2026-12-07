@@ -27,6 +27,11 @@ import java.util.List;
  *   <li>手动 {@link #sendToPlayer(ServerPlayer)}，给需要在其它时机补发的调用方留个入口。</li>
  * </ol></p>
  *
+ * <p><b>回响必须挡掉</b>：客户端应用下发配置的动作本身会同步触发一次 {@code ModConfigEvent.Reloading}
+ * （见 {@link LibConfig#applySynced(String)}），单人游戏里客户端与内置服务端同处一个 JVM，
+ * 不挡就会自激。挡法见 {@link #onConfigReload(ModConfigEvent.Reloading)} 里的
+ * {@link LibConfig#isApplyingSync()} 判断。</p>
+ *
  * <p>本类不是事件监听器自动注册的，由 {@code Tcclib} 构造器显式挂到
  * {@code NeoForge.EVENT_BUS}（登录）与 mod 事件总线（配置重载）。两个方法都只在服务端有实际动作。</p>
  */
@@ -79,6 +84,13 @@ public final class LibNetSync {
     @SubscribeEvent
     public static void onConfigReload(ModConfigEvent.Reloading event) {
         if (event.getConfig().getSpec() != LibConfig.COMMON_SPEC) {
+            return;
+        }
+        if (LibConfig.isApplyingSync()) {
+            // 这一发 Reloading 是「客户端刚应用了服务端下发的配置」的副作用：
+            // ConfigTracker.acceptSyncedConfig 内部走 ModConfig.setConfig(...)，会同步派发 Reloading。
+            // 单人游戏里客户端与内置服务端同处一个 JVM，不挡这一下就会自激成
+            // 「应用 → Reloading → 广播 → 再应用」的死循环（0.1.3 实测 65 次/秒、66 秒 4336 条警告）。
             return;
         }
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();

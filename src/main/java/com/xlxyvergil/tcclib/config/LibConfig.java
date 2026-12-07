@@ -9,6 +9,7 @@ import net.neoforged.fml.config.ModConfigs;
 import net.neoforged.fml.loading.FMLPaths;
 
 import javax.annotation.Nullable;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -350,6 +351,38 @@ public final class LibConfig {
         return raw == null ? DISCIPLINE_BUFF_BLACKLIST_DEFAULT : List.copyOf(raw);
     }
 
+    // ── 服务端 → 客户端的配置同步状态 ─────────────────────────────────────────
+
+    /**
+     * 最近一次成功应用的服务端配置正文。
+     *
+     * <p>用来让 {@link #applySynced(String)} 幂等——同一份正文再次到达时什么都不做。
+     * 这不是省性能的缓存，而是断环的开关，原因见 {@link #applySynced(String)}。</p>
+     */
+    @Nullable
+    private static volatile String lastAppliedSync;
+
+    /** 最近一次应用所用的 {@link ModConfig} 实例；配置会在加载/卸载/重载之间换实例，所以必须一起比对。 */
+    @Nullable
+    private static volatile ModConfig lastAppliedSyncConfig;
+
+    /**
+     * 当前线程是否正在应用服务端下发的配置。
+     *
+     * <p>{@link ConfigTracker#acceptSyncedConfig(ModConfig, byte[])} 内部走的是
+     * {@code ModConfig.setConfig(...)}，会<b>同步</b>派发 {@code ModConfigEvent.Reloading}；
+     * {@code LibNetSync#onConfigReload} 靠这个标记认出「这是我自己应用配置的副作用」，不把配置再广播一遍。</p>
+     *
+     * <p>用 {@link ThreadLocal} 而不是普通字段：事件确实在调用线程上同步派发，
+     * 而真正的配置重载还可能在 FML 的 {@code FileWatcher} 线程上发生，那一份不该被误挡。</p>
+     */
+    private static final ThreadLocal<Boolean> APPLYING_SYNC = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    /** 当前线程是否正在应用服务端下发的配置（见 {@link #applySynced(String)}）。 */
+    public static boolean isApplyingSync() {
+        return APPLYING_SYNC.get();
+    }
+
     /**
      * 取出本库自己那份 {@code tcclib-common.toml} 的<b>全文</b>（含注释），用于整份下发给客户端。
      *
@@ -378,14 +411,28 @@ public final class LibConfig {
      *
      * <p>1.21.1 的 {@code ModConfig} 不再暴露 {@code getConfigData()}，因此不再自己 {@code load()} 文件，
      * 而是走与 SERVER 配置同步同一条官方路径 {@link ConfigTracker#acceptSyncedConfig(ModConfig, byte[])}：
-     * 它会重读文件并灌进 spec。注意它<b>不会</b>触发
-     * {@link net.neoforged.fml.event.config.ModConfigEvent}，所以依赖配置的数据必须显式重建。</p>
+     * 它解析正文、换掉 {@code LoadedConfig} 并灌进 spec。</p>
+     *
+     * <p><b>这个方法必须幂等，否则单人游戏会自激</b>（0.1.3 的真实故障）：
+     * {@code acceptSyncedConfig} 内部走 {@code ModConfig.setConfig(...)}，会<b>同步派发</b>
+     * {@link net.neoforged.fml.event.config.ModConfigEvent.Reloading}；
+     * {@code LibNetSync#onConfigReload} 收到 Reloading 就把服务端配置广播给所有玩家。
+     * 单人游戏（内置服务端）里客户端与服务端同处一个 JVM，于是构成
+     * 「应用 → Reloading → 广播 → 再应用 → ……」的无限环：实测约 65 次/秒，
+     * 66 秒刷出 4336 条 {@code ConfigTracker} 的 {@code Overwriting non-null config} 警告。
+     * 所以同一份正文 + 同一个 {@link ModConfig} 实例第二次进来时直接返回，不写盘、不重灌 spec；
+     * {@code LibNetSync#onConfigReload} 另外用 {@link #isApplyingSync()} 挡掉自己那一发回响。</p>
+     *
+     * <p>写盘也只在正文与磁盘内容不同时进行：写盘会唤醒 FML 的 {@code FileWatcher}
+     * （{@code ConfigWatcher} → {@code ModConfigEvent.Reloading}），单人游戏里客户端与内置服务端
+     * 共用同一个 config 目录，写一次等于两边各收到一次重载。</p>
      *
      * <p>任何一步失败都只打 warn 并<b>保留本地配置</b>：同步是锦上添花，
      * 写盘失败（只读目录、磁盘满、文件被占用）不该让玩家进不了服。</p>
      *
      * @param toml 服务端下发的配置全文
-     * @return 是否成功应用；失败时本地配置保持原样
+     * @return 是否真的应用了新配置；正文未变化（幂等跳过）与失败都返回 {@code false}，
+     *         调用方据此决定要不要重施玩家身上的效果修饰符
      */
     public static boolean applySynced(@Nullable String toml) {
         if (toml == null || toml.isBlank()) {
@@ -396,10 +443,18 @@ public final class LibConfig {
             Tcclib.LOGGER.warn("tcclib: 找不到本库的 COMMON 配置文件，已忽略服务端下发的配置");
             return false;
         }
+        if (alreadyApplied(config, toml)) {
+            // 幂等跳过：这一行就是断环点，别改成「无论如何都应用一次」
+            Tcclib.LOGGER.debug("tcclib: 服务端下发的 COMMON 配置与本端已应用的一致，跳过");
+            return false;
+        }
+        boolean previous = APPLYING_SYNC.get();
+        APPLYING_SYNC.set(Boolean.TRUE);
         try {
-            Files.createDirectories(FMLPaths.CONFIGDIR.get());
-            Files.writeString(configPath(config), toml, StandardCharsets.UTF_8);
+            writeIfChanged(configPath(config), toml);
             ConfigTracker.acceptSyncedConfig(config, toml.getBytes(StandardCharsets.UTF_8));
+            lastAppliedSyncConfig = config;
+            lastAppliedSync = toml;
             rebuildDerivedData();
             Tcclib.LOGGER.debug("tcclib: 已应用服务端下发的 COMMON 配置");
             return true;
@@ -407,7 +462,36 @@ public final class LibConfig {
             // 同步失败时保留本地配置：本次不改任何东西，游戏照常进行
             Tcclib.LOGGER.warn("tcclib: 应用服务端下发的 COMMON 配置失败，保留本地配置", e);
             return false;
+        } finally {
+            APPLYING_SYNC.set(previous);
         }
+    }
+
+    /**
+     * 判断这份正文是否已经应用过：正文一致、{@link ModConfig} 实例没换、且磁盘上的文件仍是这份正文。
+     *
+     * <p>最后一条不能省：玩家可能在我们应用完之后手改本地文件（FileWatcher 会把它重载进 spec），
+     * 这时 spec 里已经不是服务端那份值，即使正文相同也必须重新应用一次。</p>
+     */
+    private static boolean alreadyApplied(ModConfig config, String toml) {
+        if (config != lastAppliedSyncConfig || !toml.equals(lastAppliedSync)) {
+            return false;
+        }
+        try {
+            return toml.equals(Files.readString(configPath(config), StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            // 读不出来就不当作「已应用」：宁可多应用一次，也不要漏应用
+            return false;
+        }
+    }
+
+    /** 正文与磁盘内容一致时就不写盘，避免无谓地唤醒 FML 的 {@code FileWatcher}（见 {@link #applySynced(String)}）。 */
+    private static void writeIfChanged(Path path, String toml) throws IOException {
+        if (Files.exists(path) && toml.equals(Files.readString(path, StandardCharsets.UTF_8))) {
+            return;
+        }
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, toml, StandardCharsets.UTF_8);
     }
 
     /** COMMON 配置固定落在 config 目录下，按 FML 的默认命名规则定位文件。 */

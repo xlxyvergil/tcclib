@@ -12,6 +12,28 @@
 以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，已内嵌 Fused Critical Core）。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.1.4-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1。
+
+#### 修复
+
+- 单人游戏里配置同步自激导致的日志刷屏（`ConfigTracker` 的 `Overwriting non-null config`，实测约 65 条/秒，66 秒 4336 条、8 MB 日志）。根因：客户端应用服务端下发的配置时走的 `ConfigTracker.acceptSyncedConfig` 内部会**同步触发**一次 `ModConfigEvent.Reloading`，而本库的重载监听会据此把配置再广播给所有玩家；单人游戏里客户端与内置服务端同处一个 JVM，于是形成「应用 → 重载 → 广播 → 再应用」的无限环。现在 `LibConfig.applySynced` 对同一份正文幂等（不写盘、不重灌 spec），重载监听也会挡掉「自己应用配置时」产生的那一次回响。
+- 同步不再无条件写盘：配置正文与磁盘内容一致时跳过写入，避免无谓唤醒 FML 的 `FileWatcher`（其重载同样会触发广播）。
+- 说明：登录时日志里仍会出现**一条** `Overwriting non-null config` —— 那是 FML 对本库「把服务端配置灌进已加载的 COMMON 配置」这一动作自带的提示，属于预期；不再每 tick 刷屏。
+
+### English
+
+Supported version: NeoForge 1.21.1.
+
+#### Fixed
+
+- Log flooding in singleplayer caused by a config-sync feedback loop (`ConfigTracker`'s `Overwriting non-null config`, ~65 lines/s — 4336 lines / 8 MB in 66 seconds). Root cause: applying the server-synced config goes through `ConfigTracker.acceptSyncedConfig`, which **synchronously fires** a `ModConfigEvent.Reloading`; our reload listener reacts to that by broadcasting the config to all players again. In singleplayer the client and the integrated server share one JVM, so "apply → reload → broadcast → apply" never terminates. `LibConfig.applySynced` is now idempotent for the same content (no disk write, no re-applying the spec), and the reload listener ignores the echo raised by our own apply.
+- The sync no longer writes the config file unconditionally: when the text already matches the file it is skipped, so FML's `FileWatcher` (whose reload also triggers a broadcast) is not woken up for nothing.
+- Note: a **single** `Overwriting non-null config` line per login remains — that is FML's own notice for feeding a synced config into an already-loaded COMMON config, so it is expected; it no longer repeats every tick.
+
 ## v0.1.3-1.21.1
 
 ### 中文

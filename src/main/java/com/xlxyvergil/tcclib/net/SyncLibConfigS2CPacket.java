@@ -73,6 +73,8 @@ public record SyncLibConfigS2CPacket(String toml) implements CustomPacketPayload
         }
 
         static void accept(String toml) {
+            // applySynced 返回 false 有两种情况：应用失败（本地配置保持原样），或正文与已应用的一致而幂等跳过。
+            // 两种情况下数值都没变，不需要重放修饰符。
             if (!LibConfig.applySynced(toml)) {
                 return;
             }
