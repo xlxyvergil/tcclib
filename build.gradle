@@ -101,7 +101,7 @@ dependencies {
     // Fused Critical Core：硬依赖，但**不再 jarJar 内嵌**——直接从 CurseForge 取
     // （fileId 见 gradle.properties 的 fusedcrit_file）。运行期由玩家/整合包单独安装，
     // mods.toml 里已把 fusedcritical 声明为 mandatory。
-    implementation fg.deobf("curse.maven:fused-critical-core-1859610:${fusedcrit_file}") {
+    implementation fg.deobf("curse.maven:fused-critical-1859610:${fusedcrit_file}") {
         transitive = false
     }
 

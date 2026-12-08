@@ -22,7 +22,7 @@
 #### 破坏性变更
 
 - **变体 id 只接受全限定形式**（`<namespace>:<path>`）。物品的 `tcc_variant` NBT 改为在读取边界一次性解析成 `ResourceLocation`，解析失败即视为「无变体」；裸 path（如 `zhuhuo_3`）不再支持，也不再有任何「按 path 跨命名空间兜底匹配」的分支。**本版需要新建世界**：旧存档里以裸 path 保存的变体会变成无效变体。`VariantDatapackSource.get(String)` 与 `collectByPath` 随之删除，查询只走 `ResourceLocation` 精确匹配；`VariantStacks.of` 的 id 参数同步收窄为 `ResourceLocation`。
-- **Fused Critical Core 不再 jarJar 内嵌**，改为独立必需依赖（`mods.toml` 里 `fusedcritical` 为 mandatory）。玩家的 mods 目录需要同时放入 `fused-critical-core`，缺失会在加载器层面直接报错。
+- **Fused Critical Core 不再 jarJar 内嵌**，改为独立必需依赖（`mods.toml` 里 `fusedcritical` 为 mandatory）。玩家的 mods 目录需要同时放入 `fused-critical`，缺失会在加载器层面直接报错。
 
 #### 优化
 
@@ -41,7 +41,7 @@ Supported version: Forge 1.20.1.
 #### Breaking changes
 
 - **Variant ids are now fully-qualified only** (`<namespace>:<path>`). The item's `tcc_variant` NBT is parsed into a `ResourceLocation` at the read boundary; a parse failure means "no variant". Bare paths (e.g. `zhuhuo_3`) are no longer supported, and the cross-namespace path fallback is gone. **This release requires a fresh world**: variants saved with a bare path become invalid. `VariantDatapackSource.get(String)` and `collectByPath` were removed; lookups go through exact `ResourceLocation` matching, and `VariantStacks.of` now takes a `ResourceLocation`.
-- **Fused Critical Core is no longer jarJar-embedded**; it is a standalone required dependency (`fusedcritical` is mandatory in `mods.toml`). Players must install `fused-critical-core` alongside this library, otherwise the loader refuses to start.
+- **Fused Critical Core is no longer jarJar-embedded**; it is a standalone required dependency (`fusedcritical` is mandatory in `mods.toml`). Players must install `fused-critical` alongside this library, otherwise the loader refuses to start.
 
 #### Improved
 
