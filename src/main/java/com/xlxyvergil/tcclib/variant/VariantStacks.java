@@ -1,6 +1,7 @@
 package com.xlxyvergil.tcclib.variant;
 
 import com.xlxyvergil.tcclib.Tcclib;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -17,8 +18,8 @@ import java.util.List;
  * 读不回来（写失败等）、或变体 id 解析失败的，一律跳过并打 debug 日志，
  * <b>绝不把半成品 stack 交给创造页</b>。</p>
  *
- * <p>变体 id 一律写成带命名空间的全名（{@code definition.id().toString()}），
- * 避免裸路径在 {@link VariantDatapackSource#get(String)} 里撞上跨命名空间歧义。</p>
+ * <p>变体 id 以 {@link ResourceLocation} 形式贯穿全链路（{@link VariantNbt} 的字段类型就是它），
+ * 不存在「裸路径 / 全名」两种写法，也就没有跨命名空间歧义。</p>
  */
 public final class VariantStacks {
 
@@ -53,11 +54,11 @@ public final class VariantStacks {
      * 造单个变体 stack。
      *
      * @param item      物品；{@code null} 返回 {@link ItemStack#EMPTY}
-     * @param variantId 变体 id（带命名空间或以裸路径唯一匹配）；解析失败返回 {@link ItemStack#EMPTY}
+     * @param variantId 变体 id（必须带命名空间）；数据包未装载该变体时返回 {@link ItemStack#EMPTY}
      * @return 带合法 NBT 的 stack，失败时 {@link ItemStack#EMPTY}
      */
-    public static ItemStack of(@Nullable Item item, @Nullable String variantId) {
-        if (item == null || variantId == null || variantId.isBlank()) {
+    public static ItemStack of(@Nullable Item item, @Nullable ResourceLocation variantId) {
+        if (item == null || variantId == null) {
             return ItemStack.EMPTY;
         }
         VariantDefinition definition = VariantDatapackSource.get(variantId);
@@ -79,7 +80,7 @@ public final class VariantStacks {
     @Nullable
     private static ItemStack create(Item item, VariantDefinition definition) {
         ItemStack stack = new ItemStack(item);
-        new VariantNbt(definition.id().toString(), definition.series()).write(stack);
+        new VariantNbt(definition.id(), definition.series()).write(stack);
         if (VariantNbt.read(stack) == null) {
             Tcclib.LOGGER.debug("变体 {} 写入 NBT 后回读失败（物品 {}），已跳过", definition.id(), itemName(item));
             return null;

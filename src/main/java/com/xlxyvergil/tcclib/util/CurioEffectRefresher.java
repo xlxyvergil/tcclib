@@ -30,6 +30,10 @@ public final class CurioEffectRefresher {
      * 事件驱动刷新：重建所有已改为事件驱动的饰品。用于饰品槽变更、装备变更等场景。
      * <p>
      * 重建写方后立即重算依赖其它属性值的读方，保证跨饰品属性链（如虚数抗性 → 幸运）即时同步。
+     *
+     * <p><b>调用方在外部 mod：</b>{@code XLVerGilBaubles.event.XlvbRefreshEvents}
+     * （{@code ServerTickEvent.END} 冲销时调用）。本库内零调用者是正常现象，<b>不是死代码，禁止删除</b>——
+     * 删掉会让五个宿主饰品的跨属性派生（抗性→幸运 / 护甲 / 攻伤 / 最大生命，幸运→暴击）静默失效。</p>
      */
     public static void refreshEventDriven(LivingEntity entity) {
         if (entity == null || entity.level().isClientSide) {
@@ -42,7 +46,12 @@ public final class CurioEffectRefresher {
         }
     }
 
-    /** 仅重算依赖其它属性值的饰品，由击杀结算等事件触发。 */
+    /**
+     * 仅重算依赖其它属性值的饰品，由击杀结算等事件触发。
+     *
+     * <p><b>调用方在外部 mod：</b>{@code XLVerGilBaubles.event.XlvbRefreshEvents}（药水效果增减路径）。
+     * 本库内零调用者是正常现象，<b>不是死代码，禁止删除</b>。</p>
+     */
     public static void refreshDerivedAttributes(LivingEntity entity) {
         if (entity == null || entity.level().isClientSide) {
             return;
