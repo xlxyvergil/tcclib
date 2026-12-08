@@ -327,7 +327,7 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
         return this.variantsById.get(id);
     }
 
-    /** 本源内的单条查询，变体 id 为字符串形态（带冒号或不带都行，裸路径按 {@code minecraft:} 解析——本方法不做跨源匹配）。 */
+    /** 本源内的单条查询，变体 id 为字符串形态（必须带命名空间；本方法不做跨源匹配）。 */
     @Nullable
     public VariantDefinition find(String variantId) {
         ResourceLocation id = ResourceLocation.tryParse(variantId);
@@ -349,7 +349,7 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
     /**
      * 某个变体文件的原始 JSON，供内容模组读自己的私有字段。
      *
-     * <p>跨源查询（与 {@link #get(String)} 同一套多源合并规则）。返回的对象是重载时留下的原文，
+     * <p>跨源查询（与 {@link #get(ResourceLocation)} 同一套多源合并规则）。返回的对象是重载时留下的原文，
      * 调用方<b>只读</b>，不要修改。</p>
      *
      * <p>私有字段的校验、拒绝、告警都由读它的模组负责：库只管公共字段，
@@ -373,56 +373,6 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
 
     // ------------------------------------------------------------------ 静态查询（跨源合并）
 
-    /**
-     * 按变体 id 查询。
-     *
-     * <p>带命名空间（{@code "tcc:zhuhuo_3"}）时精确查找；不带命名空间（{@code "zhuhuo_3"}）时
-     * 在所有源里按 path 匹配——命中唯一才返回，多义时 warn 并返回 {@code null}
-     * （因为 {@code ResourceLocation.tryParse("zhuhuo_3")} 会把它当成 {@code minecraft:zhuhuo_3}，
-     * 静默错配比返回 null 更糟）。</p>
-     */
-    @Nullable
-    public static VariantDefinition get(@Nullable String variantId) {
-        if (variantId == null) {
-            return null;
-        }
-        String trimmed = variantId.trim();
-        if (trimmed.isEmpty()) {
-            return null;
-        }
-        if (trimmed.indexOf(':') >= 0) {
-            ResourceLocation id = ResourceLocation.tryParse(trimmed);
-            return id == null ? null : get(id);
-        }
-        List<VariantDefinition> matches = collectByPath(trimmed);
-        if (matches.isEmpty()) {
-            return null;
-        }
-        VariantDefinition first = matches.get(0);
-        for (int index = 1; index < matches.size(); index++) {
-            VariantDefinition other = matches.get(index);
-            if (!first.id().equals(other.id())) {
-                Tcclib.LOGGER.warn("变体 id '{}' 有多个命名空间下的同名定义（{} 与 {}），请写全 id",
-                        trimmed, first.id(), other.id());
-                return null;
-            }
-        }
-        return first;
-    }
-
-    /** 无命名空间 id 的候选收集：遍历所有已登记数据源。 */
-    private static List<VariantDefinition> collectByPath(String path) {
-        List<VariantDefinition> matches = new ArrayList<>(2);
-        for (VariantDatapackSource source : SOURCES) {
-            for (VariantDefinition definition : source.variantsById.values()) {
-                if (definition.id().getPath().equals(path)) {
-                    matches.add(definition);
-                }
-            }
-        }
-        return matches;
-    }
-
     /** 按变体 id 查询（精确匹配，跨所有已登记数据源）。 */
     @Nullable
     public static VariantDefinition get(@Nullable ResourceLocation variantId) {
@@ -436,15 +386,6 @@ public class VariantDatapackSource extends SimpleJsonResourceReloadListener {
             }
         }
         return null;
-    }
-
-    /** 全部变体（跨源合并，不可变，按 id 排序）。 */
-    public static Map<ResourceLocation, VariantDefinition> all() {
-        Map<ResourceLocation, VariantDefinition> merged = new TreeMap<>();
-        for (VariantDatapackSource source : SOURCES) {
-            merged.putAll(source.variantsById);
-        }
-        return Collections.unmodifiableMap(merged);
     }
 
     /** 某系列的全部变体（跨源合并，不可变，按 id 排序；无此系列返回空列表）。 */

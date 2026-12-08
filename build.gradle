@@ -62,15 +62,6 @@ repositories {
         }
     }
 
-    // Fused Critical Core 官方 Maven（GitHub Pages 托管），只认 fusedcrit-core 这一个模块
-    maven {
-        name = 'FusedCritCore'
-        url = 'https://xlxyvergil.github.io/fusedcrit-core/'
-        content {
-            includeModule 'com.xlxyvergil', "fusedcrit-core-${minecraft_version}"
-        }
-    }
-
     mavenCentral()
 }
 
@@ -88,14 +79,10 @@ dependencies {
     // TAA（TaczAttributeAdd）：只在实现内部使用 → implementation
     implementation "curse.maven:taczattributeadd-1393583:${taa_cf}"
 
-    // Fused Critical Core：硬依赖，以 jarJar 内嵌进本库 jar（1.21.1 的 moddev 插件提供
-    // jarJar(...) 依赖记号，写法与 1.21.1 单体的 build.gradle 一致）。
-    // 内嵌之后玩家不需要单独安装 fusedcritical，所以 neoforge.mods.toml 里不再声明它为 required。
-    // 注意只能嵌这一层：tcc / xlvergilbaubles 不再内嵌本库（见它们 build.gradle 的说明）。
-    // 这里不写 version { strictly ... }：1.21.1 线只发布了 1.0.2，且带版本区间的写法会强制
-    // Gradle 去各仓库列版本元数据（本机 maven.neoforged.net 的 TLS 会握手失败），
-    // 内嵌清单锁定精确版本足够，实际用哪个由加载器在玩家装多份时择优。
-    jarJar(implementation("com.xlxyvergil:fusedcrit-core-${minecraft_version}:${fusedcrit_version}")) {
+    // Fused Critical Core：硬依赖，但**不再 jarJar 内嵌**——直接从 CurseForge 取
+    // （fileId 见 gradle.properties 的 fusedcrit_file）。运行期由玩家/整合包单独安装，
+    // neoforge.mods.toml 里已把 fusedcritical 声明为 required。
+    implementation("curse.maven:fused-critical-core-1859610:${fusedcrit_file}") {
         transitive = false
     }
 
@@ -180,16 +167,10 @@ jar {
     }
 }
 
-// moddev 的 jarJar 支持有两种落地方式（打成 jar 本身 / 单独一个 jarJar 任务）。
-// 万一是后者，这里把它的文件名也钉成同一个名字，保证 build/libs 里只剩约定的那一个名字，
-// CI 的「恰好一个 mod jar」断言才不会因版本不同而失效。
-tasks.matching { it.name == 'jarJar' }.configureEach { t ->
-    if (t instanceof org.gradle.api.tasks.bundling.Jar) {
-        t.archiveFileName = jarFileName
-    }
-}
+// 自 0.1.5 起不再 jarJar 内嵌 fusedcrit-core：jar 任务产出即 build/libs 下唯一的生产 jar。
+// 原「把 jarJar 任务文件名钉成 jarFileName」那段随之删除。
 
-// ── 发布到 mavenLocal：给下游 tcc / xlvergilbaubles 编译与 jarJar 内嵌用 ─────────────
+// ── 发布到 mavenLocal：给下游 tcc / xlvergilbaubles 编译用 ───────────────────────
 // 1.20.1 那条线发布两个构件（dev official 名 jar + reobf 后的 -prod SRG jar），因为
 // FG6 的 jarJar.ranged() 要 SRG 名。1.21.1 运行期直接就是官方映射（mojmap），没有 reobf
 // 这一步，两个名字背后其实是同一个 jar——仍然两个都发，让下游的坐标写法与旧线保持一致。

@@ -64,7 +64,7 @@ public final class VariantSubtypeInterpreter implements IIngredientSubtypeInterp
             return IIngredientSubtypeInterpreter.NONE;
         }
         VariantDefinition definition = VariantDatapackSource.get(variant.variantId());
-        return definition != null ? definition.id().toString() : variant.variantId();
+        return definition != null ? definition.id().toString() : variant.variantId().toString();
     }
 
     /**

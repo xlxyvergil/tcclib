@@ -2,10 +2,7 @@ package com.xlxyvergil.tcclib.gun;
 
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
-import com.xlxyvergil.tcclib.items.BaseCurioItem;
-import com.xlxyvergil.tcclib.util.CurioSearchHelper;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -24,33 +21,6 @@ import net.minecraft.world.item.ItemStack;
 public final class TaczCache {
 
     private TaczCache() {
-    }
-
-    /** 完整刷新：先重建全部佩戴饰品的属性修饰符，再按三级兜底通知 TACZ 重算。 */
-    public static void refresh(Player player) {
-        refresh((LivingEntity) player);
-    }
-
-    /** 只通知 TACZ 重算手持枪械缓存，不动饰品属性修饰符。 */
-    public static void refreshHands(Player player) {
-        refreshHands((LivingEntity) player);
-    }
-
-    /** 只重建全部佩戴饰品的属性修饰符，不触发 TACZ 重算。 */
-    public static void rebuild(Player player) {
-        rebuild((LivingEntity) player);
-    }
-
-    /**
-     * 完整刷新（实体版）：重建修饰符 → 通知 TACZ。
-     * 顺序不能反：修饰符是 TACZ 计算的输入，先通知再重建会算出一轮旧值。
-     */
-    public static void refresh(LivingEntity entity) {
-        if (entity == null) {
-            return;
-        }
-        rebuild(entity);
-        refreshHands(entity);
     }
 
     /**
@@ -72,18 +42,6 @@ public final class TaczCache {
             return;
         }
         AttachmentPropertyManager.postChangeEvent(entity, ItemStack.EMPTY);
-    }
-
-    /** 重建全部佩戴饰品的属性修饰符（先移除再重新施加），不触发 TACZ 重算。 */
-    public static void rebuild(LivingEntity entity) {
-        if (entity == null) {
-            return;
-        }
-        CurioSearchHelper.forEachEquippedStack(entity, stack -> {
-            if (stack.getItem() instanceof BaseCurioItem item) {
-                item.rebuildEffects(entity, stack);
-            }
-        });
     }
 
     private static boolean isGun(ItemStack stack) {

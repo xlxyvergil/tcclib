@@ -54,9 +54,14 @@ versionRange="[1.4.3,)"
 ordering="AFTER"
 side="BOTH"
 
-# Fused Critical Core（modId: fusedcritical）：本库已以 jarJar 内嵌（build.gradle 的 jarJar(...) 记号），
-# 玩家的 mods 目录里不需要它——因此这里**不能**再声明 required，否则加载器会要求用户单独安装，
-# 内嵌就白做了。内嵌清单里的版本区间由 build.gradle 的 version { strictly ... } 写入。
+# Fused Critical Core（modId: fusedcritical）：自 0.1.5 起**不再 jarJar 内嵌**，
+# 改为独立必需依赖（构建期从 CurseForge 取，运行期由玩家/整合包装）。
+[[dependencies.${mod_id}]]
+modId="fusedcritical"
+type="required"
+versionRange="[1.0.3,2.0.0)"
+ordering="AFTER"
+side="BOTH"
 
 # JEI：仅客户端可选（compileOnly，玩家自行安装）
 [[dependencies.${mod_id}]]

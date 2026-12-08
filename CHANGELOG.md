@@ -8,9 +8,52 @@
 
 同一段落同时用于 GitHub Release、Modrinth 与 CurseForge 的更新说明：发布前改这里就够了，不再从提交历史拼文案。
 
-对外坐标：`com.xlxyvergil:tcclib-<minecraft_version>:<mod_version>`（编译用，不含内嵌件），
-以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，已内嵌 Fused Critical Core）。
+对外坐标：`com.xlxyvergil:tcclib-<minecraft_version>:<mod_version>` 与
+`com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（1.21.1 运行期即官方映射，两者是同一个 jar）。
+自 0.1.5 起都不再内嵌 Fused Critical Core——它是独立必需依赖。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
+
+## v0.1.5-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1。
+
+#### 破坏性变更
+
+- **变体 id 只接受全限定形式**（`<namespace>:<path>`）。物品的 `tcc_variant` NBT 改为在读取边界一次性解析成 `ResourceLocation`，解析失败即视为「无变体」；裸 path（如 `zhuhuo_3`）不再支持，也不再有任何「按 path 跨命名空间兜底匹配」的分支。**本版需要新建世界**：旧存档里以裸 path 保存的变体会变成无效变体。`VariantDatapackSource.get(String)` 与 `collectByPath` 随之删除，查询只走 `ResourceLocation` 精确匹配；`VariantStacks.of` 的 id 参数同步收窄为 `ResourceLocation`。
+- **Fused Critical Core 不再 jarJar 内嵌**，改为独立必需依赖（`neoforge.mods.toml` 里 `fusedcritical` 为 required）。玩家的 mods 目录需要同时放入 `fused-critical-core`，缺失会在加载器层面直接报错。
+
+#### 优化
+
+- 属性黑名单判定改为零分配：内部只存归一化后的属性 path，不再每次判定做 `toString()` + 两次 `toLowerCase()`。行为与旧版完全一致（全限定条目仍会顺带覆盖其它命名空间的同名 path）。
+- 两个 `isBlacklisted` 重载合并为一条判定：`Attribute` 版直接转调 `ResourceLocation` 版。热路径（`AttributeHelper` 传 `holder.key().location()`）因此只做一次 `getPath()` + 一次查表。
+- 变体查询从「遍历全部变体按 path 匹配」降为一次 `Map.get`。该路径挂在 `getName()` / `getRarity()` / `appendHoverText()` 上，属逐帧渲染路径。
+
+#### 移除
+
+- `TaczCache` 的 `refresh(Player)` / `refresh(LivingEntity)` / `rebuild(Player)` / `rebuild(LivingEntity)` / `refreshHands(Player)`：三仓实测零调用，组合语义由 `CurioEffectRefresher.refreshAll` 提供，后者更完整（会先失效声明缓存、且只在真正重建了饰品时才刷 TACZ）。
+- `VariantDatapackSource.all()`：零引用。
+
+### English
+
+Supported version: NeoForge 1.21.1.
+
+#### Breaking changes
+
+- **Variant ids are now fully-qualified only** (`<namespace>:<path>`). The item's `tcc_variant` NBT is parsed into a `ResourceLocation` at the read boundary; a parse failure means "no variant". Bare paths (e.g. `zhuhuo_3`) are no longer supported, and the cross-namespace path fallback is gone. **This release requires a fresh world**: variants saved with a bare path become invalid. `VariantDatapackSource.get(String)` and `collectByPath` were removed; lookups go through exact `ResourceLocation` matching, and `VariantStacks.of` now takes a `ResourceLocation`.
+- **Fused Critical Core is no longer jarJar-embedded**; it is a standalone required dependency (`fusedcritical` is required in `neoforge.mods.toml`). Players must install `fused-critical-core` alongside this library, otherwise the loader refuses to start.
+
+#### Improved
+
+- Attribute-blacklist checks are now allocation-free: only the normalized attribute path is stored, so a check no longer does `toString()` plus two `toLowerCase()` calls. Behaviour is unchanged (a fully-qualified entry still covers the same path in other namespaces).
+- The two `isBlacklisted` overloads now share one implementation: the `Attribute` variant delegates to the `ResourceLocation` one. The hot path (`AttributeHelper` passes `holder.key().location()`) therefore does a single `getPath()` plus one lookup.
+- Variant lookup dropped from "scan every variant and compare paths" to a single `Map.get`. That path is called from `getName()` / `getRarity()` / `appendHoverText()`, i.e. every frame.
+
+#### Removed
+
+- `TaczCache.refresh(Player)` / `refresh(LivingEntity)` / `rebuild(Player)` / `rebuild(LivingEntity)` / `refreshHands(Player)`: measured zero call sites across all three repos. The combined semantics live in `CurioEffectRefresher.refreshAll`, which is also more complete (it invalidates the declaration cache first and only pokes TACZ when something was actually rebuilt).
+- `VariantDatapackSource.all()`: zero references.
 
 ## v0.1.4-1.21.1
 

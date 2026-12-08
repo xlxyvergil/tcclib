@@ -23,9 +23,11 @@ import java.util.Set;
  * 卸下时掉血。所以需要一个「点名跳过的属性」清单。</p>
  *
  * <p><b>两种写法都认：</b>配置里既可以写全限定名 {@code minecraft:generic.attack_damage}，
- * 也可以写裸 path {@code generic.attack_damage}。内部把每条目拆成「全名 + path」两份存，
- * 判定时同时比 {@link ResourceLocation#toString()} 与 {@link ResourceLocation#getPath()}，
- * 因此手写配置少打命名空间不会静默失效。统一转小写同理（属性 path 规范上就是小写）。</p>
+ * 也可以写裸 path {@code generic.attack_damage}。内部<b>只存 path</b>：全限定条目派生自己的
+ * path，裸条目本身就是 path，判定时只比 {@link ResourceLocation#getPath()}。
+ * 这保住了「手写配置少打命名空间不会静默失效」的旧语义，同时把判定降为零分配
+ * （旧实现每次判定要 {@code toString()} + 两次 {@code toLowerCase()}，共 3 次 String 分配）。
+ * 统一转小写同理（属性 path 规范上就是小写）。</p>
  *
  * <p><b>为什么也按 provider 分开存：</b>各内容模组各自一份配置，互不覆盖——
  * 拆分后多个内容模组各有自己的黑名单，库不能读它们的配置类，只能接收上报再合并。
@@ -40,8 +42,8 @@ public final class LibAttributeBonus {
     /** provider modid → 该 provider 推来的原始属性名清单。 */
     private static final Map<String, List<String>> PROVIDER_LISTS = new LinkedHashMap<>();
 
-    /** 归一化之后的判定集合：同时含全限定名与裸 path，均小写。空集是合法状态（= 不排除任何属性）。 */
-    private static volatile Set<String> blacklist = Set.of();
+    /** 归一化之后的判定集合：**只存属性 path**（全限定条目已派生为 path），均小写。空集是合法状态（= 不排除任何属性）。 */
+    private static volatile Set<String> blacklistPaths = Set.of();
 
     private LibAttributeBonus() {
     }
@@ -61,16 +63,7 @@ public final class LibAttributeBonus {
         if (attribute == null) {
             return false;
         }
-        Set<String> current = blacklist;
-        if (current.isEmpty()) {
-            return false;
-        }
-        ResourceLocation id = BuiltInRegistries.ATTRIBUTE.getKey(attribute);
-        if (id == null) {
-            return false;
-        }
-        return current.contains(id.toString().toLowerCase(Locale.ROOT))
-                || current.contains(id.getPath().toLowerCase(Locale.ROOT));
+        return isBlacklisted(BuiltInRegistries.ATTRIBUTE.getKey(attribute));
     }
 
     /**
@@ -86,12 +79,10 @@ public final class LibAttributeBonus {
         if (id == null) {
             return false;
         }
-        Set<String> current = blacklist;
-        if (current.isEmpty()) {
-            return false;
-        }
-        return current.contains(id.toString().toLowerCase(Locale.ROOT))
-                || current.contains(id.getPath().toLowerCase(Locale.ROOT));
+        Set<String> current = blacklistPaths;
+        // 保留 toLowerCase：ResourceLocation 构造器不校验字符集，非规范大写 path 也能造出来，
+        // 旧实现靠它兼容；JDK 对已全小写的字符串直接返回 this，零分配。
+        return !current.isEmpty() && current.contains(id.getPath().toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -148,10 +139,10 @@ public final class LibAttributeBonus {
                 addEntry(merged, attribute);
             }
         }
-        blacklist = merged.isEmpty() ? Set.of() : Collections.unmodifiableSet(merged);
+        blacklistPaths = merged.isEmpty() ? Set.of() : Collections.unmodifiableSet(merged);
     }
 
-    /** 把一个配置条目拆成「全限定名 + 裸 path」两种写法存进去。 */
+    /** 只存 path：全限定条目派生自己的 path，裸条目本身就是 path。 */
     private static void addEntry(Set<String> target, @Nullable String raw) {
         if (raw == null) {
             return;
@@ -160,13 +151,10 @@ public final class LibAttributeBonus {
         if (entry.isEmpty()) {
             return;
         }
-        target.add(entry);
         int colon = entry.indexOf(':');
-        if (colon >= 0) {
-            String path = entry.substring(colon + 1).trim();
-            if (!path.isEmpty()) {
-                target.add(path);
-            }
+        String path = colon >= 0 ? entry.substring(colon + 1).trim() : entry;
+        if (!path.isEmpty()) {
+            target.add(path);
         }
     }
 
@@ -186,8 +174,8 @@ public final class LibAttributeBonus {
         return List.copyOf(raw);
     }
 
-    /** 仅用于调试/提示：当前生效的归一化清单（不可变快照）。 */
+    /** 调试用：返回归一化后的**属性 path** 集合（全限定条目已派生为 path）。勿在热路径调用。 */
     public static Set<String> snapshot() {
-        return blacklist;
+        return blacklistPaths;
     }
 }
