@@ -160,6 +160,8 @@ public final class LibConfig {
                 // 本模组自己的属性：拆分后命名空间从 tcc 改为 xlvergilbaubles（属性本体随饰品线迁移）
                 "xlvergilbaubles:imaginary_damage_resistance",
                 "minecraft:generic.movement_speed", "minecraft:bounciness", "minecraft:burning_time", "minecraft:gravity",
+                // 1.20.5 起原版有了体型属性：全属性不该把玩家撑大，碰撞箱和视高都会跟着变
+                "minecraft:generic.scale", "minecraft:generic.step_height",
                 "taa:explosion_knockbacknew", "taa:explosion_enabled",
                 "taa:ignitefire", "taa:inaccuracy", "taa:inaccuracy_stand",
                 "taa:inaccuracy_move", "taa:inaccuracy_sneak", "taa:inaccuracy_lie",

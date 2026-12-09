@@ -170,7 +170,7 @@ jar {
 // 自 0.1.5 起不再 jarJar 内嵌 fusedcrit-core：jar 任务产出即 build/libs 下唯一的生产 jar。
 // 原「把 jarJar 任务文件名钉成 jarFileName」那段随之删除。
 
-// ── 发布到 mavenLocal：给下游 tcc / xlvergilbaubles 编译用 ───────────────────────
+// ── 发布到 maven 分支：给下游 tcc / xlvergilbaubles 编译用 ───────────────────────
 // 1.20.1 那条线发布两个构件（dev official 名 jar + reobf 后的 -prod SRG jar），因为
 // FG6 的 jarJar.ranged() 要 SRG 名。1.21.1 运行期直接就是官方映射（mojmap），没有 reobf
 // 这一步，两个名字背后其实是同一个 jar——仍然两个都发，让下游的坐标写法与旧线保持一致。
@@ -190,7 +190,6 @@ publishing {
         }
     }
     repositories {
-        mavenLocal()
         // 公开发布目标：maven 分支的 git worktree（默认 ../../maven，即 D:\Mods Engineering\TCCLib\maven，可用 -PmavenBranchDir 覆盖）。
         // 该分支的根目录就是 maven 布局根（与 fusedcrit-core 的同名分支同一套做法），
         // 下游 tcc / xlvergilbaubles 与 GitHub Actions 从这里解析 tcclib；仓库启用 GitHub Pages
