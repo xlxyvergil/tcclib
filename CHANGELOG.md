@@ -13,6 +13,30 @@
 自 0.1.5 起都不再内嵌 Fused Critical Core——它是独立必需依赖。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.1.5fix-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1。只改默认配置值，不改 API 与代码面。
+
+#### 修复
+
+- 全属性加成黑名单补入 `minecraft:generic.scale`。1.20.5 起原版新增了体型属性，「全属性」类饰品会把携带者一起撑大，碰撞箱、视高与模型都会跟着变。现在按默认值排除，不再被加成拉高。
+- 全属性加成黑名单补入 `minecraft:generic.step_height`。1.21.1 里原来那条 `forge:step_height_addition` 并不存在，等于该排除项一直是失效的；本版补回等价的原版属性。
+
+> 注意：这两项只改默认值。已经生成过配置文件的实例不会被覆盖，需要手动把这两条加进 `attribute_bonus_blacklist.attributes`。
+
+### English
+
+Supported version: NeoForge 1.21.1. Defaults-only change; no API or code surface change.
+
+#### Fixed
+
+- The all-attributes blacklist now includes `minecraft:generic.scale`. Since 1.20.5 the game ships a scale attribute, so "all attributes" baubles would grow their wearer along with everything else, taking the hitbox, eye height and model with it. It is excluded by default now.
+- The all-attributes blacklist now includes `minecraft:generic.step_height`. The `forge:step_height_addition` entry carried over from the 1.20.1 line does not exist on 1.21.1, so that exclusion had silently stopped working; this adds the equivalent vanilla attribute.
+
+> Note: this only changes defaults. Existing config files are not rewritten; add both entries to `attribute_bonus_blacklist.attributes` by hand if you already have one.
+
 ## v0.1.5-1.21.1
 
 ### 中文
