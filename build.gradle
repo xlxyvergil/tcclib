@@ -146,6 +146,20 @@ dependencies {
         exclude group: 'it.unimi.dsi', module: 'fastutil'
         exclude group: 'org.joml', module: 'joml'
     }
+
+    // Photon：VFX 运行时。本库与内容模组的特效都基于它，依赖在这里统一声明，下游只需依赖 tcclib。
+    //
+    // **不 jarJar**：Photon 的许可是 CC BY-NC-SA 4.0（非商用 + 相同方式共享），内嵌会把该
+    // 条款绑进整个分发包；这里只做运行期必需前置，玩家自行安装 Photon + 它的前置 LDLib。
+    //
+    // 坐标走 CurseForge（curse.maven）：上游 FirstDark maven 的 8MB 级 jar 到本机会中途断流。
+    // 1.20.1 是 SRG 生产档，必须 fg.deobf 才能编译。
+    // 注意 1.20.1 的前置叫 LDLib（lib 末端无 2），modId 与 1.21.1 的 LDLib2 不是同一个。
+    // api（而非 compileOnly）：让 maven-publish 生成的 POM 把 Photon/LDLib 列为 compile 依赖，
+    // 下游（tcc / xlvergilbaubles）依赖本库自有 maven 坐标时即可传递拿到 Photon/LDLib 编译 API。
+    // 走 curse.maven 坐标：下游需声明 CurseMaven 仓库 + fg.deobf（Forge 线）。
+    api fg.deobf("curse.maven:photon-871522:${photon_cf}")
+    api fg.deobf("curse.maven:ldlib-626676:${ldlib_cf}")
 }
 
 // Mixin 接线：refmap 名字、配置文件名、manifest 的 MixinConfigs 三处必须完全一致。
@@ -168,6 +182,8 @@ def replaceProperties = [
     loader_version_range: loader_version_range,
     mod_id: mod_id, mod_name: mod_name, mod_license: mod_license,
     mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description,
+    // mods.toml 的 photon 依赖段要用它（显式键表：漏一个就 Missing property 直接失败）
+    photon_version: photon_version,
 ]
 
 processResources {
@@ -227,6 +243,28 @@ tasks.register('devJar', Jar) {
     }
 }
 
+// POM 依赖注入器：本工程用 artifact(...) 发布（没有 from components.java），
+// Gradle 不会自动往 POM 写任何依赖 —— 只把依赖改成 api 是不够的。
+// 这里手动把 api 配置的依赖按 compile scope 写进 POM，下游（tcc / xlvergilbaubles）
+// 依赖本库坐标时即可传递拿到 Curios / TACZ / Photon / LDLib 的编译 API。
+// 坐标保持 curse.maven / maven.modrinth 原样：下游需自行声明 CurseMaven / Modrinth 仓库，
+// Forge 线解析后还要 fg.deobf（与本工程 dependencies 块的写法一致）。
+def injectApiDeps = { MavenPublication pub ->
+    pub.pom.withXml {
+        def depsNode = asNode().appendNode('dependencies')
+        configurations.api.allDependencies.each { d ->
+            def depNode = depsNode.appendNode('dependency')
+            depNode.appendNode('groupId', d.group)
+            depNode.appendNode('artifactId', d.name)
+            // fg.deobf 会给依赖版本追加 _mapped_official_1.20.1 之类的本机映射后缀，
+            // 该坐标在 CurseMaven / Modrinth 上不存在 —— 写 POM 前必须剥掉，
+            // 否则下游按 POM 传递解析时直接 404。
+            depNode.appendNode('version', d.version.replaceAll(/_mapped_.*$/, ''))
+            depNode.appendNode('scope', 'compile')
+        }
+    }
+}
+
 publishing {
     publications {
         mavenJava(MavenPublication) {
@@ -237,6 +275,8 @@ publishing {
             // 主构件 = dev（official 名）jar：下游 tcc / xlvergilbaubles 都直接引用它做
             // 编译与 dev 类路径（tcc/build.gradle 明确写了「不要再 fg.deobf」），不能动。
             artifact tasks.named('devJar')
+            // api 依赖（含 Photon/LDLib）写进 POM，compile scope 传递下游
+            injectApiDeps(delegate)
         }
         // 生产构件（artifactId 带 -prod）：玩家直接安装的那个 jar，内容 = reobf 后的 SRG 生产 jar
         // （jar 任务被 reobfJar 原地改写）。自 0.1.5 起不再 jarJar 内嵌 fusedcrit-core，
@@ -245,7 +285,11 @@ publishing {
             groupId = 'com.xlxyvergil'
             artifactId = "tcclib-${minecraft_version}-prod"
             version = mod_version
-            artifact tasks.named('jar')
+            // jar 任务带 archiveClassifier='dev'（避免与 jarJar 正式产物同名），
+            // 发布时必须清掉，否则产物变成 *-prod-<ver>-dev.jar，与历史布局（0.1.4 及以前）不一致。
+            artifact(tasks.named('jar')) { classifier = null }
+            // 与主构件同一套 api 依赖面，保持两个 POM 一致
+            injectApiDeps(delegate)
         }
     }
     repositories {

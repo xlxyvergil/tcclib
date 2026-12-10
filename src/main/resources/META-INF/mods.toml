@@ -23,6 +23,24 @@ versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
 
+# Photon：VFX 运行时，本库与内容模组的特效都基于它，因此作为硬依赖统一声明。
+# 只在客户端生效 —— Photon 的播放 API 是 client-only，专用服不需要也不该加载它。
+# 不内嵌：Photon 是 CC BY-NC-SA 4.0（非商用），玩家自行安装；它的前置 LDLib 由玩家同样
+# 自行安装（Photon 1.20.1 的 mods.toml 未把 ldlib 声明为依赖，故本库这里一并要求）。
+[[dependencies.tcclib]]
+modId="photon"
+mandatory=true
+versionRange="[${photon_version},)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.tcclib]]
+modId="ldlib"
+mandatory=true
+versionRange="[1.0.42,)"
+ordering="NONE"
+side="CLIENT"
+
 # Curios：公共签名里有槽位 / 修饰符类型，硬依赖
 [[dependencies.tcclib]]
 modId="curios"
