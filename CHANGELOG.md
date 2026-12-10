@@ -13,6 +13,38 @@
 自 0.1.5 起两者都不再内嵌 Fused Critical Core——它是独立必需依赖。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.1.7-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+#### 变更
+
+- **Photon / LDLib 成为必需前置**（仅客户端）：本库与内容模组的特效统一基于 Photon（VFX 运行时），依赖在本库集中声明，下游只需依赖 tcclib。`mods.toml` 新增 `photon`（≥1.1.17）与 `ldlib`（≥1.0.42）两条 mandatory 依赖，side=CLIENT。
+- **不内嵌**：Photon 许可为 CC BY-NC-SA 4.0（非商用），内嵌会把该条款绑进分发包；玩家需要自行安装 Photon 与 LDLib。
+- **maven POM 传递编译 API**：Photon/LDLib 在构建里改为 `api` 依赖，发布到自有 maven 的 POM 将其列为 compile 依赖（curse.maven 原始坐标）。下游（tcc / xlvergilbaubles）依赖 `com.xlxyvergil:tcclib-1.20.1:0.1.7` 即可传递获得 Photon/LDLib 编译 API，无需自行声明坐标（需配 CurseMaven 仓库并 fg.deobf）。
+
+#### 注意
+
+- CurseForge 文件的必需依赖列表同步加入 Photon 与 LDLib，启动器会自动带装。
+- 专用服务端不需要 Photon/LDLib（side=CLIENT）。
+
+### English
+
+For Forge 1.20.1.
+
+#### Changed
+
+- **Photon / LDLib are now required dependencies** (client side only): all VFX in this library and content mods are built on Photon, declared centrally here so downstream mods only depend on tcclib. `mods.toml` adds mandatory `photon` (>=1.1.17) and `ldlib` (>=1.0.42), side=CLIENT.
+- **Not bundled**: Photon is CC BY-NC-SA 4.0 (non-commercial); embedding would bind that clause into the distribution. Players install Photon and LDLib themselves.
+- **Transitive compile API via maven POM**: Photon/LDLib are now `api` dependencies and listed as compile-scope dependencies (original curse.maven coordinates) in the POM published to our own maven. Downstream mods depending on `com.xlxyvergil:tcclib-1.20.1:0.1.7` get the Photon/LDLib compile API transitively (CurseMaven repo + fg.deobf still required on the Forge line).
+
+#### Notes
+
+- The CurseForge file's required-dependency list now includes Photon and LDLib, so launchers install them automatically.
+- Dedicated servers do not need Photon/LDLib (side=CLIENT).
+
 ## v0.1.6-1.20.1
 
 ### 中文
