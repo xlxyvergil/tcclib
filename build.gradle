@@ -87,6 +87,16 @@ repositories {
         }
     }
 
+    // JitPack：SimpleBedrockModel 只发布在这里（坐标 com.github.mcmodderanchor，见上游 README）。
+    // 必须用 content 限定组，否则 JitPack 会被当成通用仓库逐个 artifact 去撞，解析极慢。
+    maven {
+        name = 'JitPack'
+        url = 'https://jitpack.io'
+        content {
+            includeGroup 'com.github.mcmodderanchor'
+        }
+    }
+
 }
 
 dependencies {
@@ -120,6 +130,22 @@ dependencies {
     // 保持与旧工程一致的编译期可见性
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.3"))
     compileOnly("io.github.llamalad7:mixinextras-forge:0.5.3")
+
+    // SimpleBedrockModel：基岩版 .geo.json 模型加载与渲染库，jarJar 内嵌分发给内容模组
+    //（xlvb / tcc 只需 compileOnly 这个坐标，运行期由本库展开的 mod 提供类）。
+    // 版本与 TACZ 内嵌的完全一致（2.6.2-forge-mc1.20.1），多模组内嵌时 FML 的 jarJar
+    // 版本协商不会打架。LGPL-3.0：允许 jarJar 内嵌分发，前提是不改其源码、保留许可证声明。
+    // 必须走 fg.deobf：JitPack 上是 obf 产物，不 deobf 会在编译期解析不到 MC 类型。
+    jarJar(implementation(fg.deobf("com.github.mcmodderanchor:simplebedrockmodel:${bedrock_model_version}"))) {
+        jarJar.ranged(it, "[${bedrock_model_version},)")
+    }
+    // 动画引擎（MaydayAnimationEngine）：已随 SimpleBedrockModel 的 jar 内嵌，
+    // 但上游排除了传递依赖，编译期仍需单独声明才能解析 BedrockModel 的父类型。
+    compileOnly("com.maydaymemory:mae:1.1.4") {
+        exclude group: 'com.google.code.findbugs', module: 'jsr305'
+        exclude group: 'it.unimi.dsi', module: 'fastutil'
+        exclude group: 'org.joml', module: 'joml'
+    }
 }
 
 // Mixin 接线：refmap 名字、配置文件名、manifest 的 MixinConfigs 三处必须完全一致。
@@ -153,9 +179,11 @@ processResources {
 }
 
 jar {
-    // 不再 jarJar：本任务的产物就是可发布给玩家的生产 jar（build/libs，reobfJar 原地改写成 SRG 名）。
-    // devJar 另存到 build/devlibs，供下游编译。
-    archiveFileName = jarFileName
+    // 本任务只服务 reobfJar 与 devJar：内嵌了 SimpleBedrockModel 之后，可发布的生产 jar
+    // 由 jarJar 任务产出（它才是带 META-INF/jarjar 的那个），见下方 jarJar 配置。
+    // 这里挂 -dev classifier，避免与 jarJar 的正式产物同名互相覆盖；
+    // CI 收集 jar 时已显式排除 '*-dev.jar'，不会把它当发布件。
+    archiveClassifier = 'dev'
     manifest {
         attributes([
             "Specification-Title": mod_id,
@@ -169,6 +197,12 @@ jar {
         ])
     }
     finalizedBy 'reobfJar'
+}
+
+// jarJar 的产物才是发布件（内含 SimpleBedrockModel）。默认它会叫 tcclib-<ver>-all.jar，
+// 与 CI 里钉死的 <mod_id>-<mod_version>-<minecraft_version>.jar 不符，这里改成正式名。
+tasks.named('jarJar') {
+    archiveFileName = jarFileName
 }
 
 // ——— 发布：向下游提供 official 映射（dev）jar ———
