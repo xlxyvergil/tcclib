@@ -13,6 +13,38 @@
 自 0.1.5 起都不再内嵌 Fused Critical Core——它是独立必需依赖。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.1.7-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1。
+
+#### 变更
+
+- **Photon / LDLib2 成为必需前置**（仅客户端）：本库与内容模组的特效统一基于 Photon（VFX 运行时），依赖在本库集中声明，下游只需依赖 tcclib。`neoforge.mods.toml` 新增 `photon`（≥2.2.12）与 `ldlib2`（≥2.2.49）两条 required 依赖，side=CLIENT。版本成对：Photon 2.2.12 要求 LDLib2 2.2.49。
+- **不内嵌**：Photon 许可为 CC BY-NC-SA 4.0（非商用），内嵌会把该条款绑进分发包；玩家需要自行安装 Photon 与 LDLib2。
+- **maven POM 传递编译 API**：Photon/LDLib2 在构建里改为 `api` 依赖，发布到自有 maven 的 POM 将其列为 compile 依赖（curse.maven 原始坐标）。下游（tcc / xlvergilbaubles）依赖 `com.xlxyvergil:tcclib-1.21.1:0.1.7` 即可传递获得 Photon/LDLib2 编译 API，无需自行声明坐标（需配 CurseMaven 仓库；1.21.1 为 mojmap，无需 deobf）。
+
+#### 注意
+
+- CurseForge 文件的必需依赖列表同步加入 Photon 与 LDLib（LDLib2 与 LDLib 同一个 CF 项目）。
+- 专用服务端不需要 Photon/LDLib2（side=CLIENT）。
+
+### English
+
+For NeoForge 1.21.1.
+
+#### Changed
+
+- **Photon / LDLib2 are now required dependencies** (client side only): all VFX in this library and content mods are built on Photon, declared centrally here so downstream mods only depend on tcclib. `neoforge.mods.toml` adds required `photon` (>=2.2.12) and `ldlib2` (>=2.2.49), side=CLIENT. Versions are paired: Photon 2.2.12 requires LDLib2 2.2.49.
+- **Not bundled**: Photon is CC BY-NC-SA 4.0 (non-commercial); embedding would bind that clause into the distribution. Players install Photon and LDLib2 themselves.
+- **Transitive compile API via maven POM**: Photon/LDLib2 are now `api` dependencies and listed as compile-scope dependencies (original curse.maven coordinates) in the POM published to our own maven. Downstream mods depending on `com.xlxyvergil:tcclib-1.21.1:0.1.7` get the Photon/LDLib2 compile API transitively (CurseMaven repo required; 1.21.1 is mojmap, no deobf needed).
+
+#### Notes
+
+- The CurseForge file's required-dependency list now includes Photon and LDLib (LDLib2 shares the LDLib CF project).
+- Dedicated servers do not need Photon/LDLib2 (side=CLIENT).
+
 ## v0.1.6-1.21.1
 
 ### 中文
