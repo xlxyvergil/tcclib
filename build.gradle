@@ -62,6 +62,17 @@ repositories {
         }
     }
 
+    // JitPack：SimpleBedrockModel 只发布在这里（坐标 com.github.mcmodderanchor，见上游 README）。
+    // 必须用 content 限定组，否则 JitPack 会被当成通用仓库逐个 artifact 去撞，解析极慢。
+    maven {
+        name = 'JitPack'
+        url = 'https://jitpack.io'
+        content {
+            includeGroup 'com.github.mcmodderanchor'
+            includeGroup 'com.github.286799714'
+        }
+    }
+
     mavenCentral()
 }
 
@@ -94,6 +105,23 @@ dependencies {
     // 需要编译期类型；运行期由玩家自行安装（MaidCompat 以 ModList 判空，未装时走降级分支）。
     // 坐标与 1.21.1 参考工程（D:\Mods Engineering\TaczCurios\TaczCurios 1.21.1）一致。
     compileOnly "curse.maven:touhou-little-maid-355044:${touhou_maid_cf}"
+
+    // SimpleBedrockModel：基岩版 .geo.json 模型加载与渲染库，jarJar 内嵌分发给内容模组
+    //（xlvb / tcc 只需 compileOnly 这个坐标，运行期由本库展开的 mod 提供类）。
+    // 版本与 TACZ 使用的完全一致（2.6.2），多模组内嵌时 FML 的 jarJar 版本协商不会打架。
+    // LGPL-3.0：允许 jarJar 内嵌分发，前提是不修改其源码、保留许可证声明。
+    implementation jarJar("com.github.mcmodderanchor:simplebedrockmodel:${bedrock_model_version}") {
+        version {
+            prefer project.bedrock_model_version
+        }
+    }
+    // 动画引擎（MaydayAnimationEngine）：已随 SimpleBedrockModel 的 jar 内嵌，
+    // 但上游排除了传递依赖，编译期仍需单独声明才能解析 BedrockModel 的父类型。
+    compileOnly("com.maydaymemory:mae:1.1.4") {
+        exclude group: 'com.google.code.findbugs', module: 'jsr305'
+        exclude group: 'it.unimi.dsi', module: 'fastutil'
+        exclude group: 'org.joml', module: 'joml'
+    }
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
