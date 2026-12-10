@@ -73,6 +73,16 @@ repositories {
         }
     }
 
+    // FirstDark：Photon / LDLib2 的官方 maven。**当前不启用** —— 那台服务器到本机的
+    // 8MB 级 jar 下载会中途断流（实测 8,241,668 只收到 3,593,406 就 Premature end），
+    // 改走 CurseForge（curse.maven，fileId 见 gradle.properties），下面的 cursemaven
+    // 仓库已经覆盖。若将来 CF 不可用再启用这里。
+    // maven {
+    //     name = 'FirstDark'
+    //     url = 'https://maven.firstdark.dev/snapshots'
+    //     content { includeGroupAndSubgroups 'com.lowdragmc' }
+    // }
+
     mavenCentral()
 }
 
@@ -122,6 +132,23 @@ dependencies {
         exclude group: 'it.unimi.dsi', module: 'fastutil'
         exclude group: 'org.joml', module: 'joml'
     }
+
+    // Photon：VFX 运行时（粒子 / Trail / Beam / Timeline / Shader Graph）。本库与内容模组的
+    // 特效都基于它，因此依赖在这里统一声明，下游只需依赖 tcclib。
+    //
+    // **不 jarJar**：Photon 的 all jar 约 8.5MB、LDLib2 约 8.2MB，且它的许可是
+    // CC BY-NC-SA 4.0（非商用 + 相同方式共享），内嵌会把该条款绑进整个分发包；
+    // 这里只做运行期必需前置，玩家自行安装 Photon + 它的前置 LDLib2。
+    //
+    // 坐标走 CurseForge（curse.maven）而非上游 FirstDark maven：后者的 8MB 级 jar
+    // 到本机会中途断流，CF 的 CDN 稳定。fileId 见 gradle.properties。
+    // 版本成对：Photon 2.2.12 要求 LDLib2 2.2.49，升级 Photon 时同步核对。
+    // 1.21.1 运行期是 mojmap，CF 上的 jar 可直接编译，无需 deobf。
+    // api（而非 compileOnly）：让 maven-publish 生成的 POM 把 Photon/LDLib2 列为 compile 依赖，
+    // 下游（tcc / xlvergilbaubles）依赖本库自有 maven 坐标时即可传递拿到 Photon/LDLib2 编译 API。
+    // 走 curse.maven 坐标：下游需声明 CurseMaven 仓库（NeoForge 线 mojmap 无需 deobf）。
+    api "curse.maven:photon-871522:${photon_cf}"
+    api "curse.maven:ldlib-626676:${ldlib2_cf}"
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -169,7 +196,8 @@ processResources {
             mod_license          : mod_license,
             mod_description      : mod_description,
             neo_version_range    : neo_version_range,
-            minecraft_version_range: minecraft_version_range
+            minecraft_version_range: minecraft_version_range,
+            photon_version       : photon_version
     )
     filesMatching('META-INF/neoforge.mods.toml') {
         expand project.properties
@@ -202,6 +230,25 @@ jar {
 // 1.20.1 那条线发布两个构件（dev official 名 jar + reobf 后的 -prod SRG jar），因为
 // FG6 的 jarJar.ranged() 要 SRG 名。1.21.1 运行期直接就是官方映射（mojmap），没有 reobf
 // 这一步，两个名字背后其实是同一个 jar——仍然两个都发，让下游的坐标写法与旧线保持一致。
+// POM 依赖注入器：本工程用 artifact(...) 发布（没有 from components.java），
+// Gradle 不会自动往 POM 写任何依赖 —— 只把依赖改成 api 是不够的。
+// 这里手动把 api 配置的依赖按 compile scope 写进 POM，下游（tcc / xlvergilbaubles）
+// 依赖本库坐标时即可传递拿到 Curios / TACZ / Photon / LDLib2 的编译 API。
+// 坐标保持 curse.maven 原样：下游需自行声明 CurseMaven 仓库；
+// 1.21.1 运行期是 mojmap，解析后无需 deobf。
+def injectApiDeps = { MavenPublication pub ->
+    pub.pom.withXml {
+        def depsNode = asNode().appendNode('dependencies')
+        configurations.api.allDependencies.each { d ->
+            def depNode = depsNode.appendNode('dependency')
+            depNode.appendNode('groupId', d.group)
+            depNode.appendNode('artifactId', d.name)
+            depNode.appendNode('version', d.version)
+            depNode.appendNode('scope', 'compile')
+        }
+    }
+}
+
 publishing {
     publications {
         mavenJava(MavenPublication) {
@@ -209,12 +256,16 @@ publishing {
             artifactId = "tcclib-${minecraft_version}"
             version = mod_version
             artifact tasks.named('jar')
+            // api 依赖（含 Photon/LDLib2）写进 POM，compile scope 传递下游
+            injectApiDeps(delegate)
         }
         mavenProd(MavenPublication) {
             groupId = 'com.xlxyvergil'
             artifactId = "tcclib-${minecraft_version}-prod"
             version = mod_version
             artifact tasks.named('jar')
+            // 1.21.1 无 reobf，prod 与主构件是同一个 jar，POM 依赖面也一致
+            injectApiDeps(delegate)
         }
     }
     repositories {

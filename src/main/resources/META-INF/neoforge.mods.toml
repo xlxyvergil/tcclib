@@ -30,6 +30,26 @@ versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
 
+# Photon：VFX 运行时，本库与内容模组的特效都基于它，因此作为硬依赖统一声明。
+# 只在客户端生效 —— Photon 的播放 API 是 client-only，专用服不需要也不该加载它。
+# 不内嵌：Photon 是 CC BY-NC-SA 4.0（非商用），玩家自行安装。
+[[dependencies.${mod_id}]]
+modId="photon"
+type="required"
+versionRange="[${photon_version},)"
+ordering="NONE"
+side="CLIENT"
+
+# LDLib2：Photon 的前置，与 1.20.1 线的 ldlib 段对齐，本库显式声明为必需
+# （不依赖 Photon 自己的依赖声明带出来）。版本下限与 gradle.properties 的
+# ldlib2_cf 对应的真实版本一致（2.2.49，Photon 2.2.12 的成对要求）。
+[[dependencies.${mod_id}]]
+modId="ldlib2"
+type="required"
+versionRange="[2.2.49,)"
+ordering="NONE"
+side="CLIENT"
+
 # Curios：公共签名（SlotContext / ICurioItem）里有它的类型，硬依赖
 [[dependencies.${mod_id}]]
 modId="curios"

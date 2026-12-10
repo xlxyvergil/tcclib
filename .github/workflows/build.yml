@@ -316,7 +316,9 @@ jobs:
           relations='[
             {"slug": "curios", "type": "requiredDependency"},
             {"slug": "timeless-and-classics-zero", "type": "requiredDependency"},
-            {"slug": "taczattributeadd", "type": "requiredDependency"}
+            {"slug": "taczattributeadd", "type": "requiredDependency"},
+            {"slug": "photon", "type": "requiredDependency"},
+            {"slug": "ldlib", "type": "requiredDependency"}
           ]'
           meta=$(jq -n --arg cl "$changelog" --arg name "$name" --arg rt "$release_type" \
             --argjson rel "$relations" \
