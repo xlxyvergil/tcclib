@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.xlxyvergil</groupId>
+  <artifactId>tcclib-1.21.1</artifactId>
+  <version>0.1.7</version>
+  <dependencies>
+    <dependency>
+      <groupId>curse.maven</groupId>
+      <artifactId>curios-309927</artifactId>
+      <version>6529130</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>curse.maven</groupId>
+      <artifactId>timeless-and-classics-zero-1028108</artifactId>
+      <version>9454361</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>curse.maven</groupId>
+      <artifactId>photon-871522</artifactId>
+      <version>10077595</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>curse.maven</groupId>
+      <artifactId>ldlib-626676</artifactId>
+      <version>10063628</version>
+      <scope>compile</scope>
+    </dependency>
+  </dependencies>
+</project>
