@@ -13,6 +13,38 @@
 自 0.1.5 起两者都不再内嵌 Fused Critical Core——它是独立必需依赖。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.1.6-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+#### 变更
+
+- **内嵌 SimpleBedrockModel 基岩版模型库**：JitPack 坐标 `com.github.mcmodderanchor:simplebedrockmodel:2.6.2-forge-mc1.20.1`，以 jarJar 方式分发。内容模组（如 xlvergilbaubles）只需 `compileOnly` 该坐标，运行期由本库展开的嵌套 jar 提供类，玩家无需单独安装。
+- 版本号与 TACZ 内嵌的完全一致。多个模组各自内嵌时，FML 的 jarJar 版本协商会取高版本，同版本号不会产生 API 不匹配。
+- 本库自身不引用该库的任何类，纯分发；不叠加第二层嵌套 jarJar（内层不会被执行）。
+
+#### 注意
+
+- 可发布的生产 jar 由 `jarJar` 任务产出（内含 `META-INF/jarjar/`）。`jar` 任务改为挂 `-dev` classifier，仅供开发，CI 已排除 `*-dev.jar`。
+- 依赖本库的内容模组必须把 tcclib 的最低版本提到 `0.1.6`，否则内嵌的模型库不存在。
+
+### English
+
+For Forge 1.20.1.
+
+#### Changed
+
+- **Bundles the SimpleBedrockModel library** (`com.github.mcmodderanchor:simplebedrockmodel:2.6.2-forge-mc1.20.1`, distributed via jarJar). Content mods only need `compileOnly` on that coordinate; at runtime the classes come from the nested jar this library unpacks, so players install nothing extra.
+- Version matches the one TACZ bundles. When several mods bundle it, FML's jarJar version negotiation picks the highest, and identical versions never clash.
+- This library does not reference any of its classes - it only bundles it. No second-level nested jarJar, which would never be loaded.
+
+#### Notes
+
+- The publishable jar comes from the `jarJar` task (contains `META-INF/jarjar/`). The `jar` task now carries a `-dev` classifier and is development-only; CI ignores `*-dev.jar`.
+- Content mods that depend on this library must require tcclib `0.1.6` or newer, otherwise the bundled model library is absent.
+
 ## v0.1.5-1.20.1
 
 ### 中文
