@@ -17,11 +17,8 @@ import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiConsumer;
 
 /**
  * 属性改装件的原生 Forge 物品属性输出：在主手 {@code ItemAttributeModifierEvent} 中把武器
@@ -36,12 +33,9 @@ public final class WeaponModAttributeHandler {
     private WeaponModAttributeHandler() {
     }
 
-    /**
-     * 遍历该武器当前安装的全部改装件所生成的属性修饰符（id 使用确定性 UUID 字符串，命名空间固定 tcclib）。
-     * 物品属性事件与 tooltip 过滤共用这一份收集逻辑，保证“实际生效的修饰符集合 == tooltip 过滤所依据的集合”。
-     */
-    public static void forEachWeaponModModifier(ItemStack weapon,
-                                                BiConsumer<Holder<Attribute>, AttributeModifier> consumer) {
+    @SubscribeEvent
+    public static void onItemAttributes(ItemAttributeModifierEvent event) {
+        ItemStack weapon = event.getItemStack();
         List<InstalledWeaponMod> installed = WeaponMods.readInstalled(weapon);
         if (installed.isEmpty()) {
             return;
@@ -67,21 +61,8 @@ public final class WeaponModAttributeHandler {
                 UUID uuid = UUID.nameUUIDFromBytes(logicalKey.getBytes(StandardCharsets.UTF_8));
                 // 1.21.1：AttributeModifier 是 (ResourceLocation id, amount, operation) 记录；id 用确定性 UUID 的字符串保证合法
                 ResourceLocation modifierId = ResourceLocation.fromNamespaceAndPath("tcclib", uuid.toString());
-                consumer.accept(attr, new AttributeModifier(modifierId, amount, op));
+                event.addModifier(attr, new AttributeModifier(modifierId, amount, op), EquipmentSlotGroup.MAINHAND);
             });
         }
-    }
-
-    /** 该武器上由 TCCLib 改装件生成的全部修饰符 id；tooltip 层据此精确跳过自己的属性行。 */
-    public static Set<ResourceLocation> weaponModModifierIds(ItemStack weapon) {
-        Set<ResourceLocation> ids = new HashSet<>();
-        forEachWeaponModModifier(weapon, (attr, modifier) -> ids.add(modifier.id()));
-        return ids;
-    }
-
-    @SubscribeEvent
-    public static void onItemAttributes(ItemAttributeModifierEvent event) {
-        forEachWeaponModModifier(event.getItemStack(),
-                (attr, modifier) -> event.addModifier(attr, modifier, EquipmentSlotGroup.MAINHAND));
     }
 }
