@@ -11,9 +11,12 @@ import com.xlxyvergil.tcclib.riven.RivenItem;
 import com.xlxyvergil.tcclib.util.GunTypeChecker;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TridentItem;
 import net.minecraftforge.common.ToolActions;
 
 import javax.annotation.Nullable;
@@ -31,9 +34,9 @@ public final class WeaponModCompatibility {
      * <ol>
      *   <li>TACZ {@link IGun} → {@code GUN}（枪型规范化；取不到 type/gunId 为未知枪型仍归 GUN）</li>
      *   <li>弓/弩 → {@code BOW}（BowItem、CrossbowItem、UseAnim.BOW/CROSSBOW）</li>
-     *   <li>其余所有非空物品 → {@code MELEE}</li>
+     *   <li>符合近战武器口径 → {@code MELEE}（见 {@link #isMeleeWeapon(ItemStack)}）</li>
      * </ol>
-     * 空栈返回 {@code null}。不再按剑类行为/攻击伤害筛近战，普通物品同样落入近战兜底。
+     * 其余物品（召唤道具、食物、盔甲、材料等）不分类，返回 {@code null}，不能进入改装栏位。
      */
     @Nullable
     public static WeaponKind classify(@Nullable ItemStack stack) {
@@ -55,10 +58,41 @@ public final class WeaponModCompatibility {
         if (GunTypeChecker.isBowOrCrossbow(stack)) {
             return WeaponKind.bow();
         }
-        return WeaponKind.melee();
+        if (isMeleeWeapon(stack)) {
+            return WeaponKind.melee();
+        }
+        return null;
     }
 
-    /** 是否是可改装的武器：非空、数量 1、最大堆叠 1、分类非空（枪械/弓弩/其余近战三类之外为空栈）。 */
+    /**
+     * 近战武器口径：按下列顺序判定——
+     *
+     * <p>镐/锹（可执行 {@code PICKAXE_DIG} / {@code SHOVEL_DIG}）不算近战；斧（{@link AxeItem}）算近战；
+     * 占用盔甲槽或可执行 {@code SHIELD_BLOCK} 的不算；三叉戟（{@link TridentItem}）算近战；
+     * 其余要求可执行 {@link ToolActions#SWORD_DIG}，或物品自身主手基础 {@link Attributes#ATTACK_DAMAGE}
+     * 存在 {@code amount > 0} 的修饰符。只看物品基础属性，不读实体加成或已安装改装件写入的动态修饰符。</p>
+     */
+    private static boolean isMeleeWeapon(ItemStack stack) {
+        if (stack.canPerformAction(ToolActions.PICKAXE_DIG) || stack.canPerformAction(ToolActions.SHOVEL_DIG)) {
+            return false;
+        }
+        if (stack.getItem() instanceof AxeItem) {
+            return true;
+        }
+        if (LivingEntity.getEquipmentSlotForItem(stack) != EquipmentSlot.MAINHAND
+                || stack.canPerformAction(ToolActions.SHIELD_BLOCK)) {
+            return false;
+        }
+        if (stack.getItem() instanceof TridentItem) {
+            return true;
+        }
+        return stack.canPerformAction(ToolActions.SWORD_DIG)
+                || stack.getItem().getAttributeModifiers(EquipmentSlot.MAINHAND, stack)
+                .get(Attributes.ATTACK_DAMAGE).stream()
+                .anyMatch(modifier -> modifier.getAmount() > 0);
+    }
+
+    /** 是否是可改装的武器：非空、数量 1、最大堆叠 1、且分类为枪械/弓弩/合格近战之一。 */
     public static boolean isModifiable(@Nullable ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.getCount() == 1
                 && stack.getMaxStackSize() == 1 && classify(stack) != null;

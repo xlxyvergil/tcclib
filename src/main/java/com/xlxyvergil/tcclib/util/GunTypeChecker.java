@@ -214,7 +214,7 @@ public class GunTypeChecker {
         return damagePairs.getFirst().getDamage();
     }
 
-    /** 主手是否为近战武器：按 {@link WeaponModCompatibility#classify(ItemStack)} 的总口径，非枪械、非弓弩即近战。 */
+    /** 主手是否为近战武器：按 {@link WeaponModCompatibility#classify(ItemStack)} 的总口径，仅合格近战武器为 true。 */
     public static boolean isHoldingMeleeWeapon(LivingEntity livingEntity) {
         return isMeleeWeapon(livingEntity.getMainHandItem());
     }
@@ -226,7 +226,7 @@ public class GunTypeChecker {
         return isMeleeWeapon(mainHand) || (offHand != mainHand && isMeleeWeapon(offHand));
     }
 
-    /** 单件物品是否为近战：空栈不算；TACZ 枪械、弓/弩以外的非空物品全部归近战。 */
+    /** 单件物品是否为近战：必须是分类为 MELEE 的合格近战武器；召唤道具、食物、盔甲等均不算。 */
     private static boolean isMeleeWeapon(ItemStack stack) {
         WeaponKind kind = WeaponModCompatibility.classify(stack);
         return kind != null && kind.isMelee();
