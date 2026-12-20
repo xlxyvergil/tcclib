@@ -7,7 +7,7 @@ import java.util.Objects;
  * 可改装武器的大类与枪型（公开稳定 API）。
  *
  * <p>{@code GUN} 携带规范化后的枪械类型，未知枪型为 {@code null}；
- * {@code BOW} 为弓/弩类远程武器；其余所有非空物品统一归 {@code MELEE}。</p>
+ * {@code BOW} 为弓/弩类远程武器；{@code MELEE} 仅限符合近战武器口径的物品，其余物品不分类。</p>
  */
 public final class WeaponKind {
 

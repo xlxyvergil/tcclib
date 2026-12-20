@@ -9,11 +9,15 @@ import com.xlxyvergil.tcclib.weapon.api.WeaponModProfile;
 import com.xlxyvergil.tcclib.riven.RivenData;
 import com.xlxyvergil.tcclib.riven.RivenItem;
 import com.xlxyvergil.tcclib.util.GunTypeChecker;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.neoforged.neoforge.common.ItemAbilities;
 
 import javax.annotation.Nullable;
@@ -31,9 +35,9 @@ public final class WeaponModCompatibility {
      * <ol>
      *   <li>TACZ {@link IGun} → {@code GUN}（枪型规范化；取不到 type/gunId 为未知枪型仍归 GUN）</li>
      *   <li>弓/弩 → {@code BOW}（BowItem、CrossbowItem、UseAnim.BOW/CROSSBOW）</li>
-     *   <li>其余所有非空物品 → {@code MELEE}</li>
+     *   <li>符合近战武器口径 → {@code MELEE}（见 {@link #isMeleeWeapon(ItemStack)}）</li>
      * </ol>
-     * 空栈返回 {@code null}。不再按剑类行为/攻击伤害筛近战，普通物品同样落入近战兜底。
+     * 其余物品（召唤道具、食物、盔甲、材料等）不分类，返回 {@code null}，不能进入改装栏位。
      */
     @Nullable
     public static WeaponKind classify(@Nullable ItemStack stack) {
@@ -55,10 +59,49 @@ public final class WeaponModCompatibility {
         if (GunTypeChecker.isBowOrCrossbow(stack)) {
             return WeaponKind.bow();
         }
-        return WeaponKind.melee();
+        if (isMeleeWeapon(stack)) {
+            return WeaponKind.melee();
+        }
+        return null;
     }
 
-    /** 是否是可改装的武器：非空、数量 1、最大堆叠 1、分类非空（枪械/弓弩/其余近战三类之外为空栈）。 */
+    /**
+     * 近战武器口径：按下列顺序判定——
+     *
+     * <p>镐/锹（可执行 {@code PICKAXE_DIG} / {@code SHOVEL_DIG}）、占用盔甲槽或可执行 {@code SHIELD_BLOCK} 的不算近战；
+     * 三叉戟（{@link TridentItem}）算近战；其余要求可执行 {@link ItemAbilities#SWORD_DIG}，或物品默认攻击属性组件满足
+     * {@code modifiers.compute(1.0, MAINHAND) > 1.0}。直接复用 {@link ItemAttributeModifiers#compute(double, EquipmentSlot)}
+     * 计算总攻击值，不是简单判断“有正攻击修饰符”。只读物品默认/组件属性，不读实体加成或已安装改装件写入的动态修饰符。</p>
+     */
+    private static boolean isMeleeWeapon(ItemStack stack) {
+        if (stack.canPerformAction(ItemAbilities.PICKAXE_DIG) || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)) {
+            return false;
+        }
+        if (isArmorSlot(stack) || stack.canPerformAction(ItemAbilities.SHIELD_BLOCK)) {
+            return false;
+        }
+        if (stack.getItem() instanceof TridentItem) {
+            return true;
+        }
+        ItemAttributeModifiers modifiers = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS,
+                stack.getItem().getDefaultAttributeModifiers(stack));
+        return stack.canPerformAction(ItemAbilities.SWORD_DIG) || modifiers.compute(1.0D, EquipmentSlot.MAINHAND) > 1.0D;
+    }
+
+    /** 按可装备槽排除盔甲：HEAD / CHEST / LEGS / FEET 不参与近战判定。 */
+    private static boolean isArmorSlot(ItemStack stack) {
+        EquipmentSlot slot = stack.getEquipmentSlot();
+        if (slot == null) {
+            Equipable equipable = Equipable.get(stack);
+            if (equipable != null) {
+                slot = equipable.getEquipmentSlot();
+            }
+        }
+        return slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST
+                || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET;
+    }
+
+    /** 是否是可改装的武器：非空、数量 1、最大堆叠 1、且分类为枪械/弓弩/合格近战之一。 */
     public static boolean isModifiable(@Nullable ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.getCount() == 1
                 && stack.getMaxStackSize() == 1 && classify(stack) != null;
