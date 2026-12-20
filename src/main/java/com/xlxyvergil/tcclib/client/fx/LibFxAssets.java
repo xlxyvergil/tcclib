@@ -37,7 +37,7 @@ import java.io.IOException;
  * 工作台 Photon 特效的 .fx 资源生成器 —— 全部效果参数外置在这里生成的默认资源里，
  * 运行时绑定（{@link WorkbenchPhotonEffects}）不写死任何颜色/速率/拖尾参数。
  *
- * <h3>产物与目录（Photon 2.x / LDLib2，照 xlvb AltarFxAssets 模式）</h3>
+ * <h3>产物与目录（Photon 2.x / LDLib2）</h3>
  * <ul>
  *   <li>{@code ldlib2/assets/tcclib/fx/<name>.fx}：压缩 NBT，{@code FXHelper.getFX(tcc:<name>)}
  *       经 {@link LibFxPack} 注册的内置资源包读取；</li>
@@ -55,7 +55,7 @@ import java.io.IOException;
  * bob 覆写 end.y。星火/盘旋拖尾的高度偏移写在 shape.position 里。泰辛主环与卫星
  * 轨道路线环是几何细线环，由 BER（{@code SpinningCoreRenderer}）直接画线，不在这里。</p>
  *
- * <h3>Photon 2.x 相对 1.1.17 的适配（与 xlvb 1.21.1 同一套已验证手法）</h3>
+ * <h3>Photon 2.x 相对 1.1.17 的适配</h3>
  * <ul>
  *   <li>{@code FX.getMainFX().objects()} → {@code FX.getFxData().objects()}；序列化需要
  *       {@link HolderLookup.Provider}，根标签即 {@code fx.serializeNBT(provider)}（含 fxData），
@@ -231,8 +231,8 @@ public final class LibFxAssets {
      * 与 BER 同步；x/z 在此写死（源点水平偏移固定）。</p>
      *
      * <p>四条光束的脉动周期各错开 1 tick（duration = base + k），避免整圈同步闪烁。
-     * 照 xlvb AltarFxAssets.buildBeam / buildRuneBeams 已验证手法：laser 贴图 +
-     * emitRate 曲线驱动 UV 偏移 + width 曲线脉动。2.x 泛光为全局后处理，不再逐发射器设置。</p>
+ * 粒子束使用 laser 贴图 + emitRate 曲线驱动 UV 偏移 + width 曲线脉动。
+ * 2.x 泛光为全局后处理，不再逐发射器设置。</p>
      */
     private static void buildBeams(FX fx, boolean riven, boolean boost) {
         float width = riven ? (boost ? 0.17F : 0.13F) : 0.07F;
@@ -489,7 +489,7 @@ public final class LibFxAssets {
     }
 
     // ------------------------------------------------------------------
-    // 工具（与 xlvb AltarFxAssets 同一套已验证写法）
+    // 工具：粒子材质与渐变构造
     // ------------------------------------------------------------------
 
     /** 粒子发射器的主材质（2.x 材质挂在 renderer.materials 列表，取第 0 个）。 */
@@ -543,7 +543,7 @@ public final class LibFxAssets {
     /**
      * 多段 RGB 渐变 + 统一 alpha 包络（出生淡入、末端淡出）。
      * 必须先清空默认控制点：new GradientColor() 自带纯白两端，
-     * 直接 addRGB 会留重复点、插值命中默认白点（xlvb 已验证的坑）。
+     * 直接 addRGB 会留重复点、插值命中默认白点，因此必须先清空。
      */
     private static Gradient stopsGradient(float[][] stops) {
         Gradient gradient = new Gradient();

@@ -12,8 +12,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
  * 天火强化：枪械伤害提升。
  *
  * <p>每级按 {@link AttributeModifier.Operation#MULTIPLY_BASE} 加到 {@code BULLET_GUNDAMAGE}。
- * 旧实现直接引用 TAA 的 {@code EntityAttributeRegistry.BULLET_GUNDAMAGE}，迁入本库后统一走
- * {@link AttributeHelper#BULLET_GUNDAMAGE}（同一个属性实例，只是取用入口收敛）。
+ * 属性常量统一走 {@link AttributeHelper#BULLET_GUNDAMAGE}，不直接引用外部模组的属性注册表类。
  * 数值不烘焙进实例：只留 {@link #DEFAULT_VALUE_PER_LEVEL} 作基线，施加时从
  * {@link LibEffectValues#value(String)} 读；UUID 沿用旧工程 tcc 的取值。</p>
  */

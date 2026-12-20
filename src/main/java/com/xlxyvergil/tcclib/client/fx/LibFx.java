@@ -5,7 +5,7 @@ import com.lowdragmc.photon.client.gameobject.emitter.beam.BeamEmitter;
 import net.minecraft.world.level.Level;
 
 /**
- * 单台工作台的活动 Photon 效果字段包（对应 xlvb 的 AltarFx 内部类）。
+ * 单台工作台的活动 Photon 效果字段包。
  *
  * <p>分层：ambient（成型常驻：四角光束 / 泰辛符文星火；主环与卫星路线环是 BER
  * 几何细线环，不在本包）与 converting（裂罅 ACTIVE=true 叠加：中心深色光柱 +

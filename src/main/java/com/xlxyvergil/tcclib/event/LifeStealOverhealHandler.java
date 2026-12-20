@@ -21,8 +21,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * </ul>
  * 基数取 {@code min(本次伤害, 目标剩余血量)}，避免溢出倒杀的虚高转化。
  *
- * <p>P1b：旧实现的第二个入口 {@code applyImaginary}（虚数伤害经抗性结算后再结算吸血/溢疗）
- * 属于虚数体系，随虚数效果迁往 xlvergilbaubles，故本类只保留通用伤害入口。
+ * <p>虚数伤害经抗性结算后再结算吸血/溢疗的专用入口已迁出本库，
+ * 本类只保留通用伤害入口。
  * 优先级固定 LOWEST：任何需要按最终伤害结算的模组都要在此之后。
  */
 @EventBusSubscriber(modid = Tcclib.MODID, bus = EventBusSubscriber.Bus.GAME)

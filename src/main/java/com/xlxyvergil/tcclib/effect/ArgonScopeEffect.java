@@ -18,7 +18,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
  *
  * <p>修饰符 UUID 沿用旧工程 tcc 的取值，保证已存档实体上的叠加结果不变——改了它，存档里的旧修饰符
  * 就不会被替换，而是和新修饰符叠加成双份。属性常量统一走本库 {@link AttributeHelper}，
- * 不再直接引用 taa / fusedcrit 的注册表类。</p>
+ * 不再直接引用外部模组的属性注册表类。</p>
  */
 public class ArgonScopeEffect extends MobEffect {
 

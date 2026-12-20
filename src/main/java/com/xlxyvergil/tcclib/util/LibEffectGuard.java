@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * NBT 读档走的都是原表，因此本层只影响「外部通过 getter 拿到表再改」这条路径；
  * 一旦改成替换字段，原版内部逻辑会一并被拦，效果将永远不会自然到期。</p>
  *
- * <p><b>命名空间注册而非写死</b>：本库被 tcc / xlvergilbaubles 等下游共用，
+ * <p><b>命名空间注册而非写死</b>：本库被多个下游模组共用，
  * 「哪些效果受保护」不能由本库猜。各模组在构造器里调 {@link #registerNamespace(String)}
  * 登记自己的命名空间；未登记的命名空间一律视为不受保护。</p>
  */

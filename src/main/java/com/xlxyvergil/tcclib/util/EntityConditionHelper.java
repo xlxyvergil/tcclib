@@ -59,7 +59,7 @@ public final class EntityConditionHelper {
                 }
                 return true;
             }
-            // 非原版生物类型名称按实体类型 tag 处理（如 #minecraft:skeletons、#goety:xxx）。
+            // 非原版生物类型名称按实体类型 tag 处理（如 #minecraft:skeletons、#namespace:entity_type）。
             ResourceLocation tagId = ResourceLocation.tryParse(tagStr);
             if (tagId == null) return false;
             TagKey<EntityType<?>> tag = TagKey.create(Registries.ENTITY_TYPE, tagId);

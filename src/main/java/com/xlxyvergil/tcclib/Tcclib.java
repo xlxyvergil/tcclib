@@ -32,7 +32,7 @@ import org.slf4j.Logger;
 
 /**
  * tcclib 主类：只做基础设施装配，不放业务逻辑（0.3.0，TCCLib 公共引擎）。
- * <p>下游模组（tcc / xlvergilbaubles）通过 {@link #MODID} 与 {@link #id(String)} 引用本库。</p>
+ * <p>下游模组通过 {@link #MODID} 与 {@link #id(String)} 引用本库。</p>
  *
  * <p>装配清单：属性注册、移动状态效果注册、通用物品变体定义数据包加载、创造页填充、配置规格、
  * 公共内容注册（{@link LibContent}：融合容器 / 未识别裂罅 / 通用裂罅宿主 / 两个工作台 / 菜单 /
@@ -102,7 +102,7 @@ public class Tcclib {
         modEventBus.register(TabFillingRegistry.class);
 
         // 稀有度：本类初始化会强制触发 Rarity 枚举扩展取值并登记默认行文本，
-        // 放在构造器里做，保证下游（tcc / xlvergilbaubles）注册物品时取到的不是 null。
+        // 放在构造器里做，保证下游注册物品时取到的不是 null。
         LibRarities.init();
 
         LOGGER.info("tcclib: 基础设施已装载");
