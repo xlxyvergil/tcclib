@@ -217,7 +217,8 @@ public class TeshinShopMenu extends AbstractContainerMenu {
         this.pos = pos;
         this.playerInventory = playerInventory;
         this.clientSide = playerInventory.player.level().isClientSide;
-        this.modSession = new TeshinModSession(this.weaponContainer, this.installedModsContainer, this.clientSide);
+        this.modSession = new TeshinModSession(this.weaponContainer, this.installedModsContainer, this.clientSide,
+                playerInventory.player);
         // 方块实体在客户端也由 EntityBlock 创建，但那份的 pool 永远是本地 0，
         // 所以真正读池的地方一律先判断 clientSide，绝不直接信它。
         BlockEntity be = playerInventory.player.level().getBlockEntity(pos);

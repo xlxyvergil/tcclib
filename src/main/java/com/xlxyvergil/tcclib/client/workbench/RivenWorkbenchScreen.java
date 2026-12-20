@@ -10,6 +10,8 @@ import com.xlxyvergil.tcclib.riven.RivenModifiers;
 import com.xlxyvergil.tcclib.workbench.menu.RivenWorkbenchMenu;
 import com.xlxyvergil.tcclib.registry.LibContent;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -38,6 +40,7 @@ import java.util.Locale;
  * <p>本类只允许在物理客户端加载：由 {@code client.TccClientSetup} 在 {@code FMLClientSetupEvent}
  * 里通过 {@code MenuScreens.register} 引用，服务端类不静态引用本类。</p>
  */
+@OnlyIn(Dist.CLIENT)
 public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbenchMenu> {
 
     private static final int WIDTH = 176;

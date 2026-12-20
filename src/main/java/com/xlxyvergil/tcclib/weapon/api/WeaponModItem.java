@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
@@ -153,6 +154,22 @@ public class WeaponModItem extends Item {
             return false;
         }
         return this.allowedSlotGroups(profile).contains(groupId);
+    }
+
+    /**
+     * 安装者资格钩子（可绑定玩家的改装件覆写；默认任何人可装）。
+     * 仅由泰辛改装页安装准入调用，参数为当前打开工作台的玩家；返回 false 时服务端拒绝放入/安装。
+     */
+    public boolean canBeInstalledBy(ItemStack self, @Nullable Player player) {
+        return true;
+    }
+
+    /**
+     * 武器兼容钩子（按改装件自身变体/NBT 限制可安装的武器，例如事件计数件的枪型限定）。
+     * 默认放行；在通用槽位/类型限制之后、服务端实际放入时调用。weapon 是待安装武器栈。
+     */
+    public boolean canBeInstalledOn(ItemStack self, ItemStack weapon) {
+        return true;
     }
 
     // ------------------------------------------------------------------ 属性钩子

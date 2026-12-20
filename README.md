@@ -1,42 +1,24 @@
 # TCC Lib
 
-> 想把自己的改装件接入 TCCLib？请看中英双语 [改装件扩展指南](README_ADDON.md) 与 [裂罅（Riven）开发指南](README_RIVEN.md)。
->
-> Adding your own weapon modification cards? See the bilingual [Addon Development Guide](README_ADDON.md) and [Riven Development Guide](README_RIVEN.md).
+Shared engine library for **TaczCurios** and **XLVerGil Baubles**. TCCLib provides the weapon modification engine, dynamic slot groups, fusion levels and currencies, the Teshin shop, both workbenches, the Riven engine, the generic item-variant system and the client/server sync layer.
 
-Shared library for **TaczCurios** and **XLVerGil Baubles**. It holds everything the two mods have in common: the
-curio variant system, rarity tiers, attribute and mob-effect helpers, the reward/loot plumbing and the client-server
-sync layer. It ships no content on its own - install it because one of those two mods requires it.
+The library only registers shared facilities (workbenches, fusion vessel, the basic Riven parent fallback and unidentified Riven). Concrete modification cards, typed Rivens and affix pools belong to content mods.
 
-## Requirements
+## Addon developers
 
-| | Version |
-|---|---|
-| Minecraft | 1.20.1 |
-| Mod loader | Forge 47.x |
-| Java | 17 |
-| Required mods | Curios, TACZ (Timeless and Classics Zero), TAA (TACZ Attribute Add) |
-| Optional | JEI (variant subtypes in the recipe viewer) |
+Want to add your own modification cards or Riven content? See the bilingual guides:
 
-The bundled **Fused Critical Core** (1.0.3) is shaded into this jar, so do not install it separately.
-
-## Install
-
-1. Install the loader for 1.20.1.
-2. Drop `tcclib-0.1.3-1.20.1.jar` and the required mods above into your `mods/` folder.
-3. Launch the game once, then tune `config/tcclib-common.toml` if needed.
-
-The same jar works on a dedicated server; nothing is client-only.
+- [README_ADDON.md](README_ADDON.md) - registering ordinary `WeaponModItem` cards, variant JSON/models/predicates, optional level rules through `WeaponModRegistry`, custom slot groups, effects and troubleshooting.
+- [README_RIVEN.md](README_RIVEN.md) - Riven hosts, the eight typed Riven JSON variants and affix pools, priorities, limitations and troubleshooting.
 
 ## Versions
 
-| Minecraft | Branch | Loader | Artifact |
+| Minecraft | Branch | Loader | Artifact prefix |
 |---|---|---|---|
 | 1.20.1 | `1.20.1` | Forge 47.x | `tcclib-<version>-1.20.1.jar` |
 | 1.21.1 | `1.21.1` | NeoForge 21.1.x | `tcclib-<version>-1.21.1.jar` |
 
-Every artifact is named `<mod_id>-<mod_version>-<minecraft_version>.jar`, so the file name alone says
-which Minecraft line it belongs to. Do not drop a 1.20.1 jar into a 1.21.1 instance.
+Use the jar matching your Minecraft line. Runtime dependencies and their version ranges are declared in `src/main/resources/META-INF/mods.toml` (Forge) or `neoforge.mods.toml` (NeoForge); the loader validates them on start.
 
 ## Build from source
 
@@ -47,29 +29,20 @@ gradlew.bat build
 ./gradlew build
 ```
 
-The first build downloads NeoForm/MCP mappings and takes a while. Output: `build/libs/tcclib-0.1.3-1.20.1.jar`.
+The first build resolves mappings/dependencies and can take a while. Output jars are written to `build/libs/`. `publishToMavenLocal` publishes the development and production coordinates used by addon mods.
 
-In an IDE, run `gradlew runClient` / `runServer` / `runData`. `runServer` needs `eula.txt` with `eula=true`.
+In an IDE, `gradlew runClient` / `runServer` / `runData` are available; `runServer` needs `eula.txt` with `eula=true`.
 
 ## Release
 
-Pushing a tag `v<mod_version>-<minecraft_version>` (for example `v0.1.3-1.20.1`) triggers
-`.github/workflows/build.yml`, which builds the jar, publishes a GitHub release, and uploads to CurseForge.
-Modrinth upload is currently disabled (`if: false`).
-
-Release notes are taken verbatim from the matching section of [CHANGELOG.md](CHANGELOG.md) - edit that file, not
-the release body.
+Pushing a tag `v<mod_version>-<mc_version>` triggers `.github/workflows/build.yml`, which builds the jar, publishes a GitHub release and uploads to CurseForge. Release notes come from the matching section of [CHANGELOG.md](CHANGELOG.md).
 
 ## Layout
 
-- `src/main/java/com/xlxyvergil/tcclib/` - `@Mod` entry point, variant system, attributes, effects, networking
-- `src/main/resources/` - `META-INF/mods.toml` and `assets/tcclib/lang/`
-- `build.gradle` - ForgeGradle 6, Java 17 toolchain
+- `src/main/java/com/xlxyvergil/tcclib/` - mod entry point, weapon modification API/engine, Riven engine, workbenches and shop, variant layer, fusion and currency, networking
+- `src/main/resources/` - loader metadata, shared block/item models and textures, shared language files
+- `build.gradle` / `gradle.properties` - per-branch toolchain, loader and artifact configuration
 
 ## License
 
 GPL-3.0. See [LICENSE.md](LICENSE.md).
-
----
-
-TCC Lib 是 TaczCurios 与 XLVerGil Baubles 共用的基础库，本身不提供游戏内容，必须配合这两者之一使用。

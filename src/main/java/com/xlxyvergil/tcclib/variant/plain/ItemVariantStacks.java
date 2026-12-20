@@ -25,6 +25,8 @@ public final class ItemVariantStacks {
 
     /**
      * 造某个系列的全部变体 stack（顺序与 {@link ItemVariantDatapackSource#bySeries(String)} 一致）。
+     * series 是跨命名空间的逻辑分组，这里只保留「变体定义命名空间 == 物品注册命名空间」的条目，
+     * 避免把其他模组同系列的变体 id 挂到本物品上生成无法安装的非法栈。
      *
      * @param item   系列对应的物品；{@code null} 返回空表
      * @param series 系列 key；空返回空表
@@ -68,6 +70,11 @@ public final class ItemVariantStacks {
     /** 写 NBT 并回读校验；失败返回 {@code null}。 */
     @Nullable
     private static ItemStack create(Item item, ItemVariantDefinition definition) {
+        ResourceLocation itemKey = ForgeRegistries.ITEMS.getKey(item);
+        if (itemKey == null || !itemKey.getNamespace().equals(definition.id().getNamespace())) {
+            // 变体定义的命名空间必须与宿主物品一致（与 WeaponModItem.profileOf 的校验同一口径）
+            return null;
+        }
         ItemStack stack = new ItemStack(item);
         ItemVariantNbt.write(stack, definition.id(), definition.series());
         if (!Objects.equals(ItemVariantNbt.readVariantId(stack), definition.id())) {
