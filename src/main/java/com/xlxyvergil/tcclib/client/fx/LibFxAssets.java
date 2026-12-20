@@ -34,7 +34,7 @@ import java.io.IOException;
  * 工作台 Photon 特效的 .fx 资源生成器 —— 全部效果参数外置在这里生成的默认资源里，
  * 运行时绑定（{@link WorkbenchPhotonEffects}）不写死任何颜色/速率/拖尾参数。
  *
- * <h3>产物与目录（照 xlvb AltarFxAssets 模式）</h3>
+ * <h3>产物与目录</h3>
  * <ul>
  *   <li>{@code ldlib/assets/tcclib/fx/<name>.fx}：压缩 NBT，{@code FXHelper.getFX(tcclib:<name>)}
  *       经 {@link LibFxPack} 注册的内置资源包读取；</li>
@@ -201,8 +201,7 @@ public final class LibFxAssets {
      * 与 BER 同步；x/z 在此写死（源点水平偏移固定）。</p>
      *
      * <p>四条光束的脉动周期各错开 1 tick（duration = base + k），避免整圈同步闪烁。
-     * 照 xlvb AltarFxAssets.buildBeam / buildRuneBeams 已验证手法：laser 贴图 +
-     * emitRate 曲线驱动 UV 偏移 + width 曲线脉动。</p>
+     * 粒子束使用 laser 贴图 + emitRate 曲线驱动 UV 偏移 + width 曲线脉动。</p>
      */
     private static void buildBeams(FX fx, boolean riven, boolean boost) {
         float width = riven ? (boost ? 0.17F : 0.13F) : 0.07F;
@@ -467,7 +466,7 @@ public final class LibFxAssets {
     }
 
     // ------------------------------------------------------------------
-    // 工具（与 xlvb AltarFxAssets 同一套已验证写法）
+    // 工具：粒子材质与渐变构造
     // ------------------------------------------------------------------
 
     private static void additive(MaterialSetting material) {
@@ -495,7 +494,7 @@ public final class LibFxAssets {
     /**
      * 多段 RGB 渐变 + 统一 alpha 包络（出生淡入、末端淡出）。
      * 必须先清空默认控制点：new GradientColor() 自带纯白两端，
-     * 直接 addRGB 会留重复点、插值命中默认白点（xlvb 已验证的坑）。
+     * 直接 addRGB 会留重复点、插值命中默认白点，因此必须先清空。
      */
     private static Gradient stopsGradient(float[][] stops) {
         Gradient gradient = new Gradient();

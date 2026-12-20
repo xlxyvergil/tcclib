@@ -157,7 +157,7 @@ public final class LibConfig {
             .comment("要跳过的属性注册名列表。")
             .defineListAllowEmpty(List.of("attributes"), List.of(
                 "gunsmithlib:bullet_damage",
-                // 本模组自己的属性：拆分后命名空间从 tcc 改为 xlvergilbaubles（属性本体随饰品线迁移）
+        // 默认排除的属性注册名（按实际命名空间登记）
                 "xlvergilbaubles:imaginary_damage_resistance",
                 "minecraft:generic.movement_speed", "minecraft:bounciness", "minecraft:burning_time", "minecraft:gravity",
                 "taa:explosion_knockbacknew", "taa:explosion_enabled",

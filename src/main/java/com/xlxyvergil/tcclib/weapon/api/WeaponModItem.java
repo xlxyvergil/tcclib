@@ -198,8 +198,8 @@ public class WeaponModItem extends Item {
      * 改装页左侧「武器属性加成」的展示专用扩展点，<b>只在客户端统计视图调用，绝不写入实体属性</b>。
      *
      * <p>默认直接转发 {@link #collectModifiers}：原生 Data-Driven 属性改装件（TCC 属性件/裂罅等）
-     * 的属性仍只在原生通道输出一次，展示与实际主手加成同口径。功能型改装件（例如 xlvb 由自身 handler
-     * 直接给持有者上实体属性的成长件/全属性件）不覆写 {@code collectModifiers}，可只覆写本方法把
+     * 的属性仍只在原生通道输出一次，展示与实际主手加成同口径。功能型改装件（例如由自身处理器
+     * 直接给持有者施加实体属性的成长件/全属性件）不覆写 {@code collectModifiers}，可只覆写本方法把
      * 「当前配置/成长下会显示在属性面板上的贡献」报告给面板；这些值不会经
      * {@code WeaponModAttributeHandler} 重复施加到实体。</p>
      */

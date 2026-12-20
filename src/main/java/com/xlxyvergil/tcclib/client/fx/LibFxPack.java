@@ -22,7 +22,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
  * <p>LDLib 自己注入的 {@code CustomResourcePack} 只服务 {@code ldlib} 命名空间
  * （MultiPackResourceManager 按 getNamespaces() 分桶，对非本包命名空间直接返回 null）。
  * 我们的 .fx 放在 {@code ldlib/assets/tcclib/fx/}，不注册这个包的话
- * {@code FXHelper.getFX(tcclib:...)} 永远读不到（xlvb 已验证的坑，照搬其解法）。</p>
+ * {@code FXHelper.getFX(tcclib:...)} 永远读不到，因此需要显式注册这个内置资源包。</p>
  *
  * <p>TOP + required=true：始终启用；玩家仍可用外部资源包覆盖。
  * ldlib 目录没有 pack.mcmeta，所以用 {@link Pack#create} 显式给 Info。</p>

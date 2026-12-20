@@ -24,7 +24,7 @@ import java.util.Optional;
 public final class WorkbenchNet {
 
     /**
-     * 协议版本：新增/改动包的字段后必须 +1（与 xlvergilbaubles 的 {@code XlvbNet.PROTOCOL} 同一套写法）。
+     * 协议版本：新增/改动包的字段后必须 +1。
      * 1 → 2：新增商店货币同步包（6 版已删除）。
      * 2 → 3：新增 {@link ShopSellC2SPacket}。
      * 3 → 4：新增 {@link ShopSaleListS2CPacket}，出售区改为动态列表（不再有定长容器与「已满」）。

@@ -40,7 +40,7 @@ import java.util.Map;
  * 与卫星立方体同一份公式，天然逐帧同步；本类不再管理任何环类发射器。</p>
  *
  * <p>全部发射器 looping=true：生命周期由本类 destroy 管理（destroy(false) 让残粒
- * 自然消散），不依赖 xlvb 的 keepAlive 续命 —— 那种写法对 ParticleEmitter.reset()
+ * 自然消散），不采用 keepAlive 反复续命 —— 那种写法对 ParticleEmitter.reset()
  * 是否清粒子有版本敏感性，这里绕开。</p>
  */
 public final class WorkbenchPhotonEffects {

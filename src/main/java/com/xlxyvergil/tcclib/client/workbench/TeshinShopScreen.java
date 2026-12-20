@@ -93,7 +93,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     private static final int GAP = 6;
     /**
      * 改装页整体右移量（px）：普通槽群、武器格、背包与快捷栏一起右移，给左侧属性栏让出宽度。
-     * 扩展槽组（TCC special/arcane、xlvb 的 flame_moth/divine_key 等）位置相对普通网格原点计算，
+     * 下游注册的扩展槽组位置相对普通网格原点计算，
      * 因此会自动随普通网格原点一起右移；右移后若超出面板，会按已注册槽组的最右边界自动夹紧。
      */
     private static final int MOD_LAYOUT_SHIFT_X = 24;
@@ -310,7 +310,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     private int modWeaponY;
     private int modGridX;
     private int modGridY;
-    /** 左侧「武器属性加成」名单区（面板相对坐标）：参考 Warframe 改装界面，属性列在左、mod 槽在右。 */
+    /** 左侧「武器属性加成」名单区（面板相对坐标）：属性列在左、mod 槽在右。 */
     private int modStatsX;
     private int modStatsY;
     private int modStatsW;
@@ -681,7 +681,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     }
 
     /**
-     * 改装页布局（参考 Warframe）：左侧属性加成列 + 2×4 普通网格 + 网格右侧的特殊槽（下）/赋能槽（上），
+     * 改装页布局：左侧属性加成列 + 2×4 普通网格 + 网格右侧的特殊槽（下）/赋能槽（上），
      * 武器格在两行普通槽整体上方居中。
      *
      * <p>只算<b>面板相对</b>坐标（与 {@link #applyTabLayout()} 传给菜单的 Slot.x/y 同一套），
@@ -702,7 +702,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         this.modStatsW = Math.max(36, this.modInventoryX() - GAP - this.modStatsX);
 
         // 武器槽 + 普通 2×4 网格：在面板居中位置基础上整体右移 MOD_LAYOUT_SHIFT_X，给左侧属性栏让宽。
-        // 右侧还挂着 TCC special/arcane 与 xlvb 两个槽组，按已注册槽组的最右边界夹紧，极小窗口也不出框。
+        // 右侧还挂着下游注册的扩展槽组，按已注册槽组的最右边界夹紧，极小窗口也不出框。
         final int clusterH = 66; // 武器槽 18 + 间距 8 + 两行普通槽 40
         int rightExtent = 72; // 普通槽自身宽度（4 列 × 18）
         for (WeaponModSlotGroup group : WeaponModSlots.groups()) {
@@ -1031,7 +1031,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
     /**
      * 改装页在 CONTENT 层的绘制：空武器时只留提示；有武器时在左侧列出全部已安装改装件聚合出的
-     * 「武器属性加成」（参考 Warframe 改装界面的左侧属性栏）。
+     * 「武器属性加成」。
      *
      * <p>不再绘制武器名/武器类型/规则/已安装计数/已安装名单等说明文字。武器格与各改装位本身由
      * render() 里的通用槽位循环（WIDGET_Z）负责画，坐标与命中都在同一处；本方法所有坐标相对

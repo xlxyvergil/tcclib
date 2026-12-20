@@ -33,7 +33,7 @@ public final class EntityConditionHelper {
             if (mobType != null) {
                 return entity instanceof LivingEntity le && le.getMobType() == mobType;
             }
-            // 非原版 MobType 名称按实体类型 tag 处理（如 #minecraft:skeletons、#goety:xxx）。
+            // 非原版 MobType 名称按实体类型 tag 处理（如 #minecraft:skeletons、#namespace:entity_type）。
             ResourceLocation tagId = ResourceLocation.tryParse(tagStr);
             if (tagId == null) return false;
             TagKey<EntityType<?>> tag = TagKey.create(Registries.ENTITY_TYPE, tagId);

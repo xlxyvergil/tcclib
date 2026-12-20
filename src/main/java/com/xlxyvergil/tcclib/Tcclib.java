@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 
 /**
  * tcclib 主类：只做基础设施装配，不放业务逻辑。
- * <p>下游模组（tcc / xlvergilbaubles）通过 {@link #MODID} 与 {@link #id(String)} 引用本库。</p>
+ * <p>下游模组通过 {@link #MODID} 与 {@link #id(String)} 引用本库。</p>
  *
  * <p>装配清单：属性注册、移动状态效果注册、变体定义数据包加载、创造页填充、配置规格、
  * 以及<b>唯一</b>的事件监听注册点。
@@ -67,7 +67,7 @@ public class Tcclib {
         MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RivenPoolManager.INSTANCE));
 
         // 效果表层保护：登记本库命名空间，getActiveEffects*() 的受控视图只保护已登记的命名空间。
-        // 下游模组（xlvergilbaubles 等）各自登记自己的命名空间，这里不代劳。
+        // 下游模组各自登记自己的命名空间，这里不代劳。
         LibEffectGuard.registerNamespace(Tcclib.MODID);
         // 移动状态效果：全部 tcclib: 效果 id 的唯一产出点
         LibMobEffects.register(modBus);
