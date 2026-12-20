@@ -50,15 +50,9 @@ versionRange="[2.2.49,)"
 ordering="NONE"
 side="CLIENT"
 
-# Curios：公共签名（SlotContext / ICurioItem）里有它的类型，硬依赖
-[[dependencies.${mod_id}]]
-modId="curios"
-type="required"
-versionRange="[9.0,)"
-ordering="AFTER"
-side="BOTH"
+# 0.3.0 起彻底移除 Curios 依赖声明。
 
-# TACZ（modId 仍为 tacz）：GunRef / AmmoRegenHelper 等公共签名来自它的 API，硬依赖
+# TACZ（modId 仍为 tacz）：GunTypeChecker / AmmoRegenHelper 等公共签名来自它的 API，硬依赖
 [[dependencies.${mod_id}]]
 modId="tacz"
 type="required"
@@ -74,8 +68,8 @@ versionRange="[1.4.3,)"
 ordering="AFTER"
 side="BOTH"
 
-# Fused Critical Core（modId: fusedcritical）：自 0.1.5 起**不再 jarJar 内嵌**，
-# 改为独立必需依赖（构建期从 CurseForge 取，运行期由玩家/整合包装）。
+# Fused Critical Core（modId: fusedcritical）：必需依赖，0.2.0 起由本库 jarJar 内嵌
+# （META-INF/jarjar/**）；此段保留供 FML 做版本范围校验。
 [[dependencies.${mod_id}]]
 modId="fusedcritical"
 type="required"

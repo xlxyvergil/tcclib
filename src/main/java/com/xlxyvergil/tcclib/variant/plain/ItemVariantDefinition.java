@@ -1,0 +1,151 @@
+package com.xlxyvergil.tcclib.variant.plain;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.xlxyvergil.tcclib.Tcclib;
+import net.minecraft.resources.ResourceLocation;
+
+import javax.annotation.Nullable;
+import java.util.Objects;
+
+/**
+ * 通用普通物品变体的不可变数据描述，对应数据包文件
+ * {@code data/<ns>/<directory>/<path>.json}（新通用层，与 Curios 无关）。
+ *
+ * <p><b>变体 id 就是文件路径</b>：{@code data/tcc/weapon_mods/focus_prime.json} 的 id 是
+ * {@code tcc:focus_prime}，由加载器给出，不从 JSON 读取；{@code namespace} 由 id 反推。</p>
+ *
+ * <p><b>解析语义：必填字段缺失即整条拒绝。</b>{@link #fromJson(ResourceLocation, JsonElement)}
+ * 永不抛异常，非法数据返回 {@code null}，由调用方跳过并记日志。判定细则：</p>
+ * <ul>
+ *   <li><b>必填</b>：{@code series}（非空字符串）、{@code translationKey}（非空字符串）、
+ *       {@code rarity}（合法 {@link ResourceLocation}）、{@code icon}（合法 {@link ResourceLocation}）、
+ *       {@code modelPredicateValue}（有限数字）。</li>
+ *   <li><b>不读、不要求 {@code slot}</b>：本层物品不占饰品槽；旧数据残留的 {@code slot} 字段
+ *       作为未知字段被忽略，不会导致拒绝。</li>
+ *   <li><b>未知字段一律忽略。</b></li>
+ * </ul>
+ *
+ * @param id                 变体 id（= 数据包文件路径 {@code <ns>:<path>}）
+ * @param series             系列 key（原始字符串，未命名空间化）
+ * @param translationKey     显示名语言键
+ * @param rarityId           稀有度 id
+ * @param icon               图标贴图 id
+ * @param modelPredicateValue 模型谓词取值（模型 {@code overrides} 里比对的数）
+ */
+public record ItemVariantDefinition(
+        ResourceLocation id,
+        String series,
+        String translationKey,
+        ResourceLocation rarityId,
+        ResourceLocation icon,
+        float modelPredicateValue) {
+
+    public ItemVariantDefinition {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(series, "series");
+        Objects.requireNonNull(translationKey, "translationKey");
+        Objects.requireNonNull(rarityId, "rarityId");
+        Objects.requireNonNull(icon, "icon");
+    }
+
+    /**
+     * 从一件变体定义文件解析。
+     *
+     * @param id      变体 id（= 数据包文件路径，不带 {@code .json}）
+     * @param element 文件内容；{@code null} 或不是 JSON 对象时返回 {@code null}
+     * @return 解析结果；任何非法数据都返回 {@code null}，不抛异常
+     */
+    @Nullable
+    public static ItemVariantDefinition fromJson(ResourceLocation id, @Nullable JsonElement element) {
+        Objects.requireNonNull(id, "id");
+        if (element == null || !element.isJsonObject()) {
+            Tcclib.LOGGER.warn("通用物品变体定义 {} 不是 JSON 对象，已跳过", id);
+            return null;
+        }
+        JsonObject json = element.getAsJsonObject();
+
+        String series = requireString(json, "series", id);
+        if (series == null) {
+            return null;
+        }
+        String translationKey = requireString(json, "translationKey", id);
+        if (translationKey == null) {
+            return null;
+        }
+        ResourceLocation rarityId = requireId(json, "rarity", id);
+        if (rarityId == null) {
+            return null;
+        }
+        ResourceLocation icon = requireId(json, "icon", id);
+        if (icon == null) {
+            return null;
+        }
+        Float modelPredicateValue = requireFloat(json, "modelPredicateValue", id);
+        if (modelPredicateValue == null) {
+            return null;
+        }
+        return new ItemVariantDefinition(id, series, translationKey, rarityId, icon, modelPredicateValue);
+    }
+
+    /** 来源 namespace，由 {@link #id()} 反推，不写在 JSON 里。 */
+    public String namespace() {
+        return this.id.getNamespace();
+    }
+
+    // ------------------------------------------------------------------ 小工具
+
+    /** 读必填字符串；缺失/非字符串/空串 → warn 并返回 null（调用方据此拒绝整条）。 */
+    @Nullable
+    private static String requireString(JsonObject json, String key, ResourceLocation id) {
+        JsonElement element = json.get(key);
+        if (element == null || element.isJsonNull() || !isString(element)) {
+            Tcclib.LOGGER.warn("通用物品变体定义 {} 缺少必填字段 {}（字符串），已整条拒绝", id, key);
+            return null;
+        }
+        String value = element.getAsString().trim();
+        if (value.isEmpty()) {
+            Tcclib.LOGGER.warn("通用物品变体定义 {} 的必填字段 {} 为空，已整条拒绝", id, key);
+            return null;
+        }
+        return value;
+    }
+
+    /** 读必填 id；解析失败 → warn 并返回 null。 */
+    @Nullable
+    private static ResourceLocation requireId(JsonObject json, String key, ResourceLocation id) {
+        String raw = requireString(json, key, id);
+        if (raw == null) {
+            return null;
+        }
+        ResourceLocation parsed = ResourceLocation.tryParse(raw);
+        if (parsed == null) {
+            Tcclib.LOGGER.warn("通用物品变体定义 {} 的必填字段 {} 不是合法 id（'{}'），已整条拒绝", id, key, raw);
+        }
+        return parsed;
+    }
+
+    /** 读必填浮点；缺失/非数字/NaN/Infinity → warn 并返回 null。 */
+    @Nullable
+    private static Float requireFloat(JsonObject json, String key, ResourceLocation id) {
+        JsonElement element = json.get(key);
+        if (element == null || element.isJsonNull() || !isNumber(element)) {
+            Tcclib.LOGGER.warn("通用物品变体定义 {} 缺少必填字段 {}（数字），已整条拒绝", id, key);
+            return null;
+        }
+        double raw = element.getAsDouble();
+        if (!Double.isFinite(raw)) {
+            Tcclib.LOGGER.warn("通用物品变体定义 {} 的必填字段 {} 不是有限数，已整条拒绝", id, key);
+            return null;
+        }
+        return (float) raw;
+    }
+
+    private static boolean isString(JsonElement element) {
+        return element.isJsonPrimitive() && element.getAsJsonPrimitive().isString();
+    }
+
+    private static boolean isNumber(JsonElement element) {
+        return element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber();
+    }
+}

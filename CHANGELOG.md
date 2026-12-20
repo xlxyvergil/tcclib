@@ -10,8 +10,27 @@
 
 对外坐标：`com.xlxyvergil:tcclib-<minecraft_version>:<mod_version>` 与
 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（1.21.1 运行期即官方映射，两者是同一个 jar）。
-自 0.1.5 起都不再内嵌 Fused Critical Core——它是独立必需依赖。
+自 0.2.0 起重新以 jarJar 内嵌 Fused Critical Core（1.0.4）与 SimpleBedrockModel（2.6.2）。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
+
+## v0.2.0-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1（21.1.248）。与 1.20.1 线 v0.2.0 对齐。
+
+#### 新增
+
+- **通用普通物品变体层**（`com.xlxyvergil.tcclib.variant.plain.*`，与 Curios 无关，纯加法）：`ItemVariantDefinition`（不读、不要求 `slot` 字段）、`ItemVariantDatapackSource`（按目录登记的独立数据包加载源，支持任意命名空间，空表为合法结果）、`ItemVariantNbt`（`tcc_variant`/`tcc_series`，经 `ItemNbtHelper` 读写 1.21.1 的 `custom_data` 组件）、`ItemVariantStacks`。
+- **客户端助手**：`client.ItemVariantModelProperties`（谓词名由调用方给出，每物品独立绑定）、`client.ItemVariantSubtypeInterpreter`（JEI 子类型）。
+- **按源同步**：新增 `net.ItemVariantSyncS2CPacket`（NeoForge Payload，`tcclib:sync_item_variants`），在 `OnDatapackSyncEvent` 登录/重载时按已登记源逐个下发；新源即使为空也发送（空表照实清空客户端本源）。
+- **1.21.1 适配**：`ItemVariantStacks` 造栈时把变体定义的稀有度写入 `DataComponents.RARITY`（1.21.1 的 `Item` 不再有 `getRarity(ItemStack)` 可覆写）；`ItemVariantDatapackSource` 挂 `NeoForge.EVENT_BUS` 的 `AddReloadListenerEvent`；`ItemVariantStacks` 用 `BuiltInRegistries.ITEM`。
+
+#### 变更
+
+- `LibNet.PROTOCOL_VERSION` 由 `"5"` 升为 `"6"`（新增按源通用变体同步包）。**下游需同时升级到 tcclib 0.2.0**，旧客户端会被协议校验拒绝连接。
+- `fusedcritical` 改为 jarJar 内嵌（`META-INF/jarjar/fused-critical-1859610-10136355.jar`，modId `fusedcritical` 1.0.4）；`simplebedrockmodel` 内嵌方式不变；`neoforge.mods.toml` 仍保留 required 声明供 FML 校验版本。
+- 旧 Curio API（`CurioVariantItem`、`BaseCurioItem`、`CurioTooltipHandler`、旧 `VariantDatapackSource.INSTANCE`、`tcclib:variant`、旧 `VariantStacks`/`VariantModelProperties`/`VariantSubtypeInterpreter`/`VariantTabExpander`、旧 `SyncVariantDefinitionsS2CPacket` 同步路径）签名与行为均不变；旧 `curio_variants` 默认源的加载、空表保护与同步路径保留。
 
 ## v0.1.7-1.21.1
 

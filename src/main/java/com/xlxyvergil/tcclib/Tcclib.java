@@ -2,39 +2,47 @@ package com.xlxyvergil.tcclib;
 
 import com.mojang.logging.LogUtils;
 import com.xlxyvergil.tcclib.attribute.LibAttributes;
-import com.xlxyvergil.tcclib.client.TcclibClient;
 import com.xlxyvergil.tcclib.config.LibConfig;
 import com.xlxyvergil.tcclib.event.HeavenFireBleedingHandler;
 import com.xlxyvergil.tcclib.net.LibNet;
 import com.xlxyvergil.tcclib.net.LibNetSync;
 import com.xlxyvergil.tcclib.net.VariantSyncHandler;
+import com.xlxyvergil.tcclib.registry.LibContent;
 import com.xlxyvergil.tcclib.registry.LibMobEffects;
 import com.xlxyvergil.tcclib.registry.LibRarities;
+import com.xlxyvergil.tcclib.riven.RivenPoolManager;
+import com.xlxyvergil.tcclib.riven.RivenContent;
 import com.xlxyvergil.tcclib.util.LibEffectGuard;
 import com.xlxyvergil.tcclib.util.TabFillingRegistry;
-import com.xlxyvergil.tcclib.variant.VariantDatapackSource;
+import com.xlxyvergil.tcclib.variant.plain.ItemVariantDatapackSource;
+import com.xlxyvergil.tcclib.weapon.EquipmentRefreshHandler;
+import com.xlxyvergil.tcclib.weapon.WeaponModAttributeHandler;
+import com.xlxyvergil.tcclib.weapon.WeaponModDefinitions;
+import com.xlxyvergil.tcclib.weapon.WeaponModEffectHandler;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import org.slf4j.Logger;
 
 /**
- * tcclib 主类：把库里所有注册表 / 网络 / 配置 / 数据重载入口装起来。
+ * tcclib 主类：只做基础设施装配，不放业务逻辑（0.3.0，TCCLib 公共引擎）。
+ * <p>下游模组（tcc / xlvergilbaubles）通过 {@link #MODID} 与 {@link #id(String)} 引用本库。</p>
  *
- * <p><b>1.21.1 迁移要点</b>：
- * <ul>
- *   <li>构造器多注入一个 {@link ModContainer}：1.21.1 的配置注册在
- *       {@link ModContainer#registerConfig} 上，{@code ModLoadingContext.get().registerConfig} 已删除。</li>
- *   <li>旧版 Forge 的「按物理端分发」工具类已随 Forge 消失，改用
- *       {@link FMLEnvironment#dist} 判断；客户端类只在分支执行时才会被加载。</li>
- *   <li>网络包注册改成监听 mod 总线上的 {@code RegisterPayloadHandlersEvent}（见 {@link LibNet}）。</li>
- * </ul></p>
+ * <p>装配清单：属性注册、移动状态效果注册、通用物品变体定义数据包加载、创造页填充、配置规格、
+ * 公共内容注册（{@link LibContent}：融合容器 / 未识别裂罅 / 通用裂罅宿主 / 两个工作台 / 菜单 /
+ * 配方类型与序列化器 / set_fusion_count 战利品函数）、武器改装引擎（属性输出、特效分派、主手刷新）、
+ * 裂罅词条池数据包、以及<b>唯一</b>的事件监听注册点。</p>
+ *
+ * <p><b>1.21.1 迁移要点</b>：构造器注入 {@link IEventBus} 与 {@link ModContainer}
+ * （配置注册在 {@code ModContainer#registerConfig}）；网络包注册改成监听 mod 总线上的
+ * {@code RegisterPayloadHandlersEvent}（见 {@link LibNet}）；客户端专属入口如存在只在
+ * {@code FMLEnvironment.dist.isClient()} 分支触达。</p>
  */
 @Mod(Tcclib.MODID)
 public class Tcclib {
@@ -50,9 +58,26 @@ public class Tcclib {
         // 本库属性要注入所有实体类型，否则狼/僵尸/骷髅当攻击者时读属性会抛 Can't find attribute
         modEventBus.addListener(LibAttributes::injectIntoEntities);
 
-        // 效果保护区：基于 namespace 判定哪些效果受本库托管
+        // 改装件变体定义数据源 data/<ns>/weapon_mods/*.json（通用，跨所有命名空间扫描）
+        WeaponModDefinitions.init();
+
+        // 0.3.0 公共内容：融合容器 / 未识别裂罅 / 通用裂罅宿主 / 两个工作台方块、方块实体、菜单、
+        // 配方类型与序列化器、set_fusion_count 战利品函数。全部注册在 tcclib: 命名空间。
+        LibContent.register(modEventBus);
+        // 库提供基础未揭秘裂罅（优先级 0）；扩展可注册自己的自定义未揭秘卡，工作台接受所有已登记版本
+        RivenContent.registerUnidentified(Tcclib.id("riven_unidentified"), 0, LibContent.RIVEN_UNIDENTIFIED);
+
+        // 武器改装引擎：属性输出、特效分派、主手切换刷新 TACZ 缓存（game bus）
+        NeoForge.EVENT_BUS.register(WeaponModAttributeHandler.class);
+        NeoForge.EVENT_BUS.register(WeaponModEffectHandler.class);
+        NeoForge.EVENT_BUS.register(EquipmentRefreshHandler.class);
+        // 裂罅词条池数据包（data/<ns>/riven_pools/*.json，跨所有命名空间）
+        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RivenPoolManager.INSTANCE));
+
+        // 效果表层保护：登记本库命名空间，getActiveEffects*() 的受控视图只保护已登记的命名空间。
         LibEffectGuard.registerNamespace(MODID);
 
+        // 移动状态效果：全部 tcclib: 效果 id 的唯一产出点
         LibMobEffects.register(modEventBus);
 
         // 配置：1.21.1 只能通过 ModContainer 注册，且 COMMON 必须早于任何读取点
@@ -68,25 +93,19 @@ public class Tcclib {
         // 天火流血结算：订阅 MobEffectEvent.Expired
         NeoForge.EVENT_BUS.register(HeavenFireBleedingHandler.class);
 
-        // 变体定义数据源：数据包重载时重建（服务端走 addListener；客户端不再注册监听器，
-        // 改由服务端经网络下发，见 PLAN §4 N1/N6）
-        NeoForge.EVENT_BUS.addListener(VariantDatapackSource::onAddReloadListener);
+        // 通用普通物品变体定义数据包加载：AddReloadListenerEvent 必须挂 game bus
+        NeoForge.EVENT_BUS.addListener(ItemVariantDatapackSource::onAddReloadListener);
         // 数据包重载完成 / 玩家登录时，把服务端的变体定义表下发给客户端
         NeoForge.EVENT_BUS.addListener(VariantSyncHandler::onDatapackSync);
 
         // 创造页填充分配表（BuildCreativeModeTabContentsEvent 在 1.21.1 是 mod 总线事件）
         modEventBus.register(TabFillingRegistry.class);
 
-        // 客户端专属入口：专用服务端上这个分支不会执行，TcclibClient 因此不会被加载
-        if (FMLEnvironment.dist.isClient()) {
-            // 1.21.1：客户端不再注册 RegisterClientReloadListenersEvent（客户端读不到服务端数据包，
-            // 注册只会把变体表覆盖成空表）。改为挂"退出登录时清表"钩子，数据由网络同步填充。
-            TcclibClient.registerClientHooks();
-        }
-
         // 稀有度：本类初始化会强制触发 Rarity 枚举扩展取值并登记默认行文本，
         // 放在构造器里做，保证下游（tcc / xlvergilbaubles）注册物品时取到的不是 null。
         LibRarities.init();
+
+        LOGGER.info("tcclib: 基础设施已装载");
     }
 
     /** 本库资源路径的统一入口，与 1.20.1 语义一致（{@code tcclib:} + path）。 */

@@ -7,26 +7,17 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * TACZ 属性缓存的唯一重算出口。
- * <p>
- * TACZ 的枪械面板 / HUD / 实际伤害都读 {@code AttachmentPropertyManager} 算出来的缓存，
- * 佩戴饰品的属性修饰符一变就必须通知它重算。旧工程有 5 份同构实现，行为互相漂移，
- * 其中一种是「只拿主手物品去通知」，于是主手拿近战、副手拿枪时缓存永远不刷新。
- * 本类固定三级兜底：主手是枪 → 副手是枪 → 空栈。
- * </p>
- * <p>
- * <b>全库唯一允许调用 {@link AttachmentPropertyManager#postChangeEvent} 的地方就是这里。</b>
- * 其它类（BaseCurioItem、CurioEffectRefresher、各内容模组）一律经由本类。
- * </p>
+ *
+ * <p>TACZ 的枪械面板 / HUD / 实际伤害读 {@code AttachmentPropertyManager} 的缓存；
+ * 主手武器的改装件属性/生效集合变化时必须通知它重算。固定三级兜底：主手是枪 → 副手是枪 → 空栈。
+ * 不区分客户端/服务端，面板与 HUD 两侧都依赖这条重算。</p>
  */
 public final class TaczCache {
 
     private TaczCache() {
     }
 
-    /**
-     * 通知 TACZ 重算属性缓存：主手是枪就用主手，否则副手是枪就用副手，都不是枪就传空栈。
-     * <p>不按客户端/服务端分支——旧实现两侧都调，面板与 HUD 都依赖这条重算。</p>
-     */
+    /** 通知 TACZ 重算当前实体的枪械属性缓存。 */
     public static void refreshHands(LivingEntity entity) {
         if (entity == null) {
             return;

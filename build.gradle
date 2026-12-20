@@ -31,7 +31,7 @@ repositories {
         url = 'https://maven.neoforged.net/releases'
     }
 
-    // CurseForge Maven：Curios / TACZ / TAA 三个 mod jar 的来源。
+    // CurseForge Maven：TACZ / TAA / Photon / LDLib2 等 mod jar 的来源。
     exclusiveContent {
         forRepository {
             maven {
@@ -91,19 +91,19 @@ repositories {
 // 版本号一律取旧 1.21.1 工程 gradle.properties 的真实值，不用 1.20.1 的版本号。
 // NeoForge 1.21.1 运行期就是官方映射（mojmap），mod jar 不需要 fg.deobf。
 dependencies {
-    // Curios：BaseCurioItem / IBindable 的公共签名涉及 SlotContext、ICurioItem → api
-    api "curse.maven:curios-309927:${curios_cf}"
+    // 0.3.0 起本库彻底无 Curios：不声明、不装配任何 Curios 依赖。
 
-    // TACZ（modId 仍为 tacz）：AmmoRegenHelper / GunRef 等公共签名涉及它的类型 → api
+    // TACZ（modId 仍为 tacz）：AmmoRegenHelper / GunTypeChecker 等公共签名涉及它的类型 → api
     api "curse.maven:timeless-and-classics-zero-1028108:${tacz_curse_version}"
 
     // TAA（TaczAttributeAdd）：只在实现内部使用 → implementation
     implementation "curse.maven:taczattributeadd-1393583:${taa_cf}"
 
-    // Fused Critical Core：硬依赖，但**不再 jarJar 内嵌**——直接从 CurseForge 取
-    // （fileId 见 gradle.properties 的 fusedcrit_file）。运行期由玩家/整合包单独安装，
-    // neoforge.mods.toml 里已把 fusedcritical 声明为 required。
-    implementation("curse.maven:fused-critical-1859610:${fusedcrit_file}") {
+    // Fused Critical Core（modId: fusedcritical）：硬依赖，0.2.0 起与 1.20.1 线一致改为
+    // jarJar 内嵌进本库产物（fileId 见 gradle.properties 的 fusedcrit_file），玩家/下游不需要
+    // 单独安装 fusedcritical；neoforge.mods.toml 里仍声明为 required 供 FML 校验版本。
+    // moddev 的 jarJar 会把内嵌件打进 build/libs 的生产 jar（META-INF/jarjar/**）。
+    implementation jarJar("curse.maven:fused-critical-1859610:${fusedcrit_file}") {
         transitive = false
     }
 
