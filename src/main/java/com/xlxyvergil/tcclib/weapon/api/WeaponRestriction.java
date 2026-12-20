@@ -10,7 +10,7 @@ import java.util.Set;
  * 武器类型准入限制（公开稳定 API）：该变体允许装在哪些武器上。
  *
  * <p>实现均由本接口的静态工厂提供：{@link #any()}、{@link #gunTypes(String...)}、
- * {@link #gunTypes(Set)}、{@link #meleeOnly()}。所有判定 fail closed：{@code kind == null} 一律不接受；
+ * {@link #gunTypes(Set)}、{@link #bowOnly()}、{@link #meleeOnly()}。所有判定 fail closed：{@code kind == null} 一律不接受；
  * 未知枪型（{@code gunType() == null}）只被 {@link #any()} 接受。</p>
  */
 public interface WeaponRestriction {
@@ -25,6 +25,11 @@ public interface WeaponRestriction {
 
     /** 是否仅近战（{@link #meleeOnly()} 的实例返回 {@code true}）。 */
     default boolean isMeleeOnly() {
+        return false;
+    }
+
+    /** 是否仅弓/弩（{@link #bowOnly()} 的实例返回 {@code true}）。 */
+    default boolean isBowOnly() {
         return false;
     }
 
@@ -81,6 +86,11 @@ public interface WeaponRestriction {
         return MeleeRestriction.INSTANCE;
     }
 
+    /** 仅弓/弩类远程武器（不含 TACZ 枪械与近战）。 */
+    static WeaponRestriction bowOnly() {
+        return BowRestriction.INSTANCE;
+    }
+
     /** 不设限。 */
     final class AnyRestriction implements WeaponRestriction {
         static final AnyRestriction INSTANCE = new AnyRestriction();
@@ -124,6 +134,29 @@ public interface WeaponRestriction {
         @Override
         public String toString() {
             return "WeaponRestriction[melee]";
+        }
+    }
+
+    /** 仅弓/弩。 */
+    final class BowRestriction implements WeaponRestriction {
+        static final BowRestriction INSTANCE = new BowRestriction();
+
+        private BowRestriction() {
+        }
+
+        @Override
+        public boolean accepts(@Nullable WeaponKind kind) {
+            return kind != null && kind.isBow();
+        }
+
+        @Override
+        public boolean isBowOnly() {
+            return true;
+        }
+
+        @Override
+        public String toString() {
+            return "WeaponRestriction[bow]";
         }
     }
 

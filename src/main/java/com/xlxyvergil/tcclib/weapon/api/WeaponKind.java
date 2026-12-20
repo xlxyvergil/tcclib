@@ -6,16 +6,18 @@ import java.util.Objects;
 /**
  * 可改装武器的大类与枪型（公开稳定 API）。
  *
- * <p>{@code GUN} 携带规范化后的枪型（七类之一），未知枪型为 {@code null}；
- * {@code MELEE} 为近战武器。</p>
+ * <p>{@code GUN} 携带规范化后的枪械类型，未知枪型为 {@code null}；
+ * {@code BOW} 为弓/弩类远程武器；其余所有非空物品统一归 {@code MELEE}。</p>
  */
 public final class WeaponKind {
 
     public enum Category {
         GUN,
+        BOW,
         MELEE
     }
 
+    private static final WeaponKind BOW = new WeaponKind(Category.BOW, null);
     private static final WeaponKind MELEE = new WeaponKind(Category.MELEE, null);
 
     private final Category category;
@@ -41,6 +43,11 @@ public final class WeaponKind {
         return MELEE;
     }
 
+    /** 弓/弩类远程武器（原版 BowItem、CrossbowItem 或使用拉弓/上弩动作的自定义物品）。 */
+    public static WeaponKind bow() {
+        return BOW;
+    }
+
     public Category category() {
         return this.category;
     }
@@ -53,7 +60,11 @@ public final class WeaponKind {
         return this.category == Category.MELEE;
     }
 
-    /** 仅 GUN 且已规范化时非空；未知枪型与近战返回 {@code null}。 */
+    public boolean isBow() {
+        return this.category == Category.BOW;
+    }
+
+    /** 仅 GUN 且已规范化时非空；未知枪型、弓弩与近战返回 {@code null}。 */
     @Nullable
     public String gunType() {
         return this.gunType;
@@ -77,6 +88,9 @@ public final class WeaponKind {
 
     @Override
     public String toString() {
+        if (this.category == Category.BOW) {
+            return "WeaponKind[BOW]";
+        }
         return this.category == Category.MELEE ? "WeaponKind[MELEE]" : "WeaponKind[GUN:" + this.gunType + "]";
     }
 }

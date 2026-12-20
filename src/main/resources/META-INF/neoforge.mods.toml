@@ -50,7 +50,6 @@ versionRange="[2.2.49,)"
 ordering="NONE"
 side="CLIENT"
 
-# 0.3.0 起彻底移除 Curios 依赖声明。
 
 # TACZ（modId 仍为 tacz）：GunTypeChecker / AmmoRegenHelper 等公共签名来自它的 API，硬依赖
 [[dependencies.${mod_id}]]

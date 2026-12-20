@@ -32,7 +32,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * {@code event.addListener(source)}。</p>
  *
  * <p><b>与旧源的区别：</b>服务端空表是合法结果（清空本源），不套用旧源「空表保留已有」的保护；
- * 不刷新在线玩家（属性引擎事件驱动，无旧 Curio 效果需要重建）；不注册到客户端资源重载，
+ * 不刷新在线玩家（属性引擎事件驱动，无额外缓存需要重建）；不注册到客户端资源重载，
  * 客户端定义一律由 {@code ItemVariantSyncS2CPacket} 按源下发。</p>
  */
 public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener {

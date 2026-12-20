@@ -91,8 +91,6 @@ repositories {
 // 版本号一律取旧 1.21.1 工程 gradle.properties 的真实值，不用 1.20.1 的版本号。
 // NeoForge 1.21.1 运行期就是官方映射（mojmap），mod jar 不需要 fg.deobf。
 dependencies {
-    // 0.3.0 起本库彻底无 Curios：不声明、不装配任何 Curios 依赖。
-
     // TACZ（modId 仍为 tacz）：AmmoRegenHelper / GunTypeChecker 等公共签名涉及它的类型 → api
     api "curse.maven:timeless-and-classics-zero-1028108:${tacz_curse_version}"
 
@@ -113,7 +111,7 @@ dependencies {
 
     // 女仆模组（TLM）：compat.maid.MaidCompatInternal 直接引用 EntityMaid / AbstractMaidContainer，
     // 需要编译期类型；运行期由玩家自行安装（MaidCompat 以 ModList 判空，未装时走降级分支）。
-    // 坐标与 1.21.1 参考工程（D:\Mods Engineering\TaczCurios\TaczCurios 1.21.1）一致。
+    // 坐标与 1.21.1 版本线使用的 TLM 版本一致。
     compileOnly "curse.maven:touhou-little-maid-355044:${touhou_maid_cf}"
 
     // SimpleBedrockModel：基岩版 .geo.json 模型加载与渲染库，jarJar 内嵌分发给内容模组
@@ -233,7 +231,7 @@ jar {
 // POM 依赖注入器：本工程用 artifact(...) 发布（没有 from components.java），
 // Gradle 不会自动往 POM 写任何依赖 —— 只把依赖改成 api 是不够的。
 // 这里手动把 api 配置的依赖按 compile scope 写进 POM，下游（tcc / xlvergilbaubles）
-// 依赖本库坐标时即可传递拿到 Curios / TACZ / Photon / LDLib2 的编译 API。
+// 依赖本库坐标时即可传递拿到 POM 中声明的 TACZ / TAA / Photon / LDLib2 等编译 API。
 // 坐标保持 curse.maven 原样：下游需自行声明 CurseMaven 仓库；
 // 1.21.1 运行期是 mojmap，解析后无需 deobf。
 def injectApiDeps = { MavenPublication pub ->

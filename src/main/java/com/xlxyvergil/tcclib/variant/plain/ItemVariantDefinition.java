@@ -10,7 +10,7 @@ import java.util.Objects;
 
 /**
  * 通用普通物品变体的不可变数据描述，对应数据包文件
- * {@code data/<ns>/<directory>/<path>.json}（新通用层，与 Curios 无关）。
+ * {@code data/<ns>/<directory>/<path>.json}（通用普通物品变体层）。
  *
  * <p><b>变体 id 就是文件路径</b>：{@code data/tcc/weapon_mods/focus_prime.json} 的 id 是
  * {@code tcc:focus_prime}，由加载器给出，不从 JSON 读取；{@code namespace} 由 id 反推。</p>

@@ -108,11 +108,11 @@
   "riven.affix.submerged_mining_speed": "水下挖掘速度",
   "riven.affix.sweeping_damage_ratio": "横扫伤害比例",
   "riven.affix.swim_speed": "游泳速度",
-  "riven.type.general": "通用",
+  "riven.type.general": "近战",
   "riven.type.mg": "机枪",
   "riven.type.pistol": "手枪",
   "riven.type.rifle": "步枪",
-  "riven.type.rpg": "发射器",
+  "riven.type.rpg": "重型武器",
   "riven.type.shotgun": "霰弹枪",
   "riven.type.smg": "冲锋枪",
   "riven.type.sniper": "狙击枪",
@@ -181,5 +181,7 @@
   "tooltip.tcclib.restricted_gun_types.line2": "%s",
   "tooltip.tcclib.restricted_melee.line1": "§7限定：",
   "tooltip.tcclib.restricted_melee.line2": "近战武器",
+  "tooltip.tcclib.restricted_bow.line1": "§7限定：",
+  "tooltip.tcclib.restricted_bow.line2": "弓弩",
   "tooltip.tcclib.riven.rolls": "§8循环次数：%s"
 }

@@ -42,12 +42,22 @@ public final class TeshinModSession {
     @Nullable
     private ItemStack boundWeapon;
 
+    /** 当前工作台所属玩家（客户端镜像也有本地玩家）；用于可绑定改装件的安装归属校验。 */
+    @Nullable
+    private final Player viewer;
+
     private boolean applying;
 
     public TeshinModSession(SimpleContainer weaponContainer, SimpleContainer modsContainer, boolean clientSide) {
+        this(weaponContainer, modsContainer, clientSide, null);
+    }
+
+    public TeshinModSession(SimpleContainer weaponContainer, SimpleContainer modsContainer, boolean clientSide,
+                            @Nullable Player viewer) {
         this.weaponContainer = weaponContainer;
         this.modsContainer = modsContainer;
         this.clientSide = clientSide;
+        this.viewer = viewer;
     }
 
     private static int slotCount() {
@@ -138,6 +148,9 @@ public final class TeshinModSession {
             return false;
         }
         if (!(stack.getItem() instanceof WeaponModItem item)) {
+            return false;
+        }
+        if (!item.canBeInstalledBy(stack, this.viewer)) {
             return false;
         }
         WeaponModProfile profile = item.profileOf(stack);

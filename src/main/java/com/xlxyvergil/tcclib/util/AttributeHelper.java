@@ -32,11 +32,10 @@ import java.util.UUID;
 public class AttributeHelper {
 
     /**
-     * 声明收集栈：栈非空时处于「只登记不施加」模式。饰品的 {@code declareModifiers} 在这层里运行，
-     * 由 collectDeclarations 收集成一份修饰符表交给 Curios 官方通道（CurioAttributeModifierEvent
-     * → getAttributeModifiers），属性面板因此能按 Curios 的规则把修饰符映射回佩戴的饰品栈显示来源图标。
+     * 声明收集栈：栈非空时处于「只登记不施加」模式。改装件/属性声明在这层里运行，
+     * 由 collectDeclarations 收集成一份修饰符表返回给调用方，统一输出到实体属性或武器面板。
      * <p>
-     * 用栈而不是单个变量，是为了容忍嵌套调用（声明期间又触发了别的饰品计算）。
+     * 用栈而不是单个变量，是为了容忍嵌套调用（声明期间又触发了别的属性计算）。
      */
     private static final ThreadLocal<ArrayDeque<Multimap<Holder<Attribute>, AttributeModifier>>> DECLARATION_SINK =
         ThreadLocal.withInitial(ArrayDeque::new);
@@ -202,7 +201,7 @@ public class AttributeHelper {
      * 施加（或登记）一条属性修饰符。
      *
      * <p>本库的属性声明是两段式的：收集模式下只登记，由
-     * {@code BaseCurioItem.applyDeclaredEffects} 统一写入实体。条件不满足时要<b>声明中性值
+     * {@code collectDeclarations} 产出的修饰符表统一写入实体。条件不满足时要<b>声明中性值
      * （0.0）</b>而不是提前 {@code return}：写入阶段只覆盖本轮声明到的 UUID，
      * 上一轮留下、本轮没再声明的旧值不会被自动撤销，会一直挂在实体上。</p>
      *
@@ -295,7 +294,7 @@ public class AttributeHelper {
             if (LibAttributeBonus.isBlacklisted(holder.key().location())) {
                 continue;
             }
-            // 收集模式：全属性声明不依赖实体已有实例，逐个登记后由 Curios 统一施加。
+            // 收集模式：全属性声明不依赖实体已有实例，逐个登记后由调用方统一施加。
             if (isCollecting()) {
                 if (value != 0.0) {
                     collect(holder, new AttributeModifier(id, value, operation));

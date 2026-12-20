@@ -16,6 +16,8 @@ import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
 import com.tacz.guns.resource.pojo.data.gun.ExtraDamage;
 import com.xlxyvergil.taa.util.AmmoCapacityHelper;
 import com.xlxyvergil.tcclib.gun.MagazineState;
+import com.xlxyvergil.tcclib.weapon.WeaponModCompatibility;
+import com.xlxyvergil.tcclib.weapon.api.WeaponKind;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -24,8 +26,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.common.ItemAbilities;
+import net.minecraft.world.item.UseAnim;
+import javax.annotation.Nullable;
 
 /**
  * 枪械类型判定与伤害读取的公共入口。
@@ -149,6 +154,23 @@ public class GunTypeChecker {
         return isHoldingValidGunType(livingEntity, ALL_GUN_TYPES);
     }
 
+    /** 单件物品是否为弓/弩：原版 BowItem、CrossbowItem 及其子类，或使用拉弓/上弩动作的自定义物品。 */
+    public static boolean isBowOrCrossbow(@Nullable ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem) {
+            return true;
+        }
+        UseAnim anim = stack.getUseAnimation();
+        return anim == UseAnim.BOW || anim == UseAnim.CROSSBOW;
+    }
+
+    /** 主手是否持有弓/弩。 */
+    public static boolean isHoldingBowOrCrossbow(LivingEntity livingEntity) {
+        return livingEntity != null && isBowOrCrossbow(livingEntity.getMainHandItem());
+    }
+
     /**
      * 读取持枪者主手 TACZ 枪械的子弹实际伤害（TAA 计算后伤害：配件伤害 × 玩家枪械伤害属性 × 弹丸数），不限制枪械类型。<br>
      * 用于动态 tooltip 显示与服务端伤害结算。若主手不是枪械或无法读取，返回 0。
@@ -194,9 +216,7 @@ public class GunTypeChecker {
         return damagePairs.getFirst().getDamage();
     }
 
-    /**
-     * 检查是否持有近战武器：物品可执行 ItemAbilities.SWORD_DIG（剑类行为），或主手基础 ATTACK_DAMAGE 属性值大于 0，满足任一即视为近战武器。
-     */
+    /** 主手是否为近战武器：按 {@link WeaponModCompatibility#classify(ItemStack)} 的总口径，非枪械、非弓弩即近战。 */
     public static boolean isHoldingMeleeWeapon(LivingEntity livingEntity) {
         return isMeleeWeapon(livingEntity.getMainHandItem());
     }
@@ -208,16 +228,10 @@ public class GunTypeChecker {
         return isMeleeWeapon(mainHand) || (offHand != mainHand && isMeleeWeapon(offHand));
     }
 
-    /** 单件手持物是否算近战武器：可执行剑类行为，或基础 ATTACK_DAMAGE 大于 0。 */
+    /** 单件物品是否为近战：空栈不算；TACZ 枪械、弓/弩以外的非空物品全部归近战。 */
     private static boolean isMeleeWeapon(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        // 1.21.1：Item#getAttributeModifiers(EquipmentSlot, ItemStack) 已删除，改读物品自带的
-        // ItemAttributeModifiers 组件（默认值 + 组件覆写由 ItemStack#getAttributeModifiers 合并好）。
-        return stack.canPerformAction(ItemAbilities.SWORD_DIG)
-            || stack.getAttributeModifiers().modifiers().stream()
-                .filter(entry -> entry.slot() == EquipmentSlotGroup.MAINHAND)
-                .filter(entry -> entry.attribute().value() == Attributes.ATTACK_DAMAGE.value())
-                .anyMatch(entry -> entry.modifier().amount() > 0);
+        WeaponKind kind = WeaponModCompatibility.classify(stack);
+        return kind != null && kind.isMelee();
     }
 
     /**

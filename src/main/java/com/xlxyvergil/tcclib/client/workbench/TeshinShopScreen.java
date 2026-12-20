@@ -18,6 +18,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
@@ -56,6 +58,7 @@ import java.util.Optional;
  * NeoForge 1.21.1 的 {@link EditBox#setTextShadow(boolean)} 直接关掉输入框文字投影。
  * {@code renderBackground} / {@code mouseScrolled} 用 1.21 的多参签名。</p>
  */
+@OnlyIn(Dist.CLIENT)
 public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
     // 紧凑居中面板：基准 360×260，随窗口适度缩放并设上限，不再铺满全屏（见 layout()）。
@@ -92,6 +95,12 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     /** 面板底部条：左下角放货币图标与持有量，右下角放「需要支付」。 */
     private static final int CART_FOOTER_H = 18;
     private static final int GAP = 6;
+    /**
+     * 改装页整体右移量（px）：普通槽群、武器格、背包与快捷栏一起右移，给左侧属性栏让出宽度。
+     * 扩展槽组（TCC special/arcane、xlvb 的 flame_moth/divine_key 等）位置相对普通网格原点计算，
+     * 因此会自动随普通网格原点一起右移；右移后若超出面板，会按已注册槽组的最右边界自动夹紧。
+     */
+    private static final int MOD_LAYOUT_SHIFT_X = 24;
     // 行内四段：图标+名称列、单价列、−/数量/＋ 控件、价格区。剩余宽度都归价格区，价格在区内居中。
     private static final int NAME_COL_W = 130;
     // 行左侧图标占的宽度（16px 物品图标 + 与名称之间的 6px 空隙）
@@ -152,11 +161,12 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     /** 能量蓝：选中态 / 悬停辉光的冷色点缀，浅底上取深蓝一档。 */
     private static final int COLOR_ENERGY_BLUE = 0xFF2E7FA8;
 
-    /** 拖拽滚动条的三种状态。 */
+    /** 拖拽滚动条的四种状态。 */
     private static final int DRAG_NONE = 0;
     private static final int DRAG_LIST = 1;
     private static final int DRAG_CART = 2;
     private static final int DRAG_SELL = 3;
+    private static final int DRAG_MOD_STATS = 4;
     /** 滚动条的可点宽度：画出来 4px，实际给光标留 12px 的容错。 */
     private static final int SCROLL_HIT_W = 12;
 
@@ -319,12 +329,20 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     private boolean modLayoutHasWeapon = true;
     /** 改装页左侧属性列表的滚动偏移（单位：行）；属性全部画完，显示不下时由滚轮上下滑动。 */
     private int modStatsScroll;
-    /** 属性正文使用 75% 小字号：同宽能容纳更长属性名，同高能显示更多行；标题保持正常字号。 */
-    private static final float MOD_STATS_TEXT_SCALE = 0.75F;
-    /** 小字号下的实际行距（px，约 9 × 0.75）。 */
-    private static final int MOD_STATS_LINE_H = 7;
-    /** 标题 10px + 分隔线 1px + 间距 4px，之后才是属性正文视口。 */
-    private static final int MOD_STATS_ROWS_TOP = 15;
+    /** 属性正文与数值统一使用 100% 原版字号（不缩放）；标题单独用 {@link #MOD_STATS_TITLE_SCALE}。 */
+    private static final float MOD_STATS_TEXT_SCALE = 1.0F;
+    /** 标题「武器属性加成」在 100% 基础上放大 15%。 */
+    private static final float MOD_STATS_TITLE_SCALE = 1.15F;
+    /** 正文相邻两行的推进量（px）：文字 8px 高，下方 11px 处画行下划线，再留出到下一行的间距。 */
+    private static final int MOD_STATS_ROW_ADVANCE = 16;
+    /** 每行自己的下划线相对该行文字顶部的偏移：文字与下划线间 3px，下划线与下一行间 3px。 */
+    private static final int MOD_STATS_UNDERLINE_OFFSET = 11;
+    /** 行下划线的粗细（px）。 */
+    private static final int MOD_STATS_UNDERLINE_THICKNESS = 2;
+    /** 100% 字号下的实际屏幕行距（px，等于行推进量，保证末行下划线仍在视口内）。 */
+    private static final int MOD_STATS_LINE_H = 16;
+    /** 放大后的标题占 11px + 分隔线 1px + 间距 4px，之后才是属性正文视口。 */
+    private static final int MOD_STATS_ROWS_TOP = 16;
 
     // 绘制层级：z 越大越靠前。
     //
@@ -608,6 +626,17 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         this.hotbarX = this.invGridX;
     }
 
+    /**
+     * 改装页背包/快捷栏的 X：在全局居中位置基础上右移 {@link #MOD_LAYOUT_SHIFT_X}，
+     * 与右侧普通槽群保持原有相对间距，同时让左侧属性栏能用到更宽的整列空间。
+     */
+    private int modInventoryX() {
+        int shifted = this.invGridX + MOD_LAYOUT_SHIFT_X;
+        int maxRightAligned = this.panelW - PAD - INV_GRID_W;
+        return Math.max(this.invGridX <= maxRightAligned ? this.invGridX : maxRightAligned,
+                Math.min(shifted, maxRightAligned));
+    }
+
     /** 把当前页的槽位坐标下发到菜单（四个页签只有这一处调用点）。 */
     private void applyTabLayout() {
         boolean modShowSlots = this.tab == TeshinShopMenu.TAB_MOD && !this.menu.weaponStack().isEmpty();
@@ -615,7 +644,10 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         TeshinShopMenu.ModLayout modLayout = this.tab == TeshinShopMenu.TAB_MOD
                 ? new TeshinShopMenu.ModLayout(this.modWeaponX, this.modWeaponY, this.modGridX, this.modGridY, modShowSlots)
                 : TeshinShopMenu.ModLayout.HIDDEN;
-        this.menu.applyTabLayout(this.tab, this.invGridX, this.invGridY, this.hotbarX, this.hotbarY,
+        // 改装页的背包格与快捷栏随模块一起右移；出售/强化页仍用居中的原坐标
+        int playerGridX = this.tab == TeshinShopMenu.TAB_MOD ? this.modInventoryX() : this.invGridX;
+        int playerHotbarX = this.tab == TeshinShopMenu.TAB_MOD ? playerGridX : this.hotbarX;
+        this.menu.applyTabLayout(this.tab, playerGridX, this.invGridY, playerHotbarX, this.hotbarY,
                 this.upgradeX, this.upgradeY, modLayout);
     }
 
@@ -678,15 +710,24 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         int contentBottom = this.invGridY - GAP;
         int cy = (top + contentBottom) / 2;
 
-        // 左侧属性列：贴面板左内边距起排，右缘一直用到背包网格左缘前的 GAP 呼吸位，尽量让长属性名完整显示；
+        // 左侧属性列：贴面板左内边距起排，右缘一直用到「改装页右移后的背包网格」左缘前的 GAP 呼吸位。
+        // 背包与模块一起右移 24px，属性栏因此比居中布局多出同样的整列宽度，长属性名和百分比数值可完整显示；
         // 只有面板极窄时才收窄，极端情况下属性名由 renderModStats 截断，数值始终右对齐。
         this.modStatsX = PAD;
-        this.modStatsW = Math.max(36, this.invGridX - GAP - this.modStatsX);
+        this.modStatsW = Math.max(36, this.modInventoryX() - GAP - this.modStatsX);
 
-        // 武器槽 + 普通 2×4 网格：以背包栏位中心线为轴居中（背包 162px 宽且由 layoutInventoryBlock
-        // 居中，因此这里直接按面板中线排 72px 宽的可见网格，和背包中心重合）。
+        // 武器槽 + 普通 2×4 网格：在面板居中位置基础上整体右移 MOD_LAYOUT_SHIFT_X，给左侧属性栏让宽。
+        // 右侧还挂着 TCC special/arcane 与 xlvb 两个槽组，按已注册槽组的最右边界夹紧，极小窗口也不出框。
+        int rightExtent = 72; // 普通槽自身宽度（4 列 × 18）
+        for (WeaponModSlotGroup group : WeaponModSlots.groups()) {
+            for (int i = 0; i < group.count(); i++) {
+                rightExtent = Math.max(rightExtent, group.xOf(i) + WeaponModSlotGroup.SLOT_SIZE);
+            }
+        }
+        int desiredLeft = (this.panelW - 72) / 2 + MOD_LAYOUT_SHIFT_X;
+        int maxLeft = Math.max(PAD, this.panelW - PAD - rightExtent);
+        int clusterLeft = Math.max(PAD, Math.min(desiredLeft, maxLeft));
         final int clusterH = 66; // 武器槽 18 + 间距 8 + 两行普通槽 40
-        int clusterLeft = (this.panelW - 72) / 2;
         int clusterTop = cy - clusterH / 2;
         this.modGridX = clusterLeft;
         this.modGridY = clusterTop + 18 + 8;
@@ -1042,8 +1083,12 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         int top = this.topPos + this.modStatsY;
         int bottom = top + this.modStatsH;
         int y = top;
-        guiGraphics.drawString(this.font, Component.translatable("tcclib.shop.mod.stats_title"), x, y, COLOR_PRICE, false);
-        y += 10;
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(x, y, 0.0D);
+        guiGraphics.pose().scale(MOD_STATS_TITLE_SCALE, MOD_STATS_TITLE_SCALE, 1.0F);
+        guiGraphics.drawString(this.font, Component.translatable("tcclib.shop.mod.stats_title"), 0, 0, COLOR_PRICE, false);
+        guiGraphics.pose().popPose();
+        y += 11;
         guiGraphics.fill(x, y, right, y + 1, COLOR_ACCENT_GOLD);
         y += 4;
         int rows = (bottom - y) / MOD_STATS_LINE_H;
@@ -1059,7 +1104,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         // 有滚动条时在右侧留出细槽与间距，属性名/数值仍不重叠
         int contentRight = maxScroll > 0 ? right - 5 : right;
         int rowsTop = y;
-        // 正文整体按 75% 缩放绘制：字体宽度测量仍在缩放前的字体单位里进行，换算成视口的局部宽度
+        // 正文按 100% 原版字号绘制（缩放系数 1.0）：名称与数值都用正常大小
         int localWidth = Math.max(12, (int) Math.floor((contentRight - x) / MOD_STATS_TEXT_SCALE));
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(x, rowsTop, 0.0D);
@@ -1074,7 +1119,11 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             guiGraphics.drawString(this.font, name, 0, localY, COLOR_TEXT, false);
             int color = entry.amount() > 0.0D ? COLOR_STAT_GOOD : entry.amount() < 0.0D ? COLOR_BAD : COLOR_TEXT_DIM;
             guiGraphics.drawString(this.font, value, localWidth - valueW, localY, color, false);
-            localY += 9;
+            // 每个属性行自己的下划线：位于本行文字下方，并与下一行文字留出间距，逐行分隔便于横向对齐阅读
+            int ruleY = localY + MOD_STATS_UNDERLINE_OFFSET;
+            guiGraphics.fill(0, ruleY, localWidth, ruleY + MOD_STATS_UNDERLINE_THICKNESS,
+                    withAlpha(COLOR_ACCENT_GOLD, 120));
+            localY += MOD_STATS_ROW_ADVANCE;
         }
         guiGraphics.pose().popPose();
         if (maxScroll > 0) {
@@ -1082,10 +1131,11 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             int viewH = Math.max(1, bottom - rowsTop);
             int trackX = right - 1;
             guiGraphics.fill(trackX, rowsTop, trackX + 2, bottom, COLOR_ROW_LINE);
-            int thumbH = Mth.clamp((int) Math.round((double) viewH * rows / stats.size()), 8, viewH);
-            int travel = Math.max(0, viewH - thumbH);
-            int thumbY = rowsTop + (maxScroll <= 0 ? 0 : (int) Math.round((double) travel * start / maxScroll));
-            guiGraphics.fill(trackX, thumbY, trackX + 2, Math.min(bottom, thumbY + thumbH), COLOR_ACCENT_GOLD);
+            // 与鼠标拖拽/滚轮共用 scrollThumb 几何，绘制位置与拖动换算完全一致
+            int[] thumb = this.scrollThumb(rowsTop, viewH, stats.size(), rows, start);
+            if (thumb != null) {
+                guiGraphics.fill(trackX, thumb[0], trackX + 2, thumb[0] + thumb[1], COLOR_ACCENT_GOLD);
+            }
         }
     }
 
@@ -1896,11 +1946,50 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         return true;
     }
 
+    /**
+     * 改装页左侧属性列表的滚动条拖拽入口。
+     * 几何与 {@link #renderModStats} 绘制时完全一致：轨道从正文首行顶到面板底部内边距，宽度 2px；
+     * 命中向左右各放宽 6px 便于点中。按下后同样把几何写入 {@code drag*} 字段，拖动复用 {@link #dragScrollTo}。
+     */
+    private boolean beginModStatsDrag(double mouseX, double mouseY) {
+        if (this.tab != TeshinShopMenu.TAB_MOD) {
+            return false;
+        }
+        int visible = Math.max(0, (this.modStatsH - MOD_STATS_ROWS_TOP) / MOD_STATS_LINE_H);
+        if (visible <= 0) {
+            return false;
+        }
+        int total = WeaponModStats.collect(this.menu.weaponStack()).size();
+        int trackY = this.topPos + this.modStatsY + MOD_STATS_ROWS_TOP;
+        int trackH = Math.max(1, this.modStatsH - MOD_STATS_ROWS_TOP);
+        int[] thumb = this.scrollThumb(trackY, trackH, total, visible, this.modStatsScroll);
+        if (thumb == null) {
+            return false;
+        }
+        int trackX = this.leftPos + this.modStatsX + this.modStatsW - 1;
+        int hitPad = 6;
+        if (mouseX < trackX - hitPad || mouseX >= trackX + 2 + hitPad
+                || mouseY < trackY || mouseY >= trackY + trackH) {
+            return false;
+        }
+        boolean onThumb = mouseY >= thumb[0] && mouseY < thumb[0] + thumb[1];
+        // 按在拇指上保留抓取偏移，按在空白轨道上让拇指中心跳到光标处
+        this.dragGrabOffset = onThumb ? mouseY - thumb[0] : thumb[1] / 2.0D;
+        this.draggingScrollbar = DRAG_MOD_STATS;
+        this.dragTrackY = trackY;
+        this.dragTrackH = trackH;
+        this.dragTotal = total;
+        this.dragVisible = visible;
+        this.dragScrollTo(mouseY);
+        return true;
+    }
+
     /** 某种滚动条对应的滚动量字段。 */
     private int scrollOf(int kind) {
         return switch (kind) {
             case DRAG_CART -> this.cartScroll;
             case DRAG_SELL -> this.sellScroll;
+            case DRAG_MOD_STATS -> this.modStatsScroll;
             default -> this.scroll;
         };
     }
@@ -1909,6 +1998,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         switch (kind) {
             case DRAG_CART -> this.cartScroll = value;
             case DRAG_SELL -> this.sellScroll = value;
+            case DRAG_MOD_STATS -> this.modStatsScroll = value;
             default -> this.scroll = value;
         }
     }
@@ -2162,6 +2252,10 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             return super.mouseClicked(mouseX, mouseY, button);
         }
         if (this.tab == TeshinShopMenu.TAB_MOD) {
+            // 属性栏滚动条：左键按下拇指或轨道即进入拖拽，后续移动/松开由通用 mouseDragged/mouseReleased 接管
+            if (button == 0 && this.beginModStatsDrag(mouseX, mouseY)) {
+                return true;
+            }
             // 页签点击已由前面的 handleTabClick 处理；其余点击（槽位/背包）全部交给原版
             return super.mouseClicked(mouseX, mouseY, button);
         }

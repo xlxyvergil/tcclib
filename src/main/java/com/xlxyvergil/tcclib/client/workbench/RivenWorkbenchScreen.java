@@ -11,6 +11,8 @@ import com.xlxyvergil.tcclib.riven.RivenData;
 import com.xlxyvergil.tcclib.riven.RivenModifiers;
 import com.xlxyvergil.tcclib.workbench.menu.RivenWorkbenchMenu;
 import net.minecraft.client.gui.GuiGraphics;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -47,6 +49,7 @@ import java.util.Locale;
  * 1.x 的 {@code ProgressTexture} 在 2.x 已移除，进度条改用 {@link DrawerHelper} 纯色/渐变直接绘制
  * （暗底槽 + 赤毒红渐变填充 + 亮色前沿，观感一致）。</p>
  */
+@OnlyIn(Dist.CLIENT)
 public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbenchMenu> {
 
     private static final int WIDTH = 176;

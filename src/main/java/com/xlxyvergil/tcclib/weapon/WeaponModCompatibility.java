@@ -27,8 +27,13 @@ public final class WeaponModCompatibility {
     }
 
     /**
-     * 武器分类：TACZ 枪 → GUN（枪型规范化；取不到 type/gunId 为未知枪型仍归 GUN）；
-     * 否则近战口径 → MELEE；否则 {@code null}。
+     * 武器分类总口径（优先级固定）：
+     * <ol>
+     *   <li>TACZ {@link IGun} → {@code GUN}（枪型规范化；取不到 type/gunId 为未知枪型仍归 GUN）</li>
+     *   <li>弓/弩 → {@code BOW}（BowItem、CrossbowItem、UseAnim.BOW/CROSSBOW）</li>
+     *   <li>其余所有非空物品 → {@code MELEE}</li>
+     * </ol>
+     * 空栈返回 {@code null}。不再按剑类行为/攻击伤害筛近战，普通物品同样落入近战兜底。
      */
     @Nullable
     public static WeaponKind classify(@Nullable ItemStack stack) {
@@ -47,28 +52,13 @@ public final class WeaponModCompatibility {
             }
             return WeaponKind.gun(gunType);
         }
-        if (isMeleeWeapon(stack)) {
-            return WeaponKind.melee();
+        if (GunTypeChecker.isBowOrCrossbow(stack)) {
+            return WeaponKind.bow();
         }
-        return null;
+        return WeaponKind.melee();
     }
 
-    /** 近战口径（复刻 tcclib {@code GunTypeChecker} 私有判定，不改 tcclib）。 */
-    private static boolean isMeleeWeapon(ItemStack stack) {
-        if (stack.canPerformAction(ItemAbilities.SWORD_DIG)) {
-            return true;
-        }
-        // 1.21.1：物品属性修饰符改为 DataComponents + EquipmentSlotGroup，经 ItemStack.forEachModifier 读取
-        final boolean[] positiveAttackDamage = {false};
-        stack.forEachModifier(EquipmentSlot.MAINHAND, (holder, modifier) -> {
-            if (holder.value() == Attributes.ATTACK_DAMAGE && modifier.amount() > 0) {
-                positiveAttackDamage[0] = true;
-            }
-        });
-        return positiveAttackDamage[0];
-    }
-
-    /** 是否是可改装的武器：非空、数量 1、最大堆叠 1、分类非空。 */
+    /** 是否是可改装的武器：非空、数量 1、最大堆叠 1、分类非空（枪械/弓弩/其余近战三类之外为空栈）。 */
     public static boolean isModifiable(@Nullable ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.getCount() == 1
                 && stack.getMaxStackSize() == 1 && classify(stack) != null;
@@ -96,6 +86,6 @@ public final class WeaponModCompatibility {
             return false;
         }
         WeaponKind kind = classify(weapon);
-        return kind != null && profile.restriction().accepts(kind);
+        return kind != null && profile.restriction().accepts(kind) && item.canBeInstalledOn(modStack, weapon);
     }
 }

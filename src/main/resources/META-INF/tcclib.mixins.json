@@ -5,6 +5,6 @@
   "compatibilityLevel": "JAVA_21",
   "refmap": "tcclib.refmap.json",
   "mixins": [ "LivingEntityActiveEffectsGuardMixin" ],
-  "client": [],
+  "client": [ "ItemStackWeaponModTooltipMixin" ],
   "injectors": { "defaultRequire": 1 }
 }

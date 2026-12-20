@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
@@ -152,6 +153,16 @@ public class WeaponModItem extends Item {
             return false;
         }
         return this.allowedSlotGroups(profile).contains(groupId);
+    }
+
+    /** 安装者资格钩子（可绑定玩家的改装件覆写；默认任何人可装）。 */
+    public boolean canBeInstalledBy(ItemStack self, @Nullable Player player) {
+        return true;
+    }
+
+    /** 武器兼容钩子（按改装件自身变体/NBT 限制可安装的武器）；默认放行。 */
+    public boolean canBeInstalledOn(ItemStack self, ItemStack weapon) {
+        return true;
     }
 
     // ------------------------------------------------------------------ 属性钩子
