@@ -1,0 +1,193 @@
+package com.xlxyvergil.tcclib.registry;
+
+import com.xlxyvergil.tcclib.Tcclib;
+import com.xlxyvergil.tcclib.workbench.menu.TeshinShopMenu;
+import com.xlxyvergil.tcclib.fusion.FusionVesselItem;
+import com.xlxyvergil.tcclib.riven.RivenItem;
+import com.xlxyvergil.tcclib.recipe.FusionVesselCombineRecipe;
+import com.xlxyvergil.tcclib.recipe.FusionVesselCombineRecipeSerializer;
+import com.xlxyvergil.tcclib.recipe.KuvaConversionManager;
+import com.xlxyvergil.tcclib.recipe.KuvaConversionRecipe;
+import com.xlxyvergil.tcclib.recipe.KuvaConversionRecipeSerializer;
+import com.xlxyvergil.tcclib.recipe.ShopCatalogManager;
+import com.xlxyvergil.tcclib.recipe.ShopEntryRecipe;
+import com.xlxyvergil.tcclib.recipe.ShopEntryRecipeSerializer;
+import com.xlxyvergil.tcclib.workbench.RivenWorkbenchBlock;
+import com.xlxyvergil.tcclib.workbench.RivenWorkbenchBlockEntity;
+import com.xlxyvergil.tcclib.workbench.TeshinWorkbenchBlock;
+import com.xlxyvergil.tcclib.workbench.WorkbenchCoreBlockEntity;
+import com.xlxyvergil.tcclib.workbench.loot.SetFusionCountFunction;
+import com.xlxyvergil.tcclib.workbench.menu.RivenWorkbenchMenu;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunctionType;
+import net.minecraftforge.common.extensions.IForgeMenuType;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/**
+ * TCCLib 公共道具 / 方块 / 方块实体 / 菜单 / 配方类型与序列化器 / 战利品函数 的统一注册表。
+ *
+ * <p>全部注册在 {@code tcclib:} 命名空间下：融合容器、泰辛工作台、裂罅工作台，以及基础父卡
+ * {@code tcclib:riven}（通用型）与未揭秘模型物品 {@code tcclib:riven_unidentified}。
+ * 具体的 8 类型定制裂罅卡由内容扩展注册（更高优先级成为主宿主）。</p>
+ */
+public final class LibContent {
+
+    public static final DeferredRegister<Block> BLOCKS =
+            DeferredRegister.create(ForgeRegistries.BLOCKS, Tcclib.MODID);
+    public static final DeferredRegister<Item> ITEMS =
+            DeferredRegister.create(ForgeRegistries.ITEMS, Tcclib.MODID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, Tcclib.MODID);
+    public static final DeferredRegister<MenuType<?>> MENU_TYPES =
+            DeferredRegister.create(ForgeRegistries.MENU_TYPES, Tcclib.MODID);
+    public static final DeferredRegister<RecipeType<?>> RECIPE_TYPES =
+            DeferredRegister.create(Registries.RECIPE_TYPE, Tcclib.MODID);
+    public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
+            DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, Tcclib.MODID);
+    public static final DeferredRegister<LootItemFunctionType> LOOT_FUNCTIONS =
+            DeferredRegister.create(Registries.LOOT_FUNCTION_TYPE, Tcclib.MODID);
+
+    // ---------------- 方块 ----------------
+
+    public static final RegistryObject<Block> TESHIN_WORKBENCH = BLOCKS.register("teshin_workbench",
+            () -> new TeshinWorkbenchBlock(BlockBehaviour.Properties.of()
+                    .strength(3.0F, 6.0F)
+                    .lightLevel(state -> 8)
+                    .noOcclusion()));
+
+    public static final RegistryObject<Block> RIVEN_WORKBENCH = BLOCKS.register("riven_workbench",
+            () -> new RivenWorkbenchBlock(BlockBehaviour.Properties.of()
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .lightLevel(state -> 7)
+                    .noOcclusion()));
+
+    public static final RegistryObject<Item> TESHIN_WORKBENCH_ITEM = ITEMS.register("teshin_workbench",
+            () -> new BlockItem(TESHIN_WORKBENCH.get(), new Item.Properties()));
+
+    public static final RegistryObject<Item> RIVEN_WORKBENCH_ITEM = ITEMS.register("riven_workbench",
+            () -> new BlockItem(RIVEN_WORKBENCH.get(), new Item.Properties().stacksTo(1)));
+
+    // ---------------- 物品 ----------------
+
+    /** 融合容器（内融核心承载物）。 */
+    public static final RegistryObject<Item> FUSION_VESSEL = ITEMS.register("fusion_vessel",
+            () -> new FusionVesselItem(new Item.Properties().stacksTo(64)));
+
+    /** 未揭秘裂罅（库提供模型与基础物品）。 */
+    public static final RegistryObject<Item> RIVEN_UNIDENTIFIED = ITEMS.register("riven_unidentified",
+            () -> new Item(new Item.Properties().stacksTo(64)));
+
+    /** 基础父卡宿主（默认仅通用型 riven_general；扩展注册的 8 类型定制卡优先级更高）。 */
+    public static final RegistryObject<Item> RIVEN = ITEMS.register("riven",
+            () -> new RivenItem(RivenItem.defaultProperties()));
+
+    // ---------------- 方块实体 ----------------
+
+    public static final RegistryObject<BlockEntityType<RivenWorkbenchBlockEntity>> RIVEN_WORKBENCH_BE =
+            BLOCK_ENTITIES.register("riven_workbench",
+                    () -> BlockEntityType.Builder.of(RivenWorkbenchBlockEntity::new, RIVEN_WORKBENCH.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<WorkbenchCoreBlockEntity>> TESHIN_WORKBENCH_BE =
+            BLOCK_ENTITIES.register("teshin_workbench",
+                    () -> BlockEntityType.Builder.of(WorkbenchCoreBlockEntity::new, TESHIN_WORKBENCH.get()).build(null));
+
+    // ---------------- 菜单 ----------------
+
+    public static final RegistryObject<MenuType<RivenWorkbenchMenu>> RIVEN_WORKBENCH_MENU =
+            MENU_TYPES.register("riven_workbench",
+                    () -> IForgeMenuType.create((windowId, inv, data) ->
+                            new RivenWorkbenchMenu(windowId, inv, data.readBlockPos())));
+
+    public static final RegistryObject<MenuType<TeshinShopMenu>> TESHIN_SHOP =
+            MENU_TYPES.register("teshin_shop",
+                    () -> IForgeMenuType.create((windowId, inv, data) ->
+                            new TeshinShopMenu(windowId, inv, data.readBlockPos())));
+
+    // ---------------- 配方类型 / 序列化器 ----------------
+
+    public static final RegistryObject<RecipeType<KuvaConversionRecipe>> KUVA_CONVERSION_TYPE =
+            RECIPE_TYPES.register("kuva_conversion", () -> new RecipeType<KuvaConversionRecipe>() {
+                @Override
+                public String toString() {
+                    return "tcclib:kuva_conversion";
+                }
+            });
+
+    public static final RegistryObject<RecipeType<ShopEntryRecipe>> SHOP_ENTRY_TYPE =
+            RECIPE_TYPES.register("shop_entry", () -> new RecipeType<ShopEntryRecipe>() {
+                @Override
+                public String toString() {
+                    return "tcclib:shop_entry";
+                }
+            });
+
+    public static final RegistryObject<RecipeSerializer<FusionVesselCombineRecipe>> FUSION_VESSEL_COMBINE =
+            RECIPE_SERIALIZERS.register("fusion_vessel_combine", FusionVesselCombineRecipeSerializer::new);
+
+    public static final RegistryObject<RecipeSerializer<KuvaConversionRecipe>> KUVA_CONVERSION =
+            RECIPE_SERIALIZERS.register("kuva_conversion", KuvaConversionRecipeSerializer::new);
+
+    public static final RegistryObject<RecipeSerializer<ShopEntryRecipe>> SHOP_ENTRY =
+            RECIPE_SERIALIZERS.register("shop_entry", ShopEntryRecipeSerializer::new);
+
+    // ---------------- 战利品函数 ----------------
+
+    public static final RegistryObject<LootItemFunctionType> SET_FUSION_COUNT =
+            LOOT_FUNCTIONS.register("set_fusion_count",
+                    () -> new LootItemFunctionType(new SetFusionCountFunction.Serializer()));
+
+    /** 扩展注册的改装件宿主物品（供通用 JEI/创造页遍历）；TCC 在入口登记自己的宿主。 */
+    private static final java.util.List<java.util.function.Supplier<RegistryObject<Item>>> EXTRA_HOSTS =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void registerHost(java.util.function.Supplier<RegistryObject<Item>> host) {
+        if (host != null) {
+            EXTRA_HOSTS.add(host);
+        }
+    }
+
+    /** 全部已知改装件宿主：库基础父卡宿主 + 扩展登记宿主（保持顺序）。 */
+    public static java.util.List<RegistryObject<Item>> ordered() {
+        java.util.List<RegistryObject<Item>> out = new java.util.ArrayList<>();
+        out.add(RIVEN);
+        for (java.util.function.Supplier<RegistryObject<Item>> host : EXTRA_HOSTS) {
+            RegistryObject<Item> obj = host.get();
+            if (obj != null) {
+                out.add(obj);
+            }
+        }
+        return out;
+    }
+
+    private LibContent() {
+    }
+
+    /** 全部 DeferredRegister 挂到 mod 事件总线（顺序：方块 → 物品 → 方块实体 → 菜单 → 配方 → 战利品）。 */
+    public static void register(IEventBus bus) {
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
+        BLOCK_ENTITIES.register(bus);
+        MENU_TYPES.register(bus);
+        RECIPE_TYPES.register(bus);
+        RECIPE_SERIALIZERS.register(bus);
+        LOOT_FUNCTIONS.register(bus);
+    }
+
+    /** 客户端配方表来源（KuvaConversionManager / ShopCatalogManager）由库自己登记。 */
+    public static void registerClientRecipeSources(java.util.function.Supplier<net.minecraft.world.item.crafting.RecipeManager> source) {
+        KuvaConversionManager.registerClientSource(source);
+        ShopCatalogManager.registerClientSource(source);
+    }
+}

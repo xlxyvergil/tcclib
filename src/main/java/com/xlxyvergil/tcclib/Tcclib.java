@@ -10,13 +10,18 @@ import com.xlxyvergil.tcclib.net.VariantSyncHandler;
 import com.xlxyvergil.tcclib.registry.LibMobEffects;
 import com.xlxyvergil.tcclib.util.LibEffectGuard;
 import com.xlxyvergil.tcclib.util.TabFillingRegistry;
-import com.xlxyvergil.tcclib.variant.VariantDatapackSource;
+import com.xlxyvergil.tcclib.variant.plain.ItemVariantDatapackSource;
+import com.xlxyvergil.tcclib.registry.LibContent;
+import com.xlxyvergil.tcclib.riven.RivenPoolManager;
+import com.xlxyvergil.tcclib.riven.RivenContent;
+import com.xlxyvergil.tcclib.weapon.EquipmentRefreshHandler;
+import com.xlxyvergil.tcclib.weapon.WeaponModAttributeHandler;
+import com.xlxyvergil.tcclib.weapon.WeaponModDefinitions;
+import com.xlxyvergil.tcclib.weapon.WeaponModEffectHandler;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
@@ -45,6 +50,22 @@ public class Tcclib {
         LibAttributes.register(modBus);
         // 属性注入所有实体类型：不用 @Mod.EventBusSubscriber（注解写错 modid 时 Forge 静默跳过注册），显式 addListener
         modBus.addListener(LibAttributes::injectIntoEntities);
+        // 改装件变体定义数据源 data/<ns>/weapon_mods/*.json（通用，跨所有命名空间扫描）
+        WeaponModDefinitions.init();
+
+        // 0.3.0 公共内容：融合容器 / 未识别裂罅 / 通用裂罅宿主 / 两个工作台方块、方块实体、菜单、
+        // 配方类型与序列化器、set_fusion_count 战利品函数。全部注册在 tcclib: 命名空间。
+        LibContent.register(modBus);
+        // 库提供基础未揭秘裂罅（优先级 0）；扩展可注册自己的自定义未揭秘卡，工作台接受所有已登记版本
+        RivenContent.registerUnidentified(Tcclib.id("riven_unidentified"), 0, LibContent.RIVEN_UNIDENTIFIED);
+
+        // 武器改装引擎：属性输出、特效分派、主手切换刷新 TACZ 缓存
+        MinecraftForge.EVENT_BUS.register(WeaponModAttributeHandler.class);
+        MinecraftForge.EVENT_BUS.register(WeaponModEffectHandler.class);
+        MinecraftForge.EVENT_BUS.register(EquipmentRefreshHandler.class);
+        // 裂罅词条池数据包（data/<ns>/riven_pools/*.json，跨所有命名空间）
+        MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RivenPoolManager.INSTANCE));
+
         // 效果表层保护：登记本库命名空间，getActiveEffects*() 的受控视图只保护已登记的命名空间。
         // 下游模组（xlvergilbaubles 等）各自登记自己的命名空间，这里不代劳。
         LibEffectGuard.registerNamespace(Tcclib.MODID);
@@ -68,16 +89,8 @@ public class Tcclib {
         // 事件订阅集中点：效果类里不允许出现 EVENT_BUS.register(this)
         MinecraftForge.EVENT_BUS.register(HeavenFireBleedingHandler.class);
 
-        // 变体定义加载：AddReloadListenerEvent 不在 mod 总线上（未实现 IModBusEvent），必须挂 game bus
-        MinecraftForge.EVENT_BUS.addListener(
-                (AddReloadListenerEvent event) -> VariantDatapackSource.onAddReloadListener(event));
-
-        // 客户端钩子：登出清表。
-        // 客户端不再把 VariantDatapackSource 挂到 RegisterClientReloadListenersEvent ——
-        // 客户端资源管理器只暴露 assets/，读不到 data/<ns>/curio_variants/，注册只会得到空表，
-        // 再把服务端刚下发的定义覆盖掉。客户端定义一律来自 VariantSyncS2CPacket。
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> com.xlxyvergil.tcclib.client.TcclibClient.registerClientHooks());
+        // 通用普通物品变体定义数据包加载：AddReloadListenerEvent 必须挂 game bus
+        MinecraftForge.EVENT_BUS.addListener(ItemVariantDatapackSource::onAddReloadListener);
 
         // 创造页填充：BuildCreativeModeTabContentsEvent 在 mod 总线上触发（仅客户端）
         modBus.register(TabFillingRegistry.class);

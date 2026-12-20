@@ -1,0 +1,84 @@
+package com.xlxyvergil.tcclib.variant.plain;
+
+import com.xlxyvergil.tcclib.Tcclib;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * 新通用层「变体定义 → 带 NBT 的物品栈」的构造入口。
+ *
+ * <p>写出的 NBT 与旧栈同键（{@code tcc_variant} = 完整 id、{@code tcc_series} = series），
+ * 因此旧战利品表与读取工具都能识别新栈。造出的 stack 立刻用
+ * {@link ItemVariantNbt#readVariantId(ItemStack)} 回读校验，失败则跳过。</p>
+ */
+public final class ItemVariantStacks {
+
+    private ItemVariantStacks() {
+    }
+
+    /**
+     * 造某个系列的全部变体 stack（顺序与 {@link ItemVariantDatapackSource#bySeries(String)} 一致）。
+     *
+     * @param item   系列对应的物品；{@code null} 返回空表
+     * @param series 系列 key；空返回空表
+     * @return 不可变列表；未加载时为空表（非 {@code null}）
+     */
+    public static List<ItemStack> build(@Nullable Item item, @Nullable String series) {
+        if (item == null || series == null || series.isBlank()) {
+            return List.of();
+        }
+        List<ItemStack> stacks = new ArrayList<>();
+        for (ItemVariantDefinition definition : ItemVariantDatapackSource.bySeries(series)) {
+            ItemStack stack = create(item, definition);
+            if (stack != null) {
+                stacks.add(stack);
+            }
+        }
+        return List.copyOf(stacks);
+    }
+
+    /**
+     * 造单个变体 stack。
+     *
+     * @param item      物品；{@code null} 返回 {@link ItemStack#EMPTY}
+     * @param variantId 变体 id；定义不存在返回 {@link ItemStack#EMPTY}
+     */
+    public static ItemStack of(@Nullable Item item, @Nullable ResourceLocation variantId) {
+        if (item == null || variantId == null) {
+            return ItemStack.EMPTY;
+        }
+        ItemVariantDefinition definition = ItemVariantDatapackSource.get(variantId);
+        if (definition == null) {
+            Tcclib.LOGGER.debug("通用物品变体 id '{}' 解析失败（数据包未装载该变体），跳过", variantId);
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = create(item, definition);
+        return stack == null ? ItemStack.EMPTY : stack;
+    }
+
+    // ------------------------------------------------------------------ 内部
+
+    /** 写 NBT 并回读校验；失败返回 {@code null}。 */
+    @Nullable
+    private static ItemStack create(Item item, ItemVariantDefinition definition) {
+        ItemStack stack = new ItemStack(item);
+        ItemVariantNbt.write(stack, definition.id(), definition.series());
+        if (!Objects.equals(ItemVariantNbt.readVariantId(stack), definition.id())) {
+            Tcclib.LOGGER.debug("通用物品变体 {} 写入 NBT 后回读失败（物品 {}），已跳过",
+                    definition.id(), itemName(item));
+            return null;
+        }
+        return stack;
+    }
+
+    private static String itemName(Item item) {
+        return String.valueOf(ForgeRegistries.ITEMS.getKey(item));
+    }
+}

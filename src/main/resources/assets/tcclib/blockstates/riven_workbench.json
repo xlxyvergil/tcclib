@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north,active=false": {
+      "model": "tcclib:block/riven_workbench"
+    },
+    "facing=east,active=false": {
+      "model": "tcclib:block/riven_workbench"
+    },
+    "facing=south,active=false": {
+      "model": "tcclib:block/riven_workbench"
+    },
+    "facing=west,active=false": {
+      "model": "tcclib:block/riven_workbench"
+    },
+    "facing=north,active=true": {
+      "model": "tcclib:block/riven_workbench"
+    },
+    "facing=east,active=true": {
+      "model": "tcclib:block/riven_workbench"
+    },
+    "facing=south,active=true": {
+      "model": "tcclib:block/riven_workbench"
+    },
+    "facing=west,active=true": {
+      "model": "tcclib:block/riven_workbench"
+    }
+  }
+}

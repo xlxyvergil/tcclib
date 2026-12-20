@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.xlxyvergil.tcclib.Tcclib;
-import com.xlxyvergil.tcclib.variant.VariantDatapackSource;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.OnDatapackSyncEvent;
@@ -18,7 +17,7 @@ import java.util.Map;
  * 变体定义的网络同步：服务端下发 / 客户端落表。
  *
  * <p><b>为什么必须下发：</b>客户端资源管理器只暴露 {@code assets/}，读不到
- * {@code data/<命名空间>/curio_variants/}；客户端自己读 jar 只会得到空表。因此服务端在
+ * {@code data/<命名空间>/<源目录>/}；客户端自己读 jar 只会得到空表。因此服务端在
  * {@link OnDatapackSyncEvent}（玩家登录 + {@code /reload}）时把整张表发给玩家。</p>
  *
  * <p><b>空表绝不发送</b>：服务端「真的没有变体」不能变成客户端「清空」；客户端侧
@@ -53,46 +52,50 @@ public final class VariantSyncHandler {
     }
 
     private static void sendToPlayer(ServerPlayer player) {
-        Map<ResourceLocation, String> raw = VariantDatapackSource.INSTANCE.allRawJson();
-        if (raw.isEmpty()) {
-            Tcclib.LOGGER.warn("tcclib: 变体表为空，跳过变体同步");
-            return;
+        // 通用物品变体：按源逐个下发；即使该源为空也发送（空表成功加载要照实清客户端缓存）
+        for (com.xlxyvergil.tcclib.variant.plain.ItemVariantDatapackSource source
+                : com.xlxyvergil.tcclib.variant.plain.ItemVariantDatapackSource.sources()) {
+            Map<ResourceLocation, String> sourceRaw = source.allRawJson();
+            LibNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                    new ItemVariantSyncS2CPacket(source.directory(), sourceRaw));
+            Tcclib.LOGGER.debug("tcclib: 已向 {} 同步通用物品变体[{}] {} 条",
+                    player.getGameProfile().getName(), source.directory(), sourceRaw.size());
         }
-        LibNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new VariantSyncS2CPacket(raw));
-        Tcclib.LOGGER.debug("tcclib: 已向 {} 同步变体定义 {} 条",
-                player.getGameProfile().getName(), raw.size());
     }
 
     /**
-     * 客户端收到同步快照：把原始 JSON 文本解析成 JsonObject 后落表。
+     * 新通用层：客户端收到按源同步快照（{@code ItemVariantSyncS2CPacket}）后按源落表。
      *
-     * <p>解析放在客户端线程（{@code enqueueWork} 之后），单个坏条目只跳过、不牵连整包；
-     * 落表走 {@link VariantDatapackSource#applySnapshot}，与数据包路径共用同一套校验。</p>
+     * <p>说明：<b>空表合法</b>（照实清空本源）；
+     * 逐条解析，非对象/异常单条跳过；来源目录未登记 → warn 跳过。</p>
      *
-     * @param rawById id → 原始 JSON 文本；空表直接忽略
+     * @param source  源目录标识（如 {@code weapon_mods}）
+     * @param rawById id → 原始 JSON 文本
      */
-    public static void onSnapshotReceived(Map<ResourceLocation, String> rawById) {
-        if (rawById == null || rawById.isEmpty()) {
-            Tcclib.LOGGER.warn("tcclib: 收到空的变体同步包，已忽略");
+    public static void onItemSnapshotReceived(String source, Map<ResourceLocation, String> rawById) {
+        com.xlxyvergil.tcclib.variant.plain.ItemVariantDatapackSource target =
+                com.xlxyvergil.tcclib.variant.plain.ItemVariantDatapackSource.byDirectory(source);
+        if (target == null) {
+            Tcclib.LOGGER.warn("tcclib: 收到未登记的通用物品变体源 '{}' 的同步包，已忽略", source);
             return;
         }
-        Map<ResourceLocation, JsonObject> parsed = new LinkedHashMap<>(rawById.size());
-        for (Map.Entry<ResourceLocation, String> entry : rawById.entrySet()) {
-            try {
-                JsonElement element = GSON.fromJson(entry.getValue(), JsonElement.class);
-                if (element == null || !element.isJsonObject()) {
-                    Tcclib.LOGGER.warn("变体同步包中的 {} 不是 JSON 对象，已跳过", entry.getKey());
-                    continue;
+        Map<ResourceLocation, JsonObject> parsed = new LinkedHashMap<>();
+        if (rawById != null) {
+            for (Map.Entry<ResourceLocation, String> entry : rawById.entrySet()) {
+                try {
+                    JsonElement element = GSON.fromJson(entry.getValue(), JsonElement.class);
+                    if (element == null || !element.isJsonObject()) {
+                        Tcclib.LOGGER.warn("通用物品变体[{}]同步包中的 {} 不是 JSON 对象，已跳过",
+                                source, entry.getKey());
+                        continue;
+                    }
+                    parsed.put(entry.getKey(), element.getAsJsonObject());
+                } catch (RuntimeException exception) {
+                    Tcclib.LOGGER.warn("通用物品变体[{}]同步包中的 {} 解析失败，已跳过：{}",
+                            source, entry.getKey(), exception.toString());
                 }
-                parsed.put(entry.getKey(), element.getAsJsonObject());
-            } catch (RuntimeException exception) {
-                Tcclib.LOGGER.warn("变体同步包中的 {} 解析失败，已跳过：{}", entry.getKey(), exception.toString());
             }
         }
-        if (parsed.isEmpty()) {
-            Tcclib.LOGGER.warn("tcclib: 变体同步包解析后为空，已忽略");
-            return;
-        }
-        VariantDatapackSource.INSTANCE.applySnapshot(parsed, SOURCE_NAME);
+        target.applySnapshot(parsed, SOURCE_NAME);
     }
 }

@@ -3,7 +3,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '6.0.54'
     // Mixin：refmap 生成 + 把 config 登记进 manifest（org.spongepowered.mixin 在 Gradle 插件门户上）
     id 'org.spongepowered.mixin' version '0.7.+'
-    // 库工程：需要 api 配置，使 Curios / TACZ 出现在下游（tcc / xlvergilbaubles）的编译期类路径上。
+    // 库工程：需要 api 配置，使 TACZ / Photon / LDLib 出现在下游的编译期类路径上。
     id 'java-library'
     id 'eclipse'
     id 'idea'
@@ -48,7 +48,7 @@ minecraft {
 repositories {
     mavenCentral()
 
-    // Modrinth maven：Curios 走这里（与旧工程一致）
+    // Modrinth maven：部分可选编译期依赖走这里
     exclusiveContent {
         forRepository {
             maven {
@@ -102,17 +102,18 @@ repositories {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
-    // Curios：出现在本库的公共签名（槽位/修饰符）里 → api
-    api fg.deobf("maven.modrinth:curios:5.14.1+1.20.1")
+    // 0.3.0 起本库不声明也不装配旧的饰品（slot/modifier）API 依赖。
     // TACZ：枪械类型判定出现在公共签名里 → api
     api fg.deobf("curse.maven:timeless-and-classics-zero-1028108:9454481")
     // TAA（TaczAttributeAdd）：只在实现内部使用 → implementation
     implementation fg.deobf("curse.maven:taczattributeadd-1393583:8996993")
-    // Fused Critical Core：硬依赖，但**不再 jarJar 内嵌**——直接从 CurseForge 取
-    // （fileId 见 gradle.properties 的 fusedcrit_file）。运行期由玩家/整合包单独安装，
-    // mods.toml 里已把 fusedcritical 声明为 mandatory。
-    implementation fg.deobf("curse.maven:fused-critical-1859610:${fusedcrit_file}") {
+    // Fused Critical Core（modId: fusedcritical）：硬依赖，按原设计以 jarJar 内嵌进本库产物，
+    // 玩家/下游不需要单独安装 fusedcritical（fileId 见 gradle.properties 的 fusedcrit_file）。
+    // 编译期仍走 fg.deobf 取 official 映射；写法与 SimpleBedrockModel 一致，
+    // 版本范围 [1.0.3,2.0.0) 与 mods.toml 的 mandatory 声明一致。
+    implementation fg.deobf(jarJar("curse.maven:fused-critical-1859610:${fusedcrit_file}")) {
         transitive = false
+        jarJar.ranged(it, '[1.0.3,2.0.0)')
     }
 
     // JEI：只编译期用 API，运行期由玩家自行安装；不引入 runtimeOnly 完整 jar
@@ -215,15 +216,19 @@ jar {
     finalizedBy 'reobfJar'
 }
 
-// jarJar 的产物才是发布件（内含 SimpleBedrockModel）。默认它会叫 tcclib-<ver>-all.jar，
+// jarJar 的产物才是发布件（内含 fusedcritical 与 SimpleBedrockModel）。默认它会叫 tcclib-<ver>-all.jar，
 // 与 CI 里钉死的 <mod_id>-<mod_version>-<minecraft_version>.jar 不符，这里改成正式名。
 tasks.named('jarJar') {
     archiveFileName = jarFileName
+    archiveClassifier = ''
+    // FG6 必须把 jarJar 产物再 reobf 成 SRG（与 0.1.4 相同）：否则外层类是 official 名，真机直接崩；
+    // 也保证 mavenProd 发布的是 reobf 后的生产 jar。显式挂上，避免发布任务图只跑 jarJar 而不跑 reobfJarJar。
+    finalizedBy 'reobfJarJar'
 }
 
 // ——— 发布：向下游提供 official 映射（dev）jar ———
 // 注意：jar 任务被 reobfJar finalize，build/libs 下的产物会被原地改写成 SRG 名
-// （实测 BaseCurioItem 里是 m_41386_ 而不是 canBeHurtBy），因此不能直接发布 tasks.jar。
+// （实测发布 jar 中的方法名被重映射为 SRG 名），因此不能直接发布 tasks.jar。
 // devJar 用同一份 sourceSets.main.output 重新打包，内容等价于 reobf 之前的 jar。
 tasks.register('devJar', Jar) {
     group = 'build'
@@ -233,6 +238,10 @@ tasks.register('devJar', Jar) {
     from sourceSets.main.output
     // Mixin AP 的 refmap 落在 build/tmp/compileJava，jar 任务由 mixin 插件挂载，这里显式带上
     from(layout.buildDirectory.dir('tmp/compileJava')) { include '*.refmap.json' }
+    // 发布给下游的 dev 构件同样要带 jarJar 内嵌件（fusedcritical / SimpleBedrockModel）：
+    // 只取 jarJar 任务产出的 META-INF/jarjar/**（nested jar + metadata.json），外层类仍用本任务自己的 official 映射输出。
+    dependsOn tasks.named('jarJar')
+    from(tasks.named('jarJar').map { zipTree(it.archiveFile) }) { include 'META-INF/jarjar/**' }
     manifest {
         attributes([
             "Specification-Title": mod_id,
@@ -245,8 +254,8 @@ tasks.register('devJar', Jar) {
 
 // POM 依赖注入器：本工程用 artifact(...) 发布（没有 from components.java），
 // Gradle 不会自动往 POM 写任何依赖 —— 只把依赖改成 api 是不够的。
-// 这里手动把 api 配置的依赖按 compile scope 写进 POM，下游（tcc / xlvergilbaubles）
-// 依赖本库坐标时即可传递拿到 Curios / TACZ / Photon / LDLib 的编译 API。
+// 这里手动把 api 配置的依赖按 compile scope 写进 POM，下游
+// 依赖本库坐标时即可传递拿到 TACZ / Photon / LDLib 的编译 API。
 // 坐标保持 curse.maven / maven.modrinth 原样：下游需自行声明 CurseMaven / Modrinth 仓库，
 // Forge 线解析后还要 fg.deobf（与本工程 dependencies 块的写法一致）。
 def injectApiDeps = { MavenPublication pub ->
@@ -278,16 +287,14 @@ publishing {
             // api 依赖（含 Photon/LDLib）写进 POM，compile scope 传递下游
             injectApiDeps(delegate)
         }
-        // 生产构件（artifactId 带 -prod）：玩家直接安装的那个 jar，内容 = reobf 后的 SRG 生产 jar
-        // （jar 任务被 reobfJar 原地改写）。自 0.1.5 起不再 jarJar 内嵌 fusedcrit-core，
-        // 它与主构件（devJar）只差映射：这里 SRG 名，主构件 official 名。
+        // 生产构件（artifactId 带 -prod）：玩家直接安装的那个 jar，内容 = reobfJarJar 后的 SRG 生产 jar，
+        // 内含 META-INF/jarjar/**（fusedcritical + SimpleBedrockModel）。恢复 0.1.4 的发布方式：
+        // 发布 jarJar 任务产物（而不是未内嵌的普通 jar 任务）。
         mavenProd(MavenPublication) {
             groupId = 'com.xlxyvergil'
             artifactId = "tcclib-${minecraft_version}-prod"
             version = mod_version
-            // jar 任务带 archiveClassifier='dev'（避免与 jarJar 正式产物同名），
-            // 发布时必须清掉，否则产物变成 *-prod-<ver>-dev.jar，与历史布局（0.1.4 及以前）不一致。
-            artifact(tasks.named('jar')) { classifier = null }
+            artifact(tasks.named('jarJar')) { classifier = null }
             // 与主构件同一套 api 依赖面，保持两个 POM 一致
             injectApiDeps(delegate)
         }

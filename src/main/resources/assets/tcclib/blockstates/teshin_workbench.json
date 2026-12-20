@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "tcclib:block/teshin_workbench"
+    }
+  }
+}

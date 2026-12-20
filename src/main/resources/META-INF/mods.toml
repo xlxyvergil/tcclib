@@ -41,14 +41,6 @@ versionRange="[1.0.42,)"
 ordering="NONE"
 side="CLIENT"
 
-# Curios：公共签名里有槽位 / 修饰符类型，硬依赖
-[[dependencies.tcclib]]
-modId="curios"
-mandatory=true
-versionRange="[5.0,)"
-ordering="AFTER"
-side="BOTH"
-
 # TACZ（modId 仍为 tacz）：枪械类型判定来自它的 API，硬依赖
 [[dependencies.tcclib]]
 modId="tacz"

@@ -1,0 +1,7 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "tcclib:item/riven_unidentified",
+    "layer1": "tcclib:item/border_rift2"
+  }
+}

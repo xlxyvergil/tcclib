@@ -13,6 +13,38 @@
 自 0.1.5 起两者都不再内嵌 Fused Critical Core——它是独立必需依赖。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.2.0-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+#### 新增
+
+- **通用普通物品变体层**（`com.xlxyvergil.tcclib.variant.plain.*`，与 Curios 无关，纯加法）：`ItemVariantDefinition`（不读、不要求 `slot` 字段）、`ItemVariantDatapackSource`（按目录登记的独立数据包加载源，支持任意命名空间，空表为合法结果）、`ItemVariantNbt`（`tcc_variant`/`tcc_series`）、`ItemVariantStacks`。
+- **客户端助手**：`client.ItemVariantModelProperties`（谓词名由调用方给出，每物品独立绑定）、`client.ItemVariantSubtypeInterpreter`（JEI 子类型）。
+- **按源同步**：新增 `net.ItemVariantSyncS2CPacket`（`LibNet` 消息 id 2），登录/`/reload` 时按已登记源逐个下发；新源即使为空也发送（空表照实清空客户端本源）。
+
+#### 变更
+
+- `LibNet.PROTOCOL_VERSION` 由 `"5"` 升为 `"6"`（新增按源通用变体同步包）。**下游需同时升级到 tcclib 0.2.0**，旧客户端会被协议校验拒绝连接。
+- 旧 Curio API（`CurioVariantItem`、`BaseCurioItem`、`CurioTooltipHandler`、旧 `VariantDatapackSource.INSTANCE`、`tcclib:variant`、旧 `VariantStacks`/`VariantModelProperties`/`VariantSubtypeInterpreter`/`VariantTabExpander`、旧 `VariantSyncS2CPacket` 与 `VariantSyncHandler.onSnapshotReceived(Map)`）签名与行为均不变；`curio_variants` 默认源的加载、空表保护与同步路径逐字保留。
+
+### English
+
+For Forge 1.20.1.
+
+#### Added
+
+- **Generic plain-item variant layer** (`com.xlxyvergil.tcclib.variant.plain.*`, Curios-free, purely additive): `ItemVariantDefinition` (does not read or require a `slot` field), `ItemVariantDatapackSource` (independent per-directory datapack reload source, any namespace, empty table is a valid result), `ItemVariantNbt` (`tcc_variant`/`tcc_series`), `ItemVariantStacks`.
+- **Client helpers**: `client.ItemVariantModelProperties` (predicate name supplied by the caller, bound independently per item), `client.ItemVariantSubtypeInterpreter` (JEI subtype).
+- **Per-source sync**: new `net.ItemVariantSyncS2CPacket` (`LibNet` message id 2), sent per registered source on login/`/reload`; new sources are sent even when empty (an empty table clears the client's copy of that source).
+
+#### Changed
+
+- `LibNet.PROTOCOL_VERSION` bumped from `"5"` to `"6"` (adds the per-source generic variant sync packet). **Downstream mods must upgrade to tcclib 0.2.0 together**; older clients are rejected by the protocol check.
+- The legacy Curio API (`CurioVariantItem`, `BaseCurioItem`, `CurioTooltipHandler`, legacy `VariantDatapackSource.INSTANCE`, `tcclib:variant`, legacy `VariantStacks`/`VariantModelProperties`/`VariantSubtypeInterpreter`/`VariantTabExpander`, legacy `VariantSyncS2CPacket` and `VariantSyncHandler.onSnapshotReceived(Map)`) is unchanged in both signature and behaviour; the `curio_variants` default source keeps its loading, empty-table protection and sync paths verbatim.
+
 ## v0.1.7-1.20.1
 
 ### 中文

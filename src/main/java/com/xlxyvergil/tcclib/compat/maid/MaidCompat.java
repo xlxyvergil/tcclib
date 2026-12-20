@@ -1,6 +1,5 @@
 package com.xlxyvergil.tcclib.compat.maid;
 
-import com.xlxyvergil.tcclib.util.CurioSearchHelper;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -60,8 +59,10 @@ public final class MaidCompat {
     public static LivingEntity findWearingMaid(Level level, Predicate<ItemStack> predicate) {
         if (!isLoaded()) return null;
         for (LivingEntity maid : getMaids(level)) {
-            if (!CurioSearchHelper.findFirstEquippedStack(maid, predicate).isEmpty()) {
-                return maid;
+            for (ItemStack stack : maid.getAllSlots()) {
+                if (predicate.test(stack)) {
+                    return maid;
+                }
             }
         }
         return null;
