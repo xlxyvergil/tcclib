@@ -1,5 +1,9 @@
 # TCC Lib
 
+> 想把自己的改装件接入 TCCLib？请看中英双语 [改装件扩展指南](README_ADDON.md) 与 [裂罅（Riven）开发指南](README_RIVEN.md)。
+>
+> Adding your own weapon modification cards? See the bilingual [Addon Development Guide](README_ADDON.md) and [Riven Development Guide](README_RIVEN.md).
+
 Shared library for **TaczCurios** and **XLVerGil Baubles**. It holds everything the two mods have in common: the
 curio variant system, rarity tiers, attribute and mob-effect helpers, the reward/loot plumbing and the client-server
 sync layer. It ships no content on its own - install it because one of those two mods requires it.
