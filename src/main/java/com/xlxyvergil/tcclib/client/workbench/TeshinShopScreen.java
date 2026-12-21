@@ -954,6 +954,9 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
                 // 256×256）缩放到 ax,ay 起的 18×18 框内区域；边框/悬停辉光仍由上面的颜色纹理负责。
                 ResourceLocation slotTexture = group == null ? null : group.texture();
                 if (slotTexture != null) {
+                    // st.draw 的纯色底/边框经 LDLib2 写入 guiOverlay 缓冲，而 blit 走立即绘制。
+                    // 必须先提交底色再画底图，否则稍后的 flush 会用纯色盖住底图。
+                    guiGraphics.flush();
                     guiGraphics.blit(slotTexture, ax, ay, 18, 18, 0.0F, 0.0F, 256, 256, 256, 256);
                 }
                 ItemStack stack = slot.getItem();
