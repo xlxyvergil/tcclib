@@ -13,6 +13,47 @@
 自 0.1.5 起两者都不再内嵌 Fused Critical Core——它是独立必需依赖。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.3.0-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。**下游模组需升级到 TCCLib 0.3.0，并按新契约提供槽位数据/模块。**
+
+#### 新增
+
+- **数据包槽位体系**：`data/<ns>/weapon_mod_slots/<path>.json` 定义槽组数量、列数、偏移、排序、颜色、贴图与名称/说明键；变体通过 `slotGroups` 声明归属。删除代码槽位注册、槽组 resolver 与默认 normal 回退。
+- **槽位动态同步与工具提示**：登录/`/reload` 将槽位定义同步至客户端；`LibNet.PROTOCOL_VERSION` 升为 `"8"`；新增 `WeaponModSlotTooltip.lines(stack)` 供内容模组输出槽位类型行。
+- **严格槽位面板模块 API**：`WeaponModPanelModule` / `ClientWeaponModPanelModule` 按槽组认领，声明唯一正整数 `order` 与自身 `size`，只提供盒内局部布局；TCCLib 负责不重叠堆叠、模块间 10px 间隔、水平对齐玩家背包中轴、安装校验与严格越界检查，无旧布局回退。旧 `weaponSlot(...)` 声明会被拒绝。
+- **安装校验扩展点**：`WeaponModInstallValidator` / `WeaponModInstallRules` 提供带武器、目标槽位与只读当前视图的通用校验链。
+- **显示等级与呈现**：`EngineSettings.Provider.displayRankOffset()` 默认 0，`FusionData.displayLevel()/displayMaxLevel()` 仅作用于呈现；强化页输入、完成消息与客户端 tooltip 统一使用。
+- **调试配置**：`[weapon_mod_panel] show_module_frame`（默认 `false`）控制是否绘制模块范围金框。
+
+#### 变更
+
+- 武器格归 TCCLib 所有，固定在全部模块上方 10px 并同样对齐背包中轴，不再属于任何内容模组模块。
+- 泰辛改装页已装卡 tooltip 改走原版 `ItemStack` 组件管线，保留 `GatherComponents` 提供的图标与颜色。
+- 库创造页只展示工作台与融合容器等公共设施，裂罅卡与样品由内容模组展示。
+- 完整模块契约见 `README_PANEL_API.md`。
+
+### English
+
+For Forge 1.20.1. **Downstream mods must upgrade to TCCLib 0.3.0 and provide slot data/modules under the new contract.**
+
+#### Added
+
+- **Datapack slot definitions**: `data/<ns>/weapon_mod_slots/<path>.json` defines counts, columns, offsets, order, colors, textures and name/description keys; variants declare ownership through `slotGroups`. Code slot registration, group resolvers and the default normal fallback were removed.
+- **Dynamic slot sync and tooltip helper**: definitions sync on login/`/reload`; `LibNet.PROTOCOL_VERSION` is now `"8"`; `WeaponModSlotTooltip.lines(stack)` formats slot-type lines for content mods.
+- **Strict weapon-mod panel modules**: `WeaponModPanelModule` / `ClientWeaponModPanelModule` claim slot groups and declare a unique positive `order` plus their own `size`, supplying only box-local positions. TCCLib allocates non-overlapping boxes with a 10px gap, centers modules and the library-owned weapon slot on the inventory axis, validates bounds strictly and has no legacy layout fallback. Legacy `weaponSlot(...)` declarations are rejected.
+- **Install validators**: `WeaponModInstallValidator` / `WeaponModInstallRules` provide a generic validation chain with weapon, target slot and a read-only current view.
+- **Display rank and debug presentation**: `displayRankOffset()` defaults to 0 and affects presentation only; `[weapon_mod_panel] show_module_frame` defaults to `false`.
+
+#### Changed
+
+- The weapon slot belongs to TCCLib above all modules and is centered on the same inventory axis.
+- Installed-card tooltips in the Modify page use the native `ItemStack` component pipeline, preserving custom icons and colors.
+- The library creative tab exposes shared facilities only.
+- See `README_PANEL_API.md` for the complete module contract.
+
 ## v0.2.0-1.20.1
 
 ### 中文
