@@ -106,7 +106,8 @@ public class WeaponModItem extends Item {
             return null;
         }
         WeaponRestriction restriction = this.restrictionFor(path);
-        return new WeaponModProfile(path, restriction == null ? WeaponRestriction.any() : restriction);
+        return new WeaponModProfile(path, restriction == null ? WeaponRestriction.any() : restriction,
+                definition.slotGroups());
     }
 
     /**
@@ -118,23 +119,15 @@ public class WeaponModItem extends Item {
     }
 
     /**
-     * 该变体允许装进哪些槽组（命名空间槽组 id，见 {@link WeaponModSlots}）。默认询问
-     * {@link WeaponModRules} 的槽组解析器；无解析器认领时回退 {@code tcclib:normal}。
-     * 返回空集合表示该变体不允许安装到任何槽位。
-     */
-    protected Set<ResourceLocation> slotGroupsFor(String variantId) {
-        return WeaponModRules.slotGroupsFor(variantId);
-    }
-
-    /**
-     * 合法画像对应的允许槽组 id（不可变、非 null）。画像为空或其变体不在本宿主白名单时返回空集合。
-     * 安装准入与 NBT 结构校验都以此为准；运行期属性/特效不再检查槽组。
+     * 合法画像对应的允许槽组 id（保序不可变、非 null）。画像为空或其变体不在本宿主白名单时返回空集合。
+     * <b>必须</b>由变体数据包 {@code slotGroups} 显式声明归属；未声明（空集合）返回空集合，不允许安装到任何槽，
+     * 不再回退旧版代码解析器或默认普通槽。安装准入与 NBT 结构校验都以此为准；运行期属性/特效不再检查槽组。
      */
     public final Set<ResourceLocation> allowedSlotGroups(@Nullable WeaponModProfile profile) {
         if (profile == null || !this.variantIds.contains(profile.variantId())) {
             return Set.of();
         }
-        Set<ResourceLocation> declared = this.slotGroupsFor(profile.variantId());
+        Set<ResourceLocation> declared = profile.slotGroups();
         if (declared == null || declared.isEmpty()) {
             return Set.of();
         }

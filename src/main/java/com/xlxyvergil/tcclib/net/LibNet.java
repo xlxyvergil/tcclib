@@ -20,12 +20,13 @@ import java.util.Optional;
  * {@code "3"} 是含变体定义同步包的版本；{@code "4"} 是移除该通道、变体改为两端各读自己 jar
  * 的版本，该版本下客户端读不到 {@code data/} 内容；
  * {@code "5"} 恢复服务端下发变体定义，并以 {@code registerClientHooks()} 的登出清表取代客户端资源重载；
- * {@code "6"} 新增按源通用变体同步包，即消息 id 2 的 {@code ItemVariantSyncS2CPacket}。）</p>
+ * {@code "6"} 新增按源通用变体同步包，即消息 id 2 的 {@code ItemVariantSyncS2CPacket}；
+ * {@code "7"} 为 0.3.0 通用变体与商店载荷版本；{@code "8"} 新增数据包槽组定义同步包。）</p>
  */
 public final class LibNet {
 
     /** 协议版本；包结构一变就升，两端不一致时 Forge 会在登录阶段直接拒绝连接。 */
-    public static final String PROTOCOL_VERSION = "7";
+    public static final String PROTOCOL_VERSION = "8";
 
     /** 通道路径；完整通道名是 {@code tcclib:main}。 */
     private static final String CHANNEL_PATH = "main";
@@ -70,6 +71,14 @@ public final class LibNet {
             ItemVariantSyncS2CPacket::encode,
             ItemVariantSyncS2CPacket::decode,
             ItemVariantSyncS2CPacket::handle,
+            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        // 消息 id 3：数据包武器改装槽组定义同步
+        CHANNEL.registerMessage(
+            nextMessageId++,
+            WeaponModSlotSyncS2CPacket.class,
+            WeaponModSlotSyncS2CPacket::encode,
+            WeaponModSlotSyncS2CPacket::decode,
+            WeaponModSlotSyncS2CPacket::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         Tcclib.LOGGER.debug("tcclib: 网络通道 tcclib:{} 已注册，协议版本 {}", CHANNEL_PATH, PROTOCOL_VERSION);
     }

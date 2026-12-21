@@ -91,6 +91,9 @@ public class Tcclib {
 
         // 通用普通物品变体定义数据包加载：AddReloadListenerEvent 必须挂 game bus
         MinecraftForge.EVENT_BUS.addListener(ItemVariantDatapackSource::onAddReloadListener);
+        // 武器改装槽组数据包：data/<ns>/weapon_mod_slots/*.json
+        MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
+                event.addListener(com.xlxyvergil.tcclib.weapon.WeaponModSlotData.INSTANCE));
 
         // 创造页填充：BuildCreativeModeTabContentsEvent 在 mod 总线上触发（仅客户端）
         modBus.register(TabFillingRegistry.class);

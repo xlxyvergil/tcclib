@@ -6,7 +6,10 @@ import com.xlxyvergil.tcclib.Tcclib;
 import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 通用普通物品变体的不可变数据描述，对应数据包文件
@@ -23,6 +26,9 @@ import java.util.Objects;
  *       {@code modelPredicateValue}（有限数字）。</li>
  *   <li><b>不读、不要求 {@code slot}</b>：本层物品不占饰品槽；旧数据残留的 {@code slot} 字段
  *       作为未知字段被忽略，不会导致拒绝。</li>
+ *   <li><b>{@code slotGroups}</b>：槽位归属的字符串数组（如 {@code ["tcclib:normal"]} / {@code ["tcc:special"]}）。
+ *       通用普通物品可不填；<b>武器改装件必须显式填写</b>，缺省解析为空集合时该改装件不允许进入任何槽位。
+ *       一旦提供就必须是非空数组且每项都是合法 {@link ResourceLocation}，否则整条定义拒绝。</li>
  *   <li><b>未知字段一律忽略。</b></li>
  * </ul>
  *
@@ -32,6 +38,7 @@ import java.util.Objects;
  * @param rarityId           稀有度 id
  * @param icon               图标贴图 id
  * @param modelPredicateValue 模型谓词取值（模型 {@code overrides} 里比对的数）
+ * @param slotGroups         数据包槽位归属（保序不可变）；空集合表示未配置，武器改装件据此禁止安装
  */
 public record ItemVariantDefinition(
         ResourceLocation id,
@@ -39,7 +46,8 @@ public record ItemVariantDefinition(
         String translationKey,
         ResourceLocation rarityId,
         ResourceLocation icon,
-        float modelPredicateValue) {
+        float modelPredicateValue,
+        Set<ResourceLocation> slotGroups) {
 
     public ItemVariantDefinition {
         Objects.requireNonNull(id, "id");
@@ -47,6 +55,8 @@ public record ItemVariantDefinition(
         Objects.requireNonNull(translationKey, "translationKey");
         Objects.requireNonNull(rarityId, "rarityId");
         Objects.requireNonNull(icon, "icon");
+        Objects.requireNonNull(slotGroups, "slotGroups");
+        slotGroups = Collections.unmodifiableSet(new LinkedHashSet<>(slotGroups));
     }
 
     /**
@@ -85,7 +95,11 @@ public record ItemVariantDefinition(
         if (modelPredicateValue == null) {
             return null;
         }
-        return new ItemVariantDefinition(id, series, translationKey, rarityId, icon, modelPredicateValue);
+        Set<ResourceLocation> slotGroups = optionalSlotGroups(json, id);
+        if (slotGroups == null) {
+            return null;
+        }
+        return new ItemVariantDefinition(id, series, translationKey, rarityId, icon, modelPredicateValue, slotGroups);
     }
 
     /** 来源 namespace，由 {@link #id()} 反推，不写在 JSON 里。 */
@@ -94,6 +108,36 @@ public record ItemVariantDefinition(
     }
 
     // ------------------------------------------------------------------ 小工具
+
+    /**
+     * 读可选 {@code slotGroups}：缺省返回空集合；出现但非字符串数组/空数组/含非法 id 时返回 null 拒绝整条。
+     */
+    @Nullable
+    private static Set<ResourceLocation> optionalSlotGroups(JsonObject json, ResourceLocation id) {
+        if (!json.has("slotGroups")) {
+            return Set.of();
+        }
+        JsonElement element = json.get("slotGroups");
+        if (element == null || element.isJsonNull() || !element.isJsonArray() || element.getAsJsonArray().isEmpty()) {
+            Tcclib.LOGGER.warn("通用物品变体定义 {} 的 slotGroups 必须是非空字符串数组，已整条拒绝", id);
+            return null;
+        }
+        Set<ResourceLocation> result = new LinkedHashSet<>();
+        for (JsonElement entry : element.getAsJsonArray()) {
+            if (entry == null || entry.isJsonNull() || !isString(entry)) {
+                Tcclib.LOGGER.warn("通用物品变体定义 {} 的 slotGroups 含非字符串项，已整条拒绝", id);
+                return null;
+            }
+            String raw = entry.getAsString().trim();
+            ResourceLocation groupId = raw.isEmpty() ? null : ResourceLocation.tryParse(raw);
+            if (groupId == null) {
+                Tcclib.LOGGER.warn("通用物品变体定义 {} 的 slotGroups 含非法 id '{}'，已整条拒绝", id, raw);
+                return null;
+            }
+            result.add(groupId);
+        }
+        return result;
+    }
 
     /** 读必填字符串；缺失/非字符串/空串 → warn 并返回 null（调用方据此拒绝整条）。 */
     @Nullable
