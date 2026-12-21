@@ -13,6 +13,34 @@
 自 0.1.5 起两者都不再内嵌 Fused Critical Core——它是独立必需依赖。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.3.1-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+#### 变更
+
+- **融合等级完全由变体 JSON 决定**：`ItemVariantDefinition` 新增可选顶层非负整数 `maxLevel`；`FusionData` / `FusionUpgradeUtil` 只读取当前变体定义的 `maxLevel`，不再按物品稀有度推导最高等级，也不再提供旧的稀有度等级默认行为。
+- 未配置 `maxLevel` 的变体没有等级系统：不显示等级行、不可融合升级；非法配置记录诊断并按无等级处理。TCCLib 不再提供 `WeaponModRegistry`、`Provider#maxLevel` 或按稀有度配置的等级上限。
+- 已保存的旧等级仍读取并按变体 `maxLevel` 夹紧；EBC、升级费用、属性倍率与裂罅生成规则不改。
+
+#### 新增
+
+- `RivenItem#onRivenRerolled(ItemStack, RandomSource)` 循环成功钩子：在 `RivenGenerator.reroll` 写回新词条、递增循环次数并保留锁定掩码之后、返回成功之前调用；失败路径不调用。内容模组可借此维护卡牌实例状态。
+
+### English
+
+For Forge 1.20.1.
+
+#### Changed
+
+- **Fusion rank caps are defined solely by variant JSON**: `ItemVariantDefinition` accepts an optional top-level non-negative integer `maxLevel`; `FusionData` / `FusionUpgradeUtil` read only that value and no longer derive ranks from item rarity or keep the legacy rarity fallback. Variants without it have no rank system (no level line, not upgradeable); invalid values are diagnosed and treated as no levels. `WeaponModRegistry`, `Provider#maxLevel` and rarity-based rank caps were removed.
+
+#### Added
+
+- `RivenItem#onRivenRerolled(ItemStack, RandomSource)`, invoked only after a successful `RivenGenerator.reroll` has written the new affixes, incremented rolls and preserved locks.
+
 ## v0.3.0-1.20.1
 
 ### 中文

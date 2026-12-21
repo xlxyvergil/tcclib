@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-本文面向希望把自己的改装件接入 TCCLib（`tcclib`）0.3.0 的模组作者。适用于 **1.20.1 Forge** 与 **1.21.1 NeoForge**；两版 API 基本一致，差异会在示例中单独标出。
+本文面向希望把自己的改装件接入 TCCLib（`tcclib`）0.3.1 的模组作者。适用于 **1.20.1 Forge** 与 **1.21.1 NeoForge**；两版 API 基本一致，差异会在示例中单独标出。
 
 ## 1. 职责边界
 
@@ -27,7 +27,7 @@ repositories {
 }
 
 dependencies {
-    implementation fg.deobf("com.xlxyvergil:tcclib-1.20.1:0.3.0") { transitive = false }
+    implementation fg.deobf("com.xlxyvergil:tcclib-1.20.1:0.3.1") { transitive = false }
 }
 ```
 
@@ -35,7 +35,7 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation("com.xlxyvergil:tcclib-1.21.1:0.3.0") { transitive = false }
+    implementation("com.xlxyvergil:tcclib-1.21.1:0.3.1") { transitive = false }
 }
 ```
 
@@ -413,7 +413,7 @@ RivenContent.registerUnidentified(
 
 ## 9. 发布前检查清单
 
-- [ ] 模组元数据声明 `tcclib` 为必需依赖，版本与 0.3.0 API 对齐
+- [ ] 模组元数据声明 `tcclib` 为必需依赖，版本与 0.3.1 API 对齐
 - [ ] 物品继承 `WeaponModItem` 且 `stacksTo(1)`
 - [ ] 变体 id（构造函数）、JSON 文件名、`ItemVariantStacks` 查询 id 三者一致，命名空间等于物品命名空间
 - [ ] `data/<modid>/weapon_mods/*.json`、`assets/<modid>/models/item/*.json`、贴图、中英文语言键齐全
@@ -429,7 +429,7 @@ RivenContent.registerUnidentified(
 
 # English
 
-This guide is for mod authors who want to add their own weapon modification items to **TCCLib (`tcclib`) 0.3.0**. It applies to **1.20.1 Forge** and **1.21.1 NeoForge**. The API is essentially the same on both lines; loader-specific differences are called out in the examples.
+This guide is for mod authors who want to add their own weapon modification items to **TCCLib (`tcclib`) 0.3.1**. It applies to **1.20.1 Forge** and **1.21.1 NeoForge**. The API is essentially the same on both lines; loader-specific differences are called out in the examples.
 
 ## 1. Responsibilities
 
@@ -452,7 +452,7 @@ repositories {
 }
 
 dependencies {
-    implementation fg.deobf("com.xlxyvergil:tcclib-1.20.1:0.3.0") { transitive = false }
+    implementation fg.deobf("com.xlxyvergil:tcclib-1.20.1:0.3.1") { transitive = false }
 }
 ```
 
@@ -460,7 +460,7 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation("com.xlxyvergil:tcclib-1.21.1:0.3.0") { transitive = false }
+    implementation("com.xlxyvergil:tcclib-1.21.1:0.3.1") { transitive = false }
 }
 ```
 
@@ -784,7 +784,7 @@ Selling is not per-card datapack data; it is computed from **rarity + fusion lev
 
 ## 9. Pre-release checklist
 
-- [ ] Mod metadata requires `tcclib` and targets the 0.3.0 API
+- [ ] Mod metadata requires `tcclib` and targets the 0.3.1 API
 - [ ] Item extends `WeaponModItem` with `stacksTo(1)`
 - [ ] Constructor variant ids, JSON file names and `ItemVariantStacks` ids match; namespace equals item namespace
 - [ ] `data/<modid>/weapon_mods/*.json`, item/variant models, textures and en_us/zh_cn language keys are bundled

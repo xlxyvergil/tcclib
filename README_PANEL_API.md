@@ -1,6 +1,6 @@
 # TCCLib 1.20.1 槽位面板模块 API（严格序号 + 自身尺寸，无旧布局回退）
 
-适用于 TCCLib 0.3.0 的 **1.20.1 Forge** 分支。旧 `TeshinModPageExtension` 与旧 `priority()` 模块契约均已删除。
+适用于 TCCLib 0.3.1 的 **1.20.1 Forge** 分支。旧 `TeshinModPageExtension` 与旧 `priority()` 模块契约均已删除。
 
 ## 1. 核心规则
 
