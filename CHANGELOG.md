@@ -13,6 +13,44 @@
 自 0.2.0 起重新以 jarJar 内嵌 Fused Critical Core（1.0.4）与 SimpleBedrockModel（2.6.2）。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.3.0-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1（21.1.248）。与 1.20.1 线 v0.3.0 对齐。**下游模组需升级到 TCCLib 0.3.0，并按新契约提供槽位数据/模块。**
+
+#### 新增
+
+- **数据包槽位体系与动态同步**：`data/<ns>/weapon_mod_slots/<path>.json` 定义槽位，变体以 `slotGroups` 声明归属；删除代码槽位注册、槽组 resolver 与默认 normal 回退；统一 `tcclib:main` 协议版本升为 `"8"`，新增 `WeaponModSlotTooltip.lines(stack)`。
+- **严格槽位面板模块 API**：`WeaponModPanelModule` / `ClientWeaponModPanelModule` 按槽组认领，声明唯一正整数 `order` 与自身 `size`，只提供盒内局部坐标；TCCLib 分配不重叠区域、保留 10px 模块间隔、以玩家背包中轴居中并严格拒绝越界或旧 `weaponSlot` 声明，无旧布局回退。
+- **安装校验与显示等级**：新增通用 `WeaponModInstallValidator` / `WeaponModInstallRules`；`EngineSettings.Provider.displayRankOffset()` 默认 0，仅影响强化页、消息与 tooltip 呈现。
+- **调试配置**：`[weapon_mod_panel] show_module_frame` 默认 `false`，仅在调试模块范围时开启。
+
+#### 变更
+
+- 武器格归 TCCLib 所有，固定在全部模块上方 10px 并与模块共同对齐背包中轴，不再由模块声明。
+- 泰辛改装页已装卡 tooltip 走原版 `ItemStack` 组件管线，保留极性图标等客户端组件；保留 LDLib2 底图绘制前 `flush` 修复。
+- 库创造页只展示公共设施，裂罅卡与样品交由内容模组展示。
+- 完整模块契约、NeoForge 客户端注册方式与严格失败规则见 `README_PANEL_API.md`。
+
+### English
+
+For NeoForge 1.21.1 (21.1.248), aligned with the 1.20.1 line. **Downstream mods must upgrade to TCCLib 0.3.0 and provide slot data/modules under the new contract.**
+
+#### Added
+
+- **Datapack slot definitions and dynamic sync**: slot groups live under `data/<ns>/weapon_mod_slots/` and variants declare `slotGroups`; code registration, resolvers and the default normal fallback were removed. The unified `tcclib:main` protocol is now `"8"`, and `WeaponModSlotTooltip.lines(stack)` was added.
+- **Strict panel modules**: `WeaponModPanelModule` / `ClientWeaponModPanelModule` claim slot groups, declare unique positive `order` and their own `size`, and provide box-local positions only. TCCLib allocates non-overlapping boxes with 10px gaps, centers modules and the library-owned weapon slot on the inventory axis, and strictly rejects out-of-bounds or legacy `weaponSlot` declarations with no fallback.
+- **Install validators and display rank**: generic `WeaponModInstallValidator` / `WeaponModInstallRules`; `displayRankOffset()` defaults to 0 and affects presentation only.
+- **Debug option**: `[weapon_mod_panel] show_module_frame` defaults to `false`.
+
+#### Changed
+
+- The weapon slot belongs to TCCLib above all modules with a 10px gap and shares the inventory center axis.
+- Installed-card tooltips in the Modify page use the native `ItemStack` component pipeline, preserving custom icons; the LDLib2 pre-blit `flush` fix is retained.
+- The library creative tab shows shared facilities only; Riven cards and samples belong to content mods.
+- See `README_PANEL_API.md` for the full NeoForge contract and strict failure rules.
+
 ## v0.2.0-1.21.1
 
 ### 中文
