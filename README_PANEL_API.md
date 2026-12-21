@@ -1,6 +1,6 @@
-# TCCLib 0.3.0 槽位面板模块 API（1.21.1 NeoForge：严格序号 + 自身尺寸，无旧布局回退）
+# TCCLib 0.3.1 槽位面板模块 API（1.21.1 NeoForge：严格序号 + 自身尺寸，无旧布局回退）
 
-适用于 TCCLib 0.3.0 的 **1.21.1 NeoForge** 分支；同一套严格模块契约也存在于 1.20.1 Forge 分支。本文描述的是 1.21.1 NeoForge 的事件、注册与网络用法。旧 `TeshinModPageExtension` 与旧 `priority()` 模块契约均已删除。
+适用于 TCCLib 0.3.1 的 **1.21.1 NeoForge** 分支；同一套严格模块契约也存在于 1.20.1 Forge 分支。本文描述的是 1.21.1 NeoForge 的事件、注册与网络用法。旧 `TeshinModPageExtension` 与旧 `priority()` 模块契约均已删除。
 
 ## 1. 核心规则
 
@@ -159,5 +159,5 @@ public final class MyCardsClientSetup {
 ## 9. 1.21.1 网络说明
 
 - 1.21.1 NeoForge 不使用旧版的单通道编号消息模型；每个包实现 `CustomPacketPayload`（自带 `Type` 与 `StreamCodec`），在 MOD 总线的 `RegisterPayloadHandlersEvent` 中用 `PayloadRegistrar#playToClient / playToServer` 注册，发送用 `PacketDistributor`。
-- TCCLib 0.3.0 在 1.21.1 只有**统一的 `tcclib:main` 协议注册器，协议版本 `8`**（`LibNet.PROTOCOL_VERSION = "8"`）：配置同步、通用物品变体定义同步、数据包槽组定义同步与工作台商店的 5 个载荷（`WorkbenchNet.register(registrar)`）全部并入这一注册器；不存在另一个独立的工作台通道或注册器。
+- TCCLib 0.3.1 在 1.21.1 只有**统一的 `tcclib:main` 协议注册器，协议版本 `8`**（`LibNet.PROTOCOL_VERSION = "8"`）：配置同步、通用物品变体定义同步、数据包槽组定义同步与工作台商店的 5 个载荷（`WorkbenchNet.register(registrar)`）全部并入这一注册器；不存在另一个独立的工作台通道或注册器。
 - 槽位面板模块 API 本身不新增 TCCLib 网络载荷；槽位定义仍由数据包同步。需要自有网络的内容模组应注册自己的 `CustomPacketPayload`（例如 TCC 的改装请求/结果使用独立的 `tcc:modding` 协议 `1`，不修改 `tcclib:main`）。

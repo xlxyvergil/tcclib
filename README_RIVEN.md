@@ -2,7 +2,7 @@
 
 [简体中文](#简体中文) | [English](#english)
 
-适用于 TCCLib 0.3.0，Minecraft **1.20.1 Forge** / **1.21.1 NeoForge**。普通改装件注册见 [README_ADDON.md](README_ADDON.md)。
+适用于 TCCLib 0.3.1，Minecraft **1.20.1 Forge** / **1.21.1 NeoForge**。普通改装件注册见 [README_ADDON.md](README_ADDON.md)。
 
 ## 简体中文
 
@@ -177,7 +177,7 @@ TCC 约定每个宿主一个父模型 `assets/tcc/models/item/riven.json`，用�
 
 ## English
 
-Applies to TCCLib 0.3.0 for Minecraft **1.20.1 Forge** / **1.21.1 NeoForge**. For ordinary cards see [README_ADDON.md](README_ADDON.md).
+Applies to TCCLib 0.3.1 for Minecraft **1.20.1 Forge** / **1.21.1 NeoForge**. For ordinary cards see [README_ADDON.md](README_ADDON.md).
 
 ### 1. Ownership: engine in the library, cards in content mods
 

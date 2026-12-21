@@ -13,6 +13,33 @@
 自 0.2.0 起重新以 jarJar 内嵌 Fused Critical Core（1.0.4）与 SimpleBedrockModel（2.6.2）。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.3.1-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1，与 1.20.1 线 v0.3.1 对齐。
+
+#### 变更
+
+- **融合等级完全由变体 JSON 决定**：变体定义顶层可选非负整数 `maxLevel` 是唯一等级上限来源；删除按稀有度推导的 `Provider#maxLevel`、`WeaponModRegistry` 与全部旧默认行为。
+- 未配置即无等级系统：不显示等级行、不可融合升级；非法配置诊断后按无等级处理。EBC、升级费用、属性倍率与既有 NBT 读取规则保留。
+
+#### 新增
+
+- `RivenItem#onRivenRerolled(ItemStack, RandomSource)` 通用裂罅循环成功钩子；仅成功写回新词条后调用，失败不调用。
+
+### English
+
+For NeoForge 1.21.1, aligned with the 1.20.1 line.
+
+#### Changed
+
+- **Variant JSON is the only source of fusion rank caps**: optional top-level non-negative `maxLevel`; rarity-based rank defaults, `Provider#maxLevel` and `WeaponModRegistry` were removed. Missing `maxLevel` means no rank system; invalid values are diagnosed and treated as no levels.
+
+#### Added
+
+- `RivenItem#onRivenRerolled(ItemStack, RandomSource)` success-only Riven reroll hook.
+
 ## v0.3.0-1.21.1
 
 ### 中文
