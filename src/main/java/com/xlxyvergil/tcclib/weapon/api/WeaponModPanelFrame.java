@@ -22,7 +22,7 @@ public record WeaponModPanelFrame(int panelW, int panelH, int invGridX, int invG
     /** 库自有武器格边长（与原生槽位一致）。 */
     public static final int WEAPON_SLOT_SIZE = 18;
     /** 武器格底边到首个模块盒顶边的最小间距。 */
-    public static final int WEAPON_MODULE_GAP = 8;
+    public static final int WEAPON_MODULE_GAP = 10;
     /** 改装页背包网格相对居中位置的右移量。 */
     public static final int MOD_INVENTORY_SHIFT_X = 24;
     /** 面板左右内边距。 */

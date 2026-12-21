@@ -2371,10 +2371,8 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         if (hovered == null) {
             return;
         }
-        List<Component> lines;
-        if (hovered.hasItem()) {
-            lines = new ArrayList<>(getTooltipFromItem(this.minecraft, hovered.getItem()));
-        } else {
+        List<Component> lines = null;
+        if (!hovered.hasItem()) {
             WeaponModSlotGroup group = groupForSlot(hovered.index);
             if (group == null || group.nameKey() == null || group.nameKey().isEmpty()) {
                 return;
@@ -2387,7 +2385,13 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         guiGraphics.flush();
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(0.0D, 0.0D, TOOLTIP_Z);
-        guiGraphics.renderTooltip(this.font, lines, Optional.empty(), mouseX, mouseY);
+        if (hovered.hasItem()) {
+            // 已装卡走原版 ItemStack tooltip 管线：保留 GatherComponents、自定义 ClientTooltipComponent 图标与颜色。
+            // 旧实现把物品行烘成纯 Component 再画，改装页内会丢失 TCC 极性图标等客户端组件。
+            guiGraphics.renderTooltip(this.font, hovered.getItem(), mouseX, mouseY);
+        } else {
+            guiGraphics.renderTooltip(this.font, lines, Optional.empty(), mouseX, mouseY);
+        }
         guiGraphics.flush();
         guiGraphics.pose().popPose();
     }

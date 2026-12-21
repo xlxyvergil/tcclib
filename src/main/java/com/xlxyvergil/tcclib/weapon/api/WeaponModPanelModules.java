@@ -53,7 +53,7 @@ public final class WeaponModPanelModules {
     public static final ResourceLocation DEFAULT_MODULE_ID = ResourceLocation.fromNamespaceAndPath("tcclib", "default");
 
     /** 相邻生效模块盒子之间的垂直间隔（GUI 像素）；首个模块前与末个模块后不额外占用。 */
-    public static final int MODULE_GAP = 8;
+    public static final int MODULE_GAP = 10;
 
     private static final Object REGISTER_LOCK = new Object();
     private static volatile List<WeaponModPanelModule> modules = List.of();

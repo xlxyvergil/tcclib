@@ -26,9 +26,9 @@ public interface WeaponModPanelModule {
 
 解析时只处理“至少认领了一个当前已注册槽组”的模块：
 
-1. 取模块可用高度与尺寸上限：顶部 `Y = frame.moduleTop()`（内容顶部先由库保留 18px 武器格与 8px 间距，即 `26 + 18 + 8 = 52`），可用高度 `frame.contentBottom() - Y`；宽度上限为 `frame.panelW() - 8 - frame.modInventoryX()`。
+1. 取模块可用高度与尺寸上限：顶部 `Y = frame.moduleTop()`（内容顶部先由库保留 18px 武器格与 10px 间距，即 `26 + 18 + 10 = 54`），可用高度 `frame.contentBottom() - Y`；宽度上限为 `frame.panelW() - 8 - frame.modInventoryX()`。
 2. 按序号升序依次询问 `size(frame)`。
-3. 相邻模块之间由库统一留出 `WeaponModPanelModules.MODULE_GAP = 8` px 垂直间隔；第一块之前和最后一块之后不额外占位。
+3. 相邻模块之间由库统一留出 `WeaponModPanelModules.MODULE_GAP = 10` px 垂直间隔；第一块之前和最后一块之后不额外占位。
 4. 每块区域宽高即模块声明的 `WeaponModPanelSize(width,height)`，其 `boxY` 为前一块盒子底边加 `MODULE_GAP`：
    - 水平以玩家背包网格中轴居中：`boxX = frame.inventoryCenterX() - width / 2`，其中 `inventoryCenterX() = modInventoryX() + 81`。TCC、xlvb 等全部模块盒与武器格共用这一条中轴，不再按右侧剩余区域居中。
    - 垂直排列：第一块 `boxY = regionY`，之后每块 `boxY = 前一块 boxY + 前一块 height + MODULE_GAP`
@@ -99,7 +99,7 @@ WeaponModPanelModules.register(new MyPanelModule()); // 内部按 order() 排序
 ## 6. 边界与渲染注意
 
 - 库继续负责页签、面板底、属性列、背包/快捷栏、未认领槽位与真实 `Slot` 物品交互。
-- 库可给每个实际生效的模块盒子绘一圈 1px 金色外框，紧贴盒子外侧、不占模块内部坐标也不拦截点击；模块间 8px 间隔让金边彼此分开，模块不需要自己画外框。该外框仅用于调试，由 `tcclib-common.toml` 的 `weapon_mod_panel.show_module_frame` 控制，**默认 `false` 不显示**，设为 `true` 后才绘制。
+- 库可给每个实际生效的模块盒子绘一圈 1px 金色外框，紧贴盒子外侧、不占模块内部坐标也不拦截点击；模块间 10px 间隔让金边彼此分开，模块不需要自己画外框。该外框仅用于调试，由 `tcclib-common.toml` 的 `weapon_mod_panel.show_module_frame` 控制，**默认 `false` 不显示**，设为 `true` 后才绘制。
 - 认领槽位由模块自绘槽框、背景、物品、装饰与 hover；`fill` 是缓冲绘制，`blit` 是立即绘制，绘底图前需 `g.flush()`。
 - 模块没有自己的按钮/弹层时不要消费鼠标/键盘事件，返回 `false` 让 TCCLib 菜单的真实 `Slot` 继续处理原生物品搬运。
 - 模块只读视图、可发已定义意图包；不得客户端写 NBT、预测扣料或改菜单状态。
