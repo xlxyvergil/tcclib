@@ -1727,7 +1727,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         return FusionData.from(this.upgradeStack()).level();
     }
 
-    /** 目标等级的最大值 = 该改装件稀有度的封顶等级。 */
+    /** 目标等级的最大值 = 该改装件当前变体定义 JSON 的 maxLevel（0 表示没有等级系统）。 */
     private int upgradeMaxLevel() {
         return FusionData.from(this.upgradeStack()).maxLevel();
     }

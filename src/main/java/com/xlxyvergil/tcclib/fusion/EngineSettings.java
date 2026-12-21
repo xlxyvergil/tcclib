@@ -7,7 +7,10 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * 融合升级 / 裂罅 / 融合容器的数值配置面。
+ * 融合升级经济（EBC 等） / 裂罅 / 融合容器的数值配置面。
+ *
+ * <p>融合等级上限不在这里配置：唯一来源是各变体定义 JSON 的 {@code maxLevel}；
+ * 未配置或非法的变体没有等级系统。</p>
  *
  * <p>算法在 TCCLib 内，数值由 {@link Provider} 提供：默认实现即 0.3.0 的出厂默认值；
  * 内容模组（TCC）可在入口用 {@link #setProvider(Provider)} 注册读取自身配置文件的适配器，
@@ -16,8 +19,6 @@ import java.util.List;
 public final class EngineSettings {
 
     public interface Provider {
-        int maxLevel(@Nullable Rarity rarity, int defaultMaxLevel);
-
         int ebc(@Nullable Rarity rarity, int defaultEbc);
 
         List<? extends String> levelScaleBlacklist();
@@ -49,11 +50,6 @@ public final class EngineSettings {
 
     /** 0.3.0 出厂默认值（与 TCC 原配置默认值一致）。 */
     private static final Provider DEFAULTS = new Provider() {
-        @Override
-        public int maxLevel(@Nullable Rarity rarity, int defaultMaxLevel) {
-            return defaultMaxLevel;
-        }
-
         @Override
         public int ebc(@Nullable Rarity rarity, int defaultEbc) {
             return defaultEbc;
@@ -125,23 +121,6 @@ public final class EngineSettings {
         } catch (RuntimeException | LinkageError failure) {
             return 0;
         }
-    }
-
-    /** 默认稀有度等级上限（内置口径：COMMON/UNCOMMON 10，RARE/EPIC 12，RIFT 12）。 */
-    public static int defaultMaxLevel(@Nullable Rarity rarity) {
-        if (rarity == null) {
-            return 0;
-        }
-        if (rarity == LibRarities.RIFT) {
-            return 12;
-        }
-        if (rarity == Rarity.COMMON || rarity == Rarity.UNCOMMON) {
-            return 10;
-        }
-        if (rarity == Rarity.RARE || rarity == Rarity.EPIC) {
-            return 12;
-        }
-        return 0;
     }
 
     /** 默认 EBC（COMMON 10 / UNCOMMON 20 / RARE 30 / EPIC 40 / RIFT 40）。 */

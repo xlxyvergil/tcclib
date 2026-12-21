@@ -128,33 +128,18 @@ public final class MyCards {
 
 改装件必须是可堆叠数量为 1 的物品；安装时 `stack.getCount()` 必须为 1。
 
-### 3.3 可选：为物品登记等级规则
+### 3.3 可选：在变体 JSON 中配置等级上限 `maxLevel`
 
-不调用 `WeaponModRegistry` 时保持默认行为：按物品/变体的稀有度读取 `EngineSettings.Provider`（装了 TCC 时是 TCC 配置，仅 TCCLib 时是库默认值）。默认等级上限为 `COMMON/UNCOMMON 10`、`RARE/EPIC 12`、`RIFT 12`。
+融合等级上限与稀有度、TOML 完全解耦：唯一来源是该变体定义 JSON 顶层的可选整数 `maxLevel`（>= 0）。
 
-如需覆盖，在**客户端和服务端都会执行的 common 初始化代码**里登记（只保存引用，不创建物品）：
+- 配置了 `maxLevel > 0`：该变体可融合升级，最高内部等级为 `maxLevel`，强化界面/工具提示/费用/分解与出售都按它计算；旧存档里超出的等级读取时夹紧到 `maxLevel`，但不会改写原始 NBT。
+- 未配置 `maxLevel`：该变体没有等级系统——有效等级恒为 0，不显示等级行，不能融合升级，也不进入可用内融核心分解/出售的集合。旧存档中已有的等级标签保留但不生效。未配置的可选字段不会拒绝定义。
+- 配置了非法值（负数、浮点、字符串、布尔、null、数组/对象或超出 int 范围）：只记录一次诊断日志，并按 0（没有等级系统）处理；不会抛异常，也不会导致整张变体表被拒绝。运行时不会自动改写非法原文。
+- 原始 JSON 会随现有变体同步通道整份下发到客户端，`maxLevel` 字段随原文保留；服务端与客户端解析同一份定义，得到同一个上限。
+- 不再有物品级/稀有度级等级规则注册表：不要通过稀有度、配置或任何旧 API 覆盖等级上限。
+- EBC（基础内融核心消耗）与等级缩放黑名单仍走 `EngineSettings.Provider` 的 `ebc` / `levelScaleBlacklist`，与 `maxLevel` 解耦。
 
-```java
-// 1. 不需要等级系统：恒为 0 级，不能强化、分解或出售
-WeaponModRegistry.register(() -> MyCards.MY_CARD.get(), WeaponModRegistry.noLevels());
-
-// 2. 固定最大等级 5；升级 EBC 沿用该物品当前稀有度的默认值
-WeaponModRegistry.register(() -> MyCards.MY_CARD.get(), WeaponModRegistry.fixedLevels(5));
-
-// 3. 固定最大等级 5，并自定义基础 EBC = 20
-WeaponModRegistry.register(() -> MyCards.MY_CARD.get(), WeaponModRegistry.fixedLevels(5, 20));
-
-// 4. 明确沿用稀有度默认口径（与不登记等价）
-WeaponModRegistry.register(() -> MyCards.MY_CARD.get(), WeaponModRegistry.rarityDefault());
-```
-
-规则：
-
-- `fixedLevels(maxLevel)`：`maxLevel` 范围 `1..30`；显式 EBC 版本要求 `ebc > 0`。未显式指定 EBC 时，仍取该物品当前稀有度的默认 EBC（COMMON 10 / UNCOMMON 20 / RARE 30 / EPIC·RIFT 40）。
-- 升到 `target` 级的累计消耗为 `EBC × (2^target − 1)`，实际从当前级升到目标级只扣差值；消耗用 `long` 计算并夹到 `int` 上限。
-- `noLevels()`：读取等级恒为 0，即使 NBT 被手工写入等级也不生效；因当前出售/分解只面向可升级改装件，所以这类卡不参与强化与出售。
-- 规则按**宿主物品**登记，同一物品的不同 JSON 变体共享同一规则；显式 EBC 未指定时按每个变体自身稀有度取默认 EBC。
-- 重复登记同一物品以最后一次为准；登记对象必须是 `WeaponModItem`。
+示例：`data/mycards/weapon_mods/my_card.json` 顶层加 `"maxLevel": 10` 即启用 10 级上限；省略则没有等级系统。
 
 ### 3.4 数据包：变体定义
 
@@ -194,6 +179,7 @@ WeaponModRegistry.register(() -> MyCards.MY_CARD.get(), WeaponModRegistry.rarity
 | `icon` | 是 | 图标资源 id（TCC 用作 tooltip/列表图标） |
 | `modelPredicateValue` | 是 | 数值，模型谓词读取它来选择覆盖模型 |
 | `slotGroups` | 武器改装件**必须** | 允许安装的槽组 id 非空字符串数组（如 `["tcclib:normal"]`、`["tcc:special"]`）。缺省时该改装件不允许进入任何槽；显式写空数组或非法项会拒绝整条定义。通用非武器变体可不填 |
+| `maxLevel` | 否 | 融合等级上限的唯一来源，非负整数；缺省或非法时按 0 处理（没有等级系统：不显示等级行、不能融合升级）；非法值只记一次诊断，不拒绝整条定义 |
 
 **重要约束**：定义的命名空间必须等于物品注册命名空间。物品是 `mycards:my_card`，JSON 就必须在 `data/mycards/...`；写到别的命名空间会被 `profileOf` 判为无效，物品无法安装。构造函数里的变体 id、JSON 文件名、`ItemVariantStacks` 使用的变体 id 三者必须一致。每个 `WeaponModItem` 变体还必须显式声明 `slotGroups`，没有默认普通槽兜底。
 
@@ -411,7 +397,7 @@ RivenContent.registerUnidentified(
 - 可升级改装件：`COMMON floor(10/3 × L + 5)`，`UNCOMMON floor(7.5 × L + 10)`，`RARE floor(12.5 × L + 15)`，`EPIC` / `RIFT` 为 `20 × (1 + L)`。
 - 融合容器按已存内融核心数返还，空容器不可卖。
 - 其他物品/不可升级改装件 `sellValue = 0`，不可出售。
-- `WeaponModRegistry.noLevels()` 的卡因封顶等级为 0，不进入强化/分解/出售集合。
+- 未在变体 JSON 配置 `maxLevel`（或非法按 0）的卡没有等级系统：有效等级恒为 0，不进入强化/分解/出售集合；旧 NBT 中的等级不会被改写，但不再生效。
 
 ## 8. 常见问题排查
 
@@ -421,8 +407,8 @@ RivenContent.registerUnidentified(
 | 放不进改装槽 | 不能是裸 `new ItemStack(item)`，必须用 `ItemVariantStacks.of/build` 带 `tcc_variant`；确认数量为 1、物品是 `WeaponModItem`；检查 `data/<命名空间>/weapon_mods` 与物品同名空间；检查 `restrictionFor` 枪型是否匹配；确认变体 JSON 显式写了正确的 `slotGroups`，且对应槽位 JSON 已被服务端加载并同步到客户端 |
 | 变体/槽位定义改完没变化 | 执行 `/reload` 或重进世界并重开改装界面；变体与槽位定义都由 TCCLib 同步，专用服需装数据包、客户端由服务端下发 |
 | 名称显示 `item.xxx.yyy` | 缺少对应语言键或语言文件未打进 jar |
-| 等级上限不对 | 未登记 `WeaponModRegistry` 时走稀有度配置；检查是否重复登记、是否在 common 两端都执行了登记 |
-| 卡不能卖 | 出售只支持可升级改装件或融合容器；检查该卡是否被登记为 `noLevels()` 或稀有度不在支持范围 |
+| 等级上限不对 | 唯一来源是该变体定义 JSON 顶层的可选整数 `maxLevel`（>=0）；缺省/非法按 0（没有等级系统），与稀有度和 TOML 无关。改完执行 `/reload`，并确认该字段在顶层且是严格整数 |
+| 卡不能卖 | 出售只支持变体 `maxLevel > 0` 的可升级改装件或融合容器；未配置 `maxLevel` 的卡没有等级系统，不可出售 |
 | 需要完整内容示例 | 查看 TCC 的 `TccWeaponModItem`、`ArgonScope`、`WeaponModRestrictions`、`TccRivenItem`，以及 `data/tcc/weapon_mods`、`data/tcc/weapon_mod_slots`、`data/tcc/riven_pools` |
 
 ## 9. 发布前检查清单
@@ -434,7 +420,7 @@ RivenContent.registerUnidentified(
 - [ ] 每个武器改装件 JSON 都显式声明非空 `slotGroups`；使用的自定义槽组已在 `data/<modid>/weapon_mod_slots/*.json` 定义并随 jar 打包
 - [ ] 客户端注册了变体模型谓词
 - [ ] 发放物品的地方用 `ItemVariantStacks` 生成带 NBT 的栈
-- [ ] 如需自定义等级：common 两端都调用 `WeaponModRegistry.register`
+- [ ] 需要等级系统时在对应变体 JSON 顶层显式写 `"maxLevel": N`（>=0 的严格整数）；不需要等级系统则不写。无需也无法通过稀有度、TOML 或注册表覆盖
 - [ ] 需要槽位类型 tooltip 时调用 `WeaponModSlotTooltip.lines(stack)`，未写死槽组数量、下标或颜色
 - [ ] 如需裂罅：自己的宿主、8 类定义/属性池、宿主优先级与 `RivenContent` 登记完整
 - [ ] 专用服务端与客户端都实际测试过安装、卸载、重进存档后属性仍然存在
@@ -567,33 +553,18 @@ Call `MyCards.ITEMS.register(modEventBus);` from your mod constructor.
 
 Modifier items must have max stack size 1; when installing, `stack.getCount()` must be exactly 1.
 
-### 3.3 Optional: register a level rule for your item
+### 3.3 Optional: configure the level cap with `maxLevel` in the variant JSON
 
-If you never call `WeaponModRegistry`, behavior stays unchanged: max level and EBC are resolved from the item variant's rarity through `EngineSettings.Provider` (TCC config when TCC is installed, library defaults otherwise). Defaults are `COMMON/UNCOMMON 10`, `RARE/EPIC 12`, `RIFT 12`.
+The fusion level cap is fully decoupled from rarity and TOML. Its only source is the optional top-level integer `maxLevel` (>= 0) in the variant definition JSON.
 
-To override, register from **common initialization code that runs on both client and server** (only references are stored; no item is created):
+- `maxLevel > 0`: the variant can be fused and upgraded up to internal level `maxLevel`. The upgrade UI, tooltips, costs, dismantling and selling all use it. Saved levels above the cap are clamped when read, but the original NBT is never rewritten.
+- No `maxLevel`: the variant has no level system. Its effective level is always 0, no level line is shown, it cannot be fused or upgraded, and it does not enter the upgradeable/dismantle/sell sets. Any old level tag in a save is kept but has no effect. Omitting this optional field never rejects the definition.
+- Invalid value (negative, float, string, boolean, null, array/object or outside int range): one diagnostic is logged and the variant is treated as 0 (no level system). It never throws and never rejects the whole variant table. The invalid raw value is left untouched at runtime.
+- The raw JSON is synced to clients in full by the existing variant sync channel, so `maxLevel` is preserved there too; server and client parse the same definition and agree on the cap.
+- There is no item-level or rarity-level rule registry any more. Do not override the level cap through rarity, config or any legacy API.
+- EBC (base endo cost) and the level-scale blacklist still come from `EngineSettings.Provider` (`ebc` / `levelScaleBlacklist`) and are independent of `maxLevel`.
 
-```java
-// 1. No level system: always level 0; cannot be upgraded, dismantled or sold
-WeaponModRegistry.register(() -> MyCards.MY_CARD.get(), WeaponModRegistry.noLevels());
-
-// 2. Fixed max level 5; EBC follows the rarity default for the current stack
-WeaponModRegistry.register(() -> MyCards.MY_CARD.get(), WeaponModRegistry.fixedLevels(5));
-
-// 3. Fixed max level 5 and explicit base EBC = 20
-WeaponModRegistry.register(() -> MyCards.MY_CARD.get(), WeaponModRegistry.fixedLevels(5, 20));
-
-// 4. Explicitly use rarity defaults (same as not registering)
-WeaponModRegistry.register(() -> MyCards.MY_CARD.get(), WeaponModRegistry.rarityDefault());
-```
-
-Rules:
-
-- `fixedLevels(maxLevel)`: `maxLevel` must be `1..30`; the explicit-EBC overload requires `ebc > 0`. When EBC is not explicit, the current rarity's default EBC is used (COMMON 10 / UNCOMMON 20 / RARE 30 / EPIC·RIFT 40).
-- Cumulative cost to reach `target` is `EBC × (2^target − 1)`; upgrading from current level to target charges only the difference. Computation uses `long` and clamps to `Integer.MAX_VALUE`.
-- `noLevels()`: effective level is always 0, even if NBT was edited manually. Because selling/dismantling currently targets upgradeable modifiers only, these cards cannot be upgraded or sold.
-- Rules are registered per **host item**; variants of one item share the rule. Without explicit EBC, each variant still uses its own rarity's default EBC.
-- Registering the same item again keeps the last rule. Only `WeaponModItem` instances are accepted.
+Example: add top-level `"maxLevel": 10` to `data/mycards/weapon_mods/my_card.json` to enable a 10-level cap; omit it for no level system.
 
 ### 3.4 Datapack: variant definition
 
@@ -631,6 +602,7 @@ One JSON per variant under `data/<namespace>/weapon_mods/<variant-path>.json`. F
 | `icon` | yes | Icon resource id used by tooltips/lists |
 | `modelPredicateValue` | yes | Numeric value read by the item model predicate |
 | `slotGroups` | **required for weapon modifiers** | Non-empty array of allowed slot-group ids, e.g. `["tcclib:normal"]` or `["tcc:special"]`. When omitted, the modifier can enter no slot; an explicit empty array or invalid entry rejects the whole definition. Non-weapon generic variants may omit it |
+| `maxLevel` | no | The only source of the fusion level cap, a non-negative integer. Missing or invalid means 0 (no level system: no level line, cannot be fused or upgraded). An invalid value logs one diagnostic and does not reject the definition |
 
 **Critical**: the definition namespace must equal the item registry namespace. For item `mycards:my_card`, JSON must live under `data/mycards/...`; another namespace makes `profileOf` invalid and the card cannot be installed. Variant ids in the constructor, JSON file names and `ItemVariantStacks` lookups must all match. Every `WeaponModItem` variant must also declare `slotGroups` explicitly; there is no fallback to the normal slot.
 
@@ -796,7 +768,7 @@ Selling is not per-card datapack data; it is computed from **rarity + fusion lev
 - Upgradeable modifiers: `COMMON floor(10/3 × L + 5)`, `UNCOMMON floor(7.5 × L + 10)`, `RARE floor(12.5 × L + 15)`, `EPIC` / `RIFT` `20 × (1 + L)`.
 - The fusion vessel returns its stored core count; an empty vessel cannot be sold.
 - Other items and non-upgradeable modifiers return `sellValue = 0` and cannot be sold.
-- Cards registered with `WeaponModRegistry.noLevels()` have max level 0 and do not enter the upgrade/dismantle/sell sets.
+- Cards without `maxLevel` in their variant JSON (or with an invalid value, treated as 0) have no level system: the effective level is always 0 and they do not enter the upgrade/dismantle/sell sets. Old level NBT is not rewritten but no longer takes effect.
 
 ## 8. Troubleshooting
 
@@ -806,8 +778,8 @@ Selling is not per-card datapack data; it is computed from **rarity + fusion lev
 | Cannot install into a slot | Must be created by `ItemVariantStacks.of/build` with `tcc_variant`; count must be 1; item must be a `WeaponModItem`; JSON namespace must equal item namespace; `restrictionFor` must accept the weapon type; confirm the variant JSON explicitly declares the right `slotGroups`, and the referenced slot JSON is loaded on the server and synced to the client |
 | Variant/slot edits do nothing | Run `/reload` or re-enter the world and reopen the modify screen. Variant and slot definitions are synced by TCCLib; dedicated servers need the datapack and clients receive it from the server |
 | Raw `item.xxx.yyy` name | Missing language key or language file not bundled in the jar |
-| Wrong max level | Unregistered items follow rarity config; check duplicate `WeaponModRegistry` calls and make sure registration runs on both sides |
-| Card cannot be sold | Selling only supports upgradeable modifiers or fusion vessels; check `noLevels()` and supported rarities |
+| Wrong max level | The only source is the optional top-level integer `maxLevel` (>=0) in the variant JSON. Missing/invalid means 0 (no level system); rarity and TOML are irrelevant. Run `/reload` and make sure the field is top-level and a strict integer |
+| Card cannot be sold | Selling only supports upgradeable modifiers with variant `maxLevel > 0` or fusion vessels. Cards without `maxLevel` have no level system and cannot be sold |
 | Need complete sample content | See TCC's `TccWeaponModItem`, `ArgonScope`, `WeaponModRestrictions`, `TccRivenItem`, plus `data/tcc/weapon_mods`, `data/tcc/weapon_mod_slots` and `data/tcc/riven_pools` |
 
 ## 9. Pre-release checklist
@@ -819,7 +791,7 @@ Selling is not per-card datapack data; it is computed from **rarity + fusion lev
 - [ ] Every weapon modifier JSON explicitly declares non-empty `slotGroups`; any custom groups are defined under `data/<modid>/weapon_mod_slots/*.json` and bundled in the jar
 - [ ] Client registers the variant model predicate
 - [ ] Every stack giver uses `ItemVariantStacks`
-- [ ] Custom level rules call `WeaponModRegistry.register` on common client and server
+- [ ] For a level system, write `"maxLevel": N` (a strict integer >= 0) at the top level of the variant JSON; omit it for no level system. Rarity, TOML and registries cannot override it
 - [ ] Slot tooltip lines use `WeaponModSlotTooltip.lines(stack)` when needed; no group count, ordinal or color is hardcoded
 - [ ] Riven hosts/definitions/pools/priorities and `RivenContent` registrations are complete when shipping Rivens
 - [ ] Tested on dedicated server and client: install, uninstall, and persistence after relog

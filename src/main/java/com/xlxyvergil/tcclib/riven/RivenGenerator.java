@@ -232,6 +232,9 @@ public final class RivenGenerator {
         RivenData data = new RivenData(old.type(), old.poolId(), layout, result,
                 old.rolls() + 1, old.lockMask());
         data.write(stack);
+        if (stack.getItem() instanceof RivenItem item) {
+            item.onRivenRerolled(stack, random);
+        }
         return true;
     }
 
