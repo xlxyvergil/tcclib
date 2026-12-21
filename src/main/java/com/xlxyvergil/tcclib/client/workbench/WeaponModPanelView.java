@@ -4,6 +4,7 @@ import com.xlxyvergil.tcclib.weapon.api.WeaponModPanelFrame;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModPanelResolution;
 import com.xlxyvergil.tcclib.workbench.menu.TeshinShopMenu;
 import net.minecraft.client.gui.Font;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * {@link ClientWeaponModPanelModule} 的客户端只读视图（纯呈现；仅物理客户端加载）。
@@ -13,6 +14,8 @@ import net.minecraft.client.gui.Font;
  *
  * <p>坐标约定：{@code leftPos/topPos} 是面板左上角的 GUI 绝对坐标；{@code panelW/panelH/modInventoryX}
  * 与 {@code resolution} 内全部是面板相对坐标（屏幕坐标 = leftPos/topPos + 面板相对坐标）。
+ * {@code resolution} 是已应用模块区垂直滚动偏移的视图：{@code moduleBox(id)} 与各槽位 Y 已是当前屏幕位置，
+ * 但模块内容只在 {@code [resolution.viewportTop(), resolution.viewportBottom())} 内可见（库负责裁剪绘制）。
  * 在 {@code init()} 的 {@code super.init()} 之前完成布局时 {@code leftPos/topPos} 可能尚未居中，
  * 因此 {@code layout(WeaponModPanelFrame)} 不使用它们。</p>
  *
@@ -33,5 +36,22 @@ public record WeaponModPanelView(TeshinShopMenu menu, Font font, int leftPos, in
     /** 解析所用的页面框架（含居中背包坐标与派生量）。 */
     public WeaponModPanelFrame frame() {
         return this.resolution.frame();
+    }
+
+    /**
+     * 指针（GUI 绝对坐标）是否落在某模块当前可见的矩形内：模块滚动后的盒子与滚动视口取交集。
+     * 模块的鼠标/滚轮/提示钩子应先用它判断，避免命中被裁剪到视口外、却被映射到页签/武器格/背包上的隐藏区域。
+     */
+    public boolean isPointerOverVisibleModule(ResourceLocation moduleId, double mouseX, double mouseY) {
+        com.xlxyvergil.tcclib.weapon.api.WeaponModPanelModuleBox box = this.resolution.moduleBox(moduleId);
+        if (box == null) {
+            return false;
+        }
+        int visibleTop = Math.max(this.topPos + box.y(), this.topPos + this.resolution.viewportTop());
+        int visibleBottom = Math.min(this.topPos + box.y() + box.height(),
+                this.topPos + this.resolution.viewportBottom());
+        int left = this.leftPos + box.x();
+        int right = left + box.width();
+        return mouseX >= left && mouseX < right && mouseY >= visibleTop && mouseY < visibleBottom;
     }
 }

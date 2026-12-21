@@ -28,12 +28,14 @@ import java.util.Set;
  *   <li><b>序号</b>：每个显式注册模块声明唯一正整数 {@code order()}；重复序号注册直接抛
  *       {@link IllegalArgumentException}。所有列表、认领、绘制与输入派发统一按序号升序。</li>
  *   <li><b>认领</b>：每个已注册槽组取其所有认领者中序号最小者；没有任何认领者的槽组留给默认模块的托盘规则。</li>
- *   <li><b>区域分配（从上到下）</b>：只对至少认领了一个已注册槽组的模块调用
- *       {@code size(frame)} 与 {@code layout(frame)}。可摆放区域为改装页右侧内容区：
- *       X={@code frame.modInventoryX()} 到 {@code frame.panelW() - PANEL_PAD}，
- *       Y={@code frame.contentTop()} 到 {@code frame.contentBottom()}。生效模块按序号升序依次向下排：
- *       每块宽高就是其声明尺寸，水平居中于右侧内容区，Y 从内容区顶部开始紧密相接，互不重叠。
- *       尺寸为 {@code null}/抛异常、宽或高超过内容区、累计高度溢出都立即失败。</li>
+ *   <li><b>区域分配（从上到下，可纵向滚动）</b>：只对至少认领了一个已注册槽组的模块调用
+ *       {@code size(frame)} 与 {@code layout(frame)}。宽度上限为改装页右侧内容区
+ *       {@code frame.panelW() - PANEL_PAD - frame.modInventoryX()}；可视高度为
+ *       {@code frame.contentBottom() - frame.moduleTop()}。生效模块按序号升序依次向下排：
+ *       每块宽高就是其声明尺寸，水平居中于背包中轴，Y 从模块区顶部开始紧密相接，互不重叠。
+ *       尺寸为 {@code null}/抛异常、宽或高非正、宽度超过内容区仍立即失败；累计高度超出可视高度
+ *       <b>不再失败</b>，全部模块照常按声明尺寸排布，由 {@link WeaponModPanelResolution#atScroll(int)}
+ *       提供纵向滚动视图。</li>
  *   <li><b>模块本地布局</b>：{@code layout(frame)} 返回相对自己区域左上角的坐标。必须完整覆盖且仅覆盖它实际拥有的
  *       已注册槽组；任何已拥有槽组的格、请求的武器格、声明的托盘格越出自身区域，都立即失败。</li>
  *   <li><b>认领槽位</b>：本地槽位坐标加上拥有者区域原点得到最终面板坐标；库界面跳过这些槽位的默认绘制，
@@ -211,6 +213,7 @@ public final class WeaponModPanelModules {
         }
 
         // ② 在该页实际生效的模块（至少拥有一个当前已注册槽组），按序号从上到下分配区域。
+        // 纵向总高度可以超过视口：模块保持自身声明尺寸堆叠，超出部分由滚动查看，绝不压缩或抛异常。
         int regionX = frame.modInventoryX();
         int regionY = frame.moduleTop();
         int regionW = frame.panelW() - WeaponModPanelFrame.PANEL_PAD - regionX;
@@ -243,13 +246,15 @@ public final class WeaponModPanelModules {
             if (layout == null) {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 的 layout() 返回 null");
             }
+            if (size.width() <= 0 || size.height() <= 0) {
+                throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
+                        + size.height() + " 非法：宽高必须为正");
+            }
             int gapBefore = boxes.isEmpty() ? 0 : MODULE_GAP;
-            int occupied = nextY - regionY;
-            if (size.width() > regionW || size.height() > regionH || occupied + gapBefore + size.height() > regionH) {
+            if (size.width() > regionW) {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
                         + size.height() + " 放不进右侧内容区 " + regionW + "x" + regionH
-                        + "（当前已占用高度 " + occupied + "，与前一模块间隔 " + gapBefore
-                        + "）；模块必须按序号声明互不重叠的自身尺寸");
+                        + "：宽度超过可用宽度 " + regionW + "（纵向超出可视高度时库会提供滚动，不视为错误）");
             }
             // 所有模块水平对齐玩家背包网格中轴（不再以右侧剩余区域居中）。
             int boxX = frame.inventoryCenterX() - size.width() / 2;
@@ -356,9 +361,12 @@ public final class WeaponModPanelModules {
             }
         }
 
+        int contentHeight = nextY - regionY;
+        int maxScroll = Math.max(0, contentHeight - regionH);
         return new WeaponModPanelResolution(frame, weaponX, weaponY,
                 frame.statsX(), frame.statsY(), frame.statsW(), frame.statsH(),
-                slotX, slotY, true, moduleOwned, ordinalOwners, ownedGroups, applied, boxes);
+                slotX, slotY, true, moduleOwned, ordinalOwners, ownedGroups, applied, boxes,
+                contentHeight, maxScroll, 0);
     }
 
     private static Map<ResourceLocation, int[]> layoutDeclaredGroups(WeaponModPanelLayout layout) {
