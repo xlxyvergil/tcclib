@@ -3,6 +3,11 @@ package com.xlxyvergil.tcclib.client.workbench;
 import com.xlxyvergil.tcclib.recipe.ShopCatalogManager;
 import com.xlxyvergil.tcclib.weapon.WeaponModSlotGroup;
 import com.xlxyvergil.tcclib.weapon.WeaponModSlots;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModPanelFrame;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModPanelModuleBox;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModPanelModules;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModPanelResolution;
+import com.xlxyvergil.tcclib.fusion.EngineSettings;
 import com.xlxyvergil.tcclib.fusion.FusionVesselItem;
 import com.xlxyvergil.tcclib.workbench.net.WorkbenchNet;
 import com.xlxyvergil.tcclib.workbench.net.ShopBuyC2SPacket;
@@ -46,6 +51,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+
+import javax.annotation.Nullable;
 
 /**
  * 泰辛商店界面：340×240，全部用 fill / renderItem / drawString 画出来，不依赖任何贴图。
@@ -127,6 +134,8 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     private static final int COLOR_PANEL_BOTTOM = 0xF5EFE6CF;
     /** 面板主外框 / 顶线用暖金。 */
     private static final int COLOR_PANEL_FRAME = 0xFFC9A24B;
+    /** 模块盒子外框：与面板金边同色，画在各模块实际占地区域外侧 1px。 */
+    private static final int COLOR_MODULE_FRAME = 0xFFC9A24B;
     private static final int COLOR_ROW = 0xFFF4EDDA;
     private static final int COLOR_ROW_HOVER = 0xFFEAE0C4;
     private static final int COLOR_ROW_SELECTED = 0xFFDCE8F2;
@@ -317,6 +326,8 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     private int modStatsH;
     /** 当前布局是否按「武器格有武器」摆出了 10 个改装位；同步到的武器变化后下一帧重排。 */
     private boolean modLayoutHasWeapon = true;
+    /** 本页改装位模块布局解析结果（由 layoutModPage 计算；永远非空：模块布局生效或整页回退旧默认）。 */
+    private WeaponModPanelResolution modPanelResolution;
     /** 改装页左侧属性列表的滚动偏移（单位：行）；属性全部画完，显示不下时由滚轮上下滑动。 */
     private int modStatsScroll;
     /** 属性正文与数值统一使用 100% 原版字号（不缩放）；标题单独用 {@link #MOD_STATS_TITLE_SCALE}。 */
@@ -497,7 +508,8 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         // 窗口缩放会重建控件，而 upgradeSeen 记的是「上一次的栏位内容」、不会跟着变：
         // 只靠 syncUpgradeState 的「内容变了」分支的话，新输入框会一直是空的。
         // 所以这里无条件按当前目标等级回填一次，再让 syncUpgradeState 处理「内容其实变了」的情况。
-        this.upgradeLevelEdit.setValue(Integer.toString(this.upgradeTarget));
+        // 输入框呈现显示等级（内部值 + 显示偏移）；upgradeTarget 本身始终是内部 0-based
+        this.upgradeLevelEdit.setValue(Integer.toString(this.upgradeTarget + displayRankOffset()));
         // 打开界面时栏位里可能已经有东西（服务端在菜单构造后同步过来），先按内容摆一次
         this.syncUpgradeState();
     }
@@ -629,11 +641,19 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         TeshinShopMenu.ModLayout modLayout = this.tab == TeshinShopMenu.TAB_MOD
                 ? new TeshinShopMenu.ModLayout(this.modWeaponX, this.modWeaponY, this.modGridX, this.modGridY, modShowSlots)
                 : TeshinShopMenu.ModLayout.HIDDEN;
+        // 模块布局生效时，改装位坐标用解析结果里的 ordinal 坐标阵列；武器格仍走 ModLayout.weaponX/Y
+        int[] customSlotX = null;
+        int[] customSlotY = null;
+        if (this.tab == TeshinShopMenu.TAB_MOD && this.modPanelResolution != null
+                && this.modPanelResolution.isCustomLayoutActive()) {
+            customSlotX = this.modPanelResolution.slotX();
+            customSlotY = this.modPanelResolution.slotY();
+        }
         // 改装页的背包格与快捷栏随模块一起右移；出售/强化页仍用居中的原坐标
         int playerGridX = this.tab == TeshinShopMenu.TAB_MOD ? this.modInventoryX() : this.invGridX;
         int playerHotbarX = this.tab == TeshinShopMenu.TAB_MOD ? playerGridX : this.hotbarX;
         this.menu.applyTabLayout(this.tab, playerGridX, this.invGridY, playerHotbarX, this.hotbarY,
-                this.upgradeX, this.upgradeY, modLayout);
+                this.upgradeX, this.upgradeY, modLayout, customSlotX, customSlotY);
     }
 
     /**
@@ -724,6 +744,48 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     // 属性条目超过可视行数时不截断、不显示「另有 N 项」，由 renderModStats 的滚动窗口 + 滚轮全部展示。
     this.modStatsY = top;
     this.modStatsH = Math.max(12, this.panelH - PAD - this.modStatsY);
+
+        // 槽位面板模块：把页面框架交给注册表解析最终布局（认领槽位用模块坐标 + 模块托盘放未认领槽位；
+        // 没有任何模块认领或任一模块布局无效时整页回退上面的旧默认几何）。库不认识任何具体业务。
+        WeaponModPanelFrame frame = new WeaponModPanelFrame(this.panelW, this.panelH,
+                this.invGridX, this.invGridY, this.hotbarX, this.hotbarY);
+        WeaponModPanelResolution resolution = WeaponModPanelModules.resolve(frame);
+        this.modPanelResolution = resolution;
+        this.modWeaponX = resolution.weaponX();
+        this.modWeaponY = resolution.weaponY();
+        this.modStatsX = resolution.statsX();
+        this.modStatsY = resolution.statsY();
+        this.modStatsW = resolution.statsW();
+        this.modStatsH = resolution.statsH();
+    }
+
+    /** 当前界面状态的槽位面板视图（每帧/每次输入按最新字段构造只读快照）。 */
+    private WeaponModPanelView buildPanelView() {
+        return new WeaponModPanelView(this.menu, this.font, this.leftPos, this.topPos,
+                this.panelW, this.panelH, this.modInventoryX(), this.tab,
+                this.modPanelResolution != null
+                        ? this.modPanelResolution
+                        : WeaponModPanelModules.resolve(new WeaponModPanelFrame(this.panelW, this.panelH,
+                                this.invGridX, this.invGridY, this.hotbarX, this.hotbarY)));
+    }
+
+    /** 菜单下标是否属于「已认领且模块布局生效」的改装位（库跳过它的默认槽框/物品绘制，交给模块自己画）。 */
+    private boolean isModuleOwnedSlot(int menuIndex) {
+        if (this.tab != TeshinShopMenu.TAB_MOD || this.modPanelResolution == null
+                || !this.modPanelResolution.isCustomLayoutActive()) {
+            return false;
+        }
+        int ordinal = menuIndex - TeshinShopMenu.MOD_SLOT_BASE;
+        if (ordinal < 0 || !this.modPanelResolution.isModuleOwned(ordinal)) {
+            return false;
+        }
+        // 只有实现客户端子接口的认领模块才自绘槽框/物品；仅 common 注册的模块仍由库按模块坐标走默认槽位绘制
+        return this.modPanelResolution.ownerOf(ordinal) instanceof ClientWeaponModPanelModule;
+    }
+
+    /** 当前融合等级显示偏移（库默认 0；内容模组可覆盖为 1）。只在呈现边界使用，内部值不变。 */
+    private static int displayRankOffset() {
+        return EngineSettings.displayRankOffset();
     }
 
     /**
@@ -915,6 +977,11 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
                 if (slot.x <= -1000 || slot.y <= -1000) {
                     continue;
                 }
+                // 被槽位面板模块认领且本次布局生效的改装位：库跳过默认槽框/物品绘制，由模块在 renderForeground 自绘；
+                // 真实 Slot 对象仍在模块坐标上，原版点击/拖拽/容器同步不受影响。
+                if (this.isModuleOwnedSlot(i)) {
+                    continue;
+                }
                 int sx = slot.x;
                 int sy = slot.y;
                 boolean hovered = relX >= sx - 1 && relX < sx + 17 && relY >= sy - 1 && relY < sy + 17;
@@ -949,6 +1016,12 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
                     guiGraphics.renderItemDecorations(this.font, stack, this.leftPos + sx, this.topPos + sy);
                 }
             }
+            // 槽位面板模块前景：仍在 WIDGET_Z 层内、未认领槽位与物品之后、光标携带物（232）之下
+            if (this.tab == TeshinShopMenu.TAB_MOD && !ClientWeaponModPanelModules.isEmpty()) {
+                ClientWeaponModPanelModules.renderForeground(guiGraphics, this.buildPanelView(),
+                        mouseX, mouseY, partialTick);
+                this.renderModuleFrames(guiGraphics);
+            }
             guiGraphics.flush();
             guiGraphics.pose().popPose();
         }
@@ -958,6 +1031,36 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         // 强化页/改装页 tooltip 随后在 TOOLTIP_Z 上再画，不会被手绘层压住。
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         this.renderHoverTooltip(guiGraphics, mouseX, mouseY);
+        // 槽位面板模块：库的悬停提示之后依次是模块提示、模块覆盖层（弹层自行抬 z）
+        if (this.tab == TeshinShopMenu.TAB_MOD && !ClientWeaponModPanelModules.isEmpty()) {
+            WeaponModPanelView panelView = this.buildPanelView();
+            ClientWeaponModPanelModules.renderTooltip(guiGraphics, panelView, mouseX, mouseY);
+            ClientWeaponModPanelModules.renderOverlay(guiGraphics, panelView, mouseX, mouseY, partialTick);
+        }
+    }
+
+    /**
+     * 给本页每个生效模块的完整分配区域描一圈 1px 金色外框。库统一绘制，不写入任何模组业务；
+     * 外框贴着模块盒子外侧，不占用模块内部坐标，也不参与鼠标命中。相邻模块之间由
+     * {@link WeaponModPanelModules#MODULE_GAP} 留出空隙，使两圈金边彼此分开。
+     */
+    private void renderModuleFrames(GuiGraphics guiGraphics) {
+        if (this.tab != TeshinShopMenu.TAB_MOD || this.modPanelResolution == null
+                || !this.modPanelResolution.isCustomLayoutActive()
+                || !com.xlxyvergil.tcclib.config.LibConfig.showWeaponModPanelModuleFrame()) {
+            return;
+        }
+        for (WeaponModPanelModuleBox box : this.modPanelResolution.moduleBoxes().values()) {
+            int left = this.leftPos + box.x() - 1;
+            int top = this.topPos + box.y() - 1;
+            int right = this.leftPos + box.x() + box.width() + 1;
+            int bottom = this.topPos + box.y() + box.height() + 1;
+            // 四条 1px 外边：填充区间右/下为开区间，四角由上下横边覆盖。
+            guiGraphics.fill(left, top, right, top + 1, COLOR_MODULE_FRAME);
+            guiGraphics.fill(left, bottom - 1, right, bottom, COLOR_MODULE_FRAME);
+            guiGraphics.fill(left, top + 1, left + 1, bottom - 1, COLOR_MODULE_FRAME);
+            guiGraphics.fill(right - 1, top + 1, right, bottom - 1, COLOR_MODULE_FRAME);
+        }
     }
 
     /** tab 条：LDLib 纹理底 + 选中金色下划线（带扫光）+ 悬停能量蓝辉光（Eases 缓动）；文字居中。 */
@@ -1394,6 +1497,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         if (this.tab == tab) {
             return;
         }
+        int oldTab = this.tab;
         this.tab = tab;
         this.modStatsScroll = 0;
         this.draggingScrollbar = DRAG_NONE;
@@ -1426,6 +1530,10 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         }
         // 不在强化页时两个输入框一律藏掉，否则它们会在别的页继续吃按键
         this.applyUpgradeModeVisibility();
+        // 切换与重排都完成后通知槽位面板模块（视图里的 tab 已是新页）
+        if (!ClientWeaponModPanelModules.isEmpty()) {
+            ClientWeaponModPanelModules.onTabChanged(oldTab, tab, this.buildPanelView());
+        }
     }
 
     /** 命中 tab 条：点哪个切哪个。 */
@@ -1527,8 +1635,9 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
             int cost = this.upgradeCost();
             int infoY = this.topPos + this.upgradeInfoY;
+            // 文案用显示等级（内部值 + 显示偏移）；费用/夹紧/发送仍走内部 0-based
             this.drawCentered(guiGraphics,
-                    Component.translatable("tcclib.shop.upgrade.level", current, max),
+                    Component.translatable("tcclib.shop.upgrade.level", data.displayLevel(), data.displayMaxLevel()),
                     centerX, infoY, COLOR_TEXT_DIM, true);
             // 池不够时消耗数字标红（§4.1）：这是玩家唯一能看出「为什么点不动」的地方
             boolean enough = this.menu.poolCount() >= cost;
@@ -1580,7 +1689,8 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             this.upgradeSeen = stack.copy();
             this.upgradeTarget = FusionData.from(stack).level();
             if (this.upgradeLevelEdit != null) {
-                this.upgradeLevelEdit.setValue(Integer.toString(this.upgradeTarget));
+                // 内部目标值不变，输入框里填显示等级
+                this.upgradeLevelEdit.setValue(Integer.toString(this.upgradeTarget + displayRankOffset()));
             }
         }
         this.applyUpgradeModeVisibility();
@@ -1653,7 +1763,8 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         int clamped = Mth.clamp(target, current, Math.max(current, data.maxLevel()));
         this.upgradeTarget = clamped;
         if (this.upgradeLevelEdit != null) {
-            String text = Integer.toString(clamped);
+            // 内部存 0-based；回写文本时加显示偏移
+            String text = Integer.toString(clamped + displayRankOffset());
             if (!text.equals(this.upgradeLevelEdit.getValue())) {
                 this.upgradeLevelEdit.setValue(text);
             }
@@ -1680,7 +1791,10 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     /** 失焦 / 回车时收下输入框里的数字，夹紧后回写文本（§7.4）。 */
     private void commitUpgradeInput() {
         if (this.upgradeMode() == UPGRADE_MODE_ITEM) {
-            this.setUpgradeTarget(parseUpgradeText(this.upgradeLevelEdit, this.upgradeTarget));
+            // 输入框里是显示等级：先按显示值解析，再减偏移换回内部 0-based 后夹紧
+            int offset = displayRankOffset();
+            int displayed = parseUpgradeText(this.upgradeLevelEdit, this.upgradeTarget + offset);
+            this.setUpgradeTarget(displayed - offset);
         }
     }
 
@@ -2289,6 +2403,11 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         if (button == 0 && this.handleTabClick(mouseX, mouseY)) {
             return true;
         }
+        // 改装页槽位面板模块：排在页签之后、属性栏拖拽/原版槽位点击之前；返回 true 直接消费
+        if (this.tab == TeshinShopMenu.TAB_MOD && !ClientWeaponModPanelModules.isEmpty()
+                && ClientWeaponModPanelModules.mouseClicked(mouseX, mouseY, button, this.buildPanelView())) {
+            return true;
+        }
         // 强化页：点到别处就先把输入框里的数字收下（原版 EditBox 不会因为点别处自动失焦）
         if (this.upgradeInputFocused() && !this.insideUpgradeInputs(mouseX, mouseY)) {
             this.commitUpgradeInput();
@@ -2336,6 +2455,10 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.tab == TeshinShopMenu.TAB_MOD && !ClientWeaponModPanelModules.isEmpty()
+                && ClientWeaponModPanelModules.mouseReleased(mouseX, mouseY, button, this.buildPanelView())) {
+            return true;
+        }
         if (this.draggingScrollbar != DRAG_NONE) {
             this.draggingScrollbar = DRAG_NONE;
             return true;
@@ -2433,6 +2556,10 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        if (this.tab == TeshinShopMenu.TAB_MOD && !ClientWeaponModPanelModules.isEmpty()
+                && ClientWeaponModPanelModules.mouseScrolled(mouseX, mouseY, scrollY, this.buildPanelView())) {
+            return true;
+        }
         this.commitQtyEdit();
         // 强化页没有可滚动的列表：滚轮不该去滚购买页那两张表（它们在这一页不可见）
         if (this.tab == TeshinShopMenu.TAB_UPGRADE) {
@@ -2474,6 +2601,10 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.tab == TeshinShopMenu.TAB_MOD && !ClientWeaponModPanelModules.isEmpty()
+                && ClientWeaponModPanelModules.keyPressed(keyCode, scanCode, modifiers, this.buildPanelView())) {
+            return true;
+        }
         // 强化页输入框聚焦时优先转发（照购买页 search / qtyEdit 的写法）：回车收下数字，
         // Esc 不吞，交给 super 走原版「关界面」——与搜索框保持一致，玩家不会觉得 Esc 失灵
         if (this.upgradeInputFocused()) {
@@ -2523,6 +2654,15 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             return true;
         }
         return super.charTyped(codePoint, modifiers);
+    }
+
+    /** 关闭界面：先通知槽位面板模块清理自身状态（弹层/待回请求），再走原版关闭逻辑。 */
+    @Override
+    public void onClose() {
+        if (!ClientWeaponModPanelModules.isEmpty()) {
+            ClientWeaponModPanelModules.onScreenClosed(this.buildPanelView());
+        }
+        super.onClose();
     }
 
     /** 服务端确认购买成功后清空购物车；在出售页时只把待售滚动位置归零（待售区已由服务端清空并同步）。 */

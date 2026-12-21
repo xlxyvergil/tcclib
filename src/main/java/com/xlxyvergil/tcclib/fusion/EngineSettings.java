@@ -35,6 +35,16 @@ public final class EngineSettings {
         double rivenRollNegativeChance();
 
         int fusionVesselCapacity();
+
+        /**
+         * 融合等级的显示偏移（纯呈现层，默认 0 = 显示内部 0-based 等级）。
+         *
+         * <p>只影响 {@link FusionData} 的显示换算与强化页的呈现边界；不改变内部等级、NBT、
+         * 属性倍率、费用或任何网络字段。default 方法保证旧的 {@code Provider} 实现源码/二进制兼容。</p>
+         */
+        default int displayRankOffset() {
+            return 0;
+        }
     }
 
     /** 0.3.0 出厂默认值（与 TCC 原配置默认值一致）。 */
@@ -102,6 +112,19 @@ public final class EngineSettings {
 
     public static Provider provider() {
         return provider;
+    }
+
+    /**
+     * 当前生效的融合等级显示偏移。读取 provider 的 {@link Provider#displayRankOffset()}；
+     * 旧实现、空 provider 或读取抛异常时一律回退 0（旧行为）。
+     */
+    public static int displayRankOffset() {
+        try {
+            Provider current = provider;
+            return current == null ? 0 : current.displayRankOffset();
+        } catch (RuntimeException | LinkageError failure) {
+            return 0;
+        }
     }
 
     /** 默认稀有度等级上限（内置口径：COMMON/UNCOMMON 10，RARE/EPIC 12，RIFT 12）。 */

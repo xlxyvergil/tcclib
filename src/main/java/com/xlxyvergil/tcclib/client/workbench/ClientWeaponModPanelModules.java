@@ -1,0 +1,169 @@
+package com.xlxyvergil.tcclib.client.workbench;
+
+import com.xlxyvergil.tcclib.weapon.api.WeaponModPanelModule;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModPanelModules;
+import net.minecraft.client.gui.GuiGraphics;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * {@link ClientWeaponModPanelModule} 钩子的客户端派发器（纯客户端；库内部使用）。
+ *
+ * <p>按 {@link WeaponModPanelModules#registered()} 的顺序（唯一序号升序）派发给实现了
+ * 客户端子接口的模块。没有客户端模块时所有方法立即返回；任一钩子抛出 {@link RuntimeException} 被吞掉并记日志，
+ * 当次绘制跳过/输入当未消费。鼠标与键盘布尔钩子在任一模块返回 {@code true} 时立即短路（已消费）。</p>
+ */
+public final class ClientWeaponModPanelModules {
+
+    private ClientWeaponModPanelModules() {
+    }
+
+    /** 当前已注册且实现客户端子接口的模块（有序快照）。 */
+    public static List<ClientWeaponModPanelModule> clientModules() {
+        List<ClientWeaponModPanelModule> out = new ArrayList<>();
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule client) {
+                out.add(client);
+            }
+        }
+        return out;
+    }
+
+    /** 是否有任何客户端模块（没有时界面完全跳过派发）。 */
+    public static boolean isEmpty() {
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static void renderForeground(GuiGraphics g, WeaponModPanelView view, int mouseX, int mouseY,
+                                        float partialTick) {
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule client) {
+                try {
+                    client.renderForeground(g, view, mouseX, mouseY, partialTick);
+                } catch (RuntimeException failure) {
+                    logFailure(module, "renderForeground", failure);
+                }
+            }
+        }
+    }
+
+    public static void renderTooltip(GuiGraphics g, WeaponModPanelView view, int mouseX, int mouseY) {
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule client) {
+                try {
+                    client.renderTooltip(g, view, mouseX, mouseY);
+                } catch (RuntimeException failure) {
+                    logFailure(module, "renderTooltip", failure);
+                }
+            }
+        }
+    }
+
+    public static void renderOverlay(GuiGraphics g, WeaponModPanelView view, int mouseX, int mouseY,
+                                     float partialTick) {
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule client) {
+                try {
+                    client.renderOverlay(g, view, mouseX, mouseY, partialTick);
+                } catch (RuntimeException failure) {
+                    logFailure(module, "renderOverlay", failure);
+                }
+            }
+        }
+    }
+
+    public static boolean mouseClicked(double mouseX, double mouseY, int button, WeaponModPanelView view) {
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule client) {
+                try {
+                    if (client.mouseClicked(mouseX, mouseY, button, view)) {
+                        return true;
+                    }
+                } catch (RuntimeException failure) {
+                    logFailure(module, "mouseClicked", failure);
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean mouseReleased(double mouseX, double mouseY, int button, WeaponModPanelView view) {
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule client) {
+                try {
+                    if (client.mouseReleased(mouseX, mouseY, button, view)) {
+                        return true;
+                    }
+                } catch (RuntimeException failure) {
+                    logFailure(module, "mouseReleased", failure);
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean mouseScrolled(double mouseX, double mouseY, double scrollY, WeaponModPanelView view) {
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule client) {
+                try {
+                    if (client.mouseScrolled(mouseX, mouseY, scrollY, view)) {
+                        return true;
+                    }
+                } catch (RuntimeException failure) {
+                    logFailure(module, "mouseScrolled", failure);
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean keyPressed(int keyCode, int scanCode, int modifiers, WeaponModPanelView view) {
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule client) {
+                try {
+                    if (client.keyPressed(keyCode, scanCode, modifiers, view)) {
+                        return true;
+                    }
+                } catch (RuntimeException failure) {
+                    logFailure(module, "keyPressed", failure);
+                }
+            }
+        }
+        return false;
+    }
+
+    public static void onTabChanged(int oldTab, int newTab, WeaponModPanelView view) {
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule client) {
+                try {
+                    client.onTabChanged(oldTab, newTab, view);
+                } catch (RuntimeException failure) {
+                    logFailure(module, "onTabChanged", failure);
+                }
+            }
+        }
+    }
+
+    public static void onScreenClosed(WeaponModPanelView view) {
+        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+            if (module instanceof ClientWeaponModPanelModule client) {
+                try {
+                    client.onScreenClosed(view);
+                } catch (RuntimeException failure) {
+                    logFailure(module, "onScreenClosed", failure);
+                }
+            }
+        }
+    }
+
+    private static void logFailure(WeaponModPanelModule module, String hook, RuntimeException failure) {
+        System.err.println("[TCCLib] 面板模块 " + module.getClass().getName()
+                + " 在 " + hook + " 抛出异常，已忽略: " + failure);
+    }
+}

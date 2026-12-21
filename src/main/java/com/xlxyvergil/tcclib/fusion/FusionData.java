@@ -36,4 +36,27 @@ public record FusionData(int level, @Nullable Rarity rarity, int maxLevel, int e
     public double getActualValue(double baseValue) {
         return FusionUpgradeUtil.getActualValue(baseValue, level, rarity);
     }
+
+    // ------------------------------------------------------------------ 显示层换算（纯呈现，不改内部值）
+
+    /** 当前显示偏移（来自 {@link EngineSettings#displayRankOffset()}，默认 0）。 */
+    public int displayOffset() {
+        return EngineSettings.displayRankOffset();
+    }
+
+    /** 显示等级 = 内部等级 + 显示偏移。内部 0 在偏移 1 时显示为 1；record 组件 {@link #level()} 不变。 */
+    public int displayLevel() {
+        return this.level + this.displayOffset();
+    }
+
+    /** 显示等级上限：不可升级（{@code maxLevel <= 0}）仍为 0，否则 {@code maxLevel + 偏移}。 */
+    public int displayMaxLevel() {
+        int max = this.maxLevel;
+        return max > 0 ? max + this.displayOffset() : 0;
+    }
+
+    /** 把界面上的显示等级换回内部 0-based 等级（{@code display - 偏移}），不夹紧，夹紧由调用方负责。 */
+    public int toInternalLevel(int displayLevel) {
+        return displayLevel - this.displayOffset();
+    }
 }

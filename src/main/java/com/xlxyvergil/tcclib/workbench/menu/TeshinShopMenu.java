@@ -19,6 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -431,6 +432,24 @@ public class TeshinShopMenu extends AbstractContainerMenu {
      */
     public void applyTabLayout(int tab, int playerGridX, int playerGridY, int hotbarX, int hotbarY,
                                int upgradeX, int upgradeY, ModLayout modLayout) {
+        this.applyTabLayout(tab, playerGridX, playerGridY, hotbarX, hotbarY,
+                upgradeX, upgradeY, modLayout, null, null);
+    }
+
+    /**
+     * 带可选自定义槽位坐标的 {@code applyTabLayout} 重载（仅供客户端扩展层改绘制坐标）。
+     *
+     * <p>{@code modSlotX/modSlotY} 按全局 ordinal 索引；两者均非空且长度覆盖某 ordinal 时，
+     * 改装位 {@code i} 用 {@code modSlotX[i] / modSlotY[i]} 作为面板相对坐标，否则回退到
+     * {@link ModLayout#slotX(int)} / {@link ModLayout#slotY(int)} 的槽组注册布局。
+     * 只在客户端重建 {@link Slot} 对象时生效：服务端槽位下标、菜单数据槽与点击协议完全不变。</p>
+     *
+     * @param modSlotX 可为 null；长度不足的 ordinal 走默认布局
+     * @param modSlotY 可为 null；长度不足的 ordinal 走默认布局
+     */
+    public void applyTabLayout(int tab, int playerGridX, int playerGridY, int hotbarX, int hotbarY,
+                               int upgradeX, int upgradeY, ModLayout modLayout,
+                               @Nullable int[] modSlotX, @Nullable int[] modSlotY) {
         // 出售页、强化页与改装页都要看见背包；购买页把它们全部留在屏外
         boolean showInventory = tab == TAB_SELL || tab == TAB_UPGRADE || tab == TAB_MOD;
         for (int inv = 0; inv < PLAYER_SLOTS; inv++) {
@@ -473,6 +492,11 @@ public class TeshinShopMenu extends AbstractContainerMenu {
         for (int i = 0; i < modSlotCount(); i++) {
             int x = showModSlots ? layout.slotX(i) : -10000;
             int y = showModSlots ? layout.slotY(i) : -10000;
+            if (showModSlots && modSlotX != null && modSlotY != null
+                    && i < modSlotX.length && i < modSlotY.length) {
+                x = modSlotX[i];
+                y = modSlotY[i];
+            }
             this.slots.set(MOD_SLOT_BASE + i, this.createInstalledModSlot(i, x, y));
         }
     }

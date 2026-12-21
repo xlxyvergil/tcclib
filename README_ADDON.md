@@ -343,6 +343,9 @@ List<ItemStack> all = ItemVariantStacks.build(MyCards.MY_CARD.get(), "my_card");
 - `WeaponModSlots.groups()` / `totalSlots()` / `ordinalOf(...)` 等全部读取当前同步后的数据包结果，不要写死槽组数量或全局下标。
 - `WeaponModSlotTooltip.lines(stack)` 根据变体归属与已加载槽组生成「槽位：…」tooltip 行；槽名取槽位定义的 `nameKey`。
 - 网络协议版本已升到 `8`。新增或修改槽位只需改数据包，不再需要任何 common/client 初始化注册代码。
+- 想让自己的槽组拥有独立的槽位坐标、槽框/附加图标绘制与输入处理（而不是交给库默认网格）？见
+  [README_PANEL_API.md](README_PANEL_API.md)：`WeaponModPanelModule`（common）与 `ClientWeaponModPanelModule`（client）
+  槽位面板模块契约、默认/多模块布局与回退规则、只读视图与 xlvb 示例。未写模块的槽组仍由库内置默认模块显示。
 
 ## 6. 裂罅（Riven）扩展
 
@@ -777,6 +780,10 @@ The value must be a **non-empty array of valid ids**. When omitted, that `Weapon
 - `WeaponModSlots.groups()` / `totalSlots()` / `ordinalOf(...)` all read the currently synced datapack registry; never hardcode group counts or global ordinals.
 - `WeaponModSlotTooltip.lines(stack)` builds the localized "Slot: …" tooltip line from the variant assignment and loaded definitions, using each group's `nameKey`.
 - The network protocol version is now `8`. Adding or changing slots requires only datapacks and no common/client registration code.
+- To give your own slot groups dedicated coordinates, own slot frames/icons/input instead of the library default grid, see
+  [README_PANEL_API.md](README_PANEL_API.md) (Chinese) for `WeaponModPanelModule` / `ClientWeaponModPanelModule`, the
+  default/multi-module layout and fallback rules, the read-only view and an xlvb example. Unclaimed groups are still
+  displayed by the built-in default module.
 
 ## 6. Riven extensions
 
