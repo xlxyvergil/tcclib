@@ -14,12 +14,12 @@
 - 库提供的基础内容：
   - `tcclib:riven`：基础父卡宿主，默认只提供通用型 `riven_general`，可安装。
   - `tcclib:riven_unidentified`：基础未揭秘裂罅，配套 `assets/tcclib/models/item/riven.json`、`riven_unidentified.json` 与中性贴图、基础 `data/tcclib/weapon_mods/riven_general.json`。
-  - `TCC Lib` 创造页中提供 1 张基础父卡样品和未揭秘裂罅。
+  - `TCC Lib` 创造页只展示工作台与融合容器等公共设施，不展示裂罅卡、未揭秘裂罅或样品；这些由内容模组的创造页负责。
 - TCC 提供自己的定制内容：
   - `tcc:riven`（`TccRivenItem extends RivenItem`），priority 100，是装了 TCC 时的主宿主。
   - 8 个实际类型变体全部来自 JSON：`data/tcc/weapon_mods/riven_pistol/rifle/shotgun/sniper/smg/mg/rpg/general.json`；变体 id 为 `tcc:riven_<类型>`。
   - 8 个对应属性/词条池：`data/tcc/riven_pools/<类型>.json`。
-  - TCC 专属模型/贴图/语言与创造页样品；TCC 不注册自己的未揭秘裂罅，统一使用 lib 的 `tcclib:riven_unidentified`。
+  - TCC 专属模型/贴图/语言与创造页样品：展示 8 条带类型与示例词条的 `tcc:riven` 样品，并展示未揭秘裂罅。TCC 不注册自己的未揭秘物品，统一使用 lib 的 `tcclib:riven_unidentified`。
 
 没有 TCC 时，lib 的基础父卡只支持通用型；装有 TCC 时主宿主切换为 TCC，揭示产物为 `tcc:riven_<类型>`。
 
@@ -187,12 +187,12 @@ TCCLib provides **all Riven functionality** and ships no finished typed cards be
 - Library-owned baseline content:
   - `tcclib:riven`: basic parent host, only the general type `riven_general` is defined; it is installable.
   - `tcclib:riven_unidentified`: basic unidentified Riven with `assets/tcclib/models/item/riven.json`, `riven_unidentified.json`, neutral textures and `data/tcclib/weapon_mods/riven_general.json`.
-  - The `TCC Lib` creative tab exposes one basic parent-card sample and the unidentified Riven.
+  - The `TCC Lib` creative tab only shows shared facilities (workbenches and fusion vessel); Riven cards, unidentified Rivens and samples belong to content mods and are not shown there.
 - TCC-owned custom content:
   - `tcc:riven` (`TccRivenItem extends RivenItem`), priority 100, the primary host when TCC is installed.
   - All eight real typed variants come purely from JSON under `data/tcc/weapon_mods/riven_pistol/rifle/shotgun/sniper/smg/mg/rpg/general.json`; variant ids are `tcc:riven_<type>`.
   - Eight affix pools under `data/tcc/riven_pools/<type>.json`.
-  - TCC-specific models, textures, language keys and creative samples. TCC does not register its own unidentified item; it uses the library's `tcclib:riven_unidentified`.
+  - TCC-specific models, textures, language keys and creative samples: the tab shows eight typed `tcc:riven` samples with example affixes plus the unidentified Riven. TCC does not register its own unidentified item; it uses the library's `tcclib:riven_unidentified`.
 
 Without TCC, the library parent only supports the general type. With TCC installed, the primary host becomes TCC and reveal output is `tcc:riven_<type>`.
 
