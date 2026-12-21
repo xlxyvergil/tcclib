@@ -2,8 +2,6 @@ package com.xlxyvergil.tcclib.client;
 
 import com.xlxyvergil.tcclib.Tcclib;
 import com.xlxyvergil.tcclib.registry.LibContent;
-import com.xlxyvergil.tcclib.riven.RivenData;
-import com.xlxyvergil.tcclib.variant.plain.ItemVariantStacks;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -15,18 +13,15 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.RegisterEvent;
 
-import java.util.List;
-
-
 /**
  * TCCLib 自己的创造模式物品栏：只放库注册的公共设施（泰辛工作台、裂罅工作台、融合容器）。
- * 内容模组的改装件/裂罅等由各自模组的创造页展示。
+ * 裂罅卡、未揭秘裂罅与样品由内容模组的创造页展示，本页不提供。
  */
 @Mod.EventBusSubscriber(modid = Tcclib.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class LibCreativeTab {
 
-    /** 工作台 2 + 融合容器 1 + 未揭秘裂罅 1 + 1 张基础父卡。 */
-    public static final int ENTRY_COUNT = 5;
+    /** 工作台 2 + 融合容器 1。 */
+    public static final int ENTRY_COUNT = 3;
     public static final ResourceLocation TAB_ID = new ResourceLocation(Tcclib.MODID, "main");
     public static final ResourceKey<CreativeModeTab> TAB_KEY =
             ResourceKey.create(Registries.CREATIVE_MODE_TAB, TAB_ID);
@@ -44,17 +39,6 @@ public final class LibCreativeTab {
                     output.accept(LibContent.TESHIN_WORKBENCH_ITEM.get());
                     output.accept(LibContent.RIVEN_WORKBENCH_ITEM.get());
                     output.accept(LibContent.FUSION_VESSEL.get());
-                    output.accept(LibContent.RIVEN_UNIDENTIFIED.get());
-                    List<ItemStack> stacks = ItemVariantStacks.build(LibContent.RIVEN.get(), RivenData.SERIES_ID);
-                    for (ItemStack stack : stacks) {
-                        if (stack.isEmpty()) {
-                            continue;
-                        }
-                        if (stack.getCount() != 1) {
-                            stack.setCount(1);
-                        }
-                        output.accept(LibRivenSamples.fill(stack));
-                    }
                 })
                 .build();
     }
