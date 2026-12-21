@@ -1,6 +1,6 @@
 # TCC Lib
 
-Shared engine library for **TaczCurios** and **XLVerGil Baubles**. TCCLib provides the weapon modification engine, datapack-defined slot groups and assignments, fusion levels and currencies, the Teshin shop, both workbenches, the Riven engine, the generic item-variant system and the client/server sync layer.
+Shared engine library for **Xlvergil’s Combat Customization (TCC)** and **XLVerGil Baubles**. TCCLib provides the weapon modification engine, datapack-defined slot groups and assignments, fusion levels and currencies, the Teshin shop, both workbenches, the Riven engine, the generic item-variant system and the client/server sync layer.
 
 The library only registers shared facilities (workbenches, fusion vessel, the basic Riven parent fallback and unidentified Riven). Concrete modification cards, typed Rivens and affix pools belong to content mods.
 
