@@ -6,7 +6,10 @@ import com.xlxyvergil.tcclib.weapon.WeaponModCompatibility;
 import com.xlxyvergil.tcclib.weapon.WeaponModSlotGroup;
 import com.xlxyvergil.tcclib.weapon.WeaponModSlots;
 import com.xlxyvergil.tcclib.weapon.WeaponMods;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModInstallContext;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModInstallRules;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModItem;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModPanelModules;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModProfile;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
@@ -175,7 +178,20 @@ public final class TeshinModSession {
                 return false;
             }
         }
-        return true;
+        // 原有准入全部通过后，再交给通用附加校验器（库内默认无校验器 → 恒放行，旧行为不变）
+        List<ItemStack> currentSlots = new ArrayList<>(count);
+        for (int j = 0; j < count; j++) {
+            currentSlots.add(this.modsContainer.getItem(j));
+        }
+        WeaponModInstallContext context = new WeaponModInstallContext(
+                weapon, ordinal, group.id(), WeaponModSlots.indexInGroup(ordinal),
+                stack, currentSlots, this.viewer);
+        // 先问认领目标槽组的槽位面板模块（无人认领时是内置默认模块，恒放行；模块异常视为拒绝），
+        // 再走通用安装校验器链（默认无校验器 → 恒放行）。
+        if (!WeaponModPanelModules.canInstall(context)) {
+            return false;
+        }
+        return WeaponModInstallRules.canInstall(context);
     }
 
     /** 关界面/走远/死亡（{@code TeshinShopMenu.removed} 在 server 调用）：防御写 → 清视图 → 解绑 → 归还。 */

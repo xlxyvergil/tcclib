@@ -86,12 +86,14 @@ public final class ShopUpgradeHandler {
             return;
         }
         FusionUpgradeUtil.setLevel(stack, target);
+        // 费用按内部 target 计算、写入的 NBT 也是内部值；只有完成消息里的等级用显示值
+        int displayTarget = FusionData.from(stack).displayLevel();
         // 升完就归位：玩家点完按钮通常就完事了，东西留在栏位里还得再手动拿一次
         returnToInventory(player, menu);
         menu.broadcastChanges();
         player.getInventory().setChanged();
         player.displayClientMessage(
-                Component.translatable("tcclib.shop.upgrade.done", target, cost), true);
+                Component.translatable("tcclib.shop.upgrade.done", displayTarget, cost), true);
     }
 
     /**

@@ -96,6 +96,12 @@ public final class LibConfig {
     /** {@code core_effect_map_guard.enabled}：效果表层保护开关，默认开启。 */
     private static final ModConfigSpec.BooleanValue CORE_EFFECT_MAP_GUARD_ENABLED;
 
+    /** 武器改装页面板调试选项段名。 */
+    private static final String WEAPON_MOD_PANEL = "weapon_mod_panel";
+
+    /** {@code weapon_mod_panel.show_module_frame}：是否绘制调试用模块范围金框，默认关闭。 */
+    private static final ModConfigSpec.BooleanValue WEAPON_MOD_PANEL_SHOW_MODULE_FRAME;
+
     /** 效果数值的统一取值范围：0 ~ 10（按效果自身语义是百分比或点数）。 */
     private static final double EFFECT_VALUE_MIN = 0.0D;
 
@@ -208,6 +214,14 @@ public final class LibConfig {
             .define("enabled", true);
         builder.pop();
 
+        builder.comment("武器改装页槽位面板的调试显示选项").push(WEAPON_MOD_PANEL);
+        WEAPON_MOD_PANEL_SHOW_MODULE_FRAME = builder
+            .comment("是否给库分配的每个模块区域绘制 1px 金色调试外框。",
+                "边框只用于查看模块范围和调试布局，不参与槽位摆放、命中或业务结算。",
+                "默认 false；需要检查各模组模块占位时再改为 true 并重载/重启。")
+            .define("show_module_frame", false);
+        builder.pop();
+
         COMMON_SPEC = builder.build();
     }
 
@@ -275,6 +289,17 @@ public final class LibConfig {
             return true;
         }
         return CORE_EFFECT_MAP_GUARD_ENABLED.get();
+    }
+
+    /**
+     * 配置键 {@code weapon_mod_panel.show_module_frame}：是否显示模块范围调试金框。
+     * 默认 {@code false}；配置尚未载入时同样返回 {@code false}，正式界面不出现调试线。
+     */
+    public static boolean showWeaponModPanelModuleFrame() {
+        if (!COMMON_SPEC.isLoaded()) {
+            return false;
+        }
+        return WEAPON_MOD_PANEL_SHOW_MODULE_FRAME.get();
     }
 
     /**

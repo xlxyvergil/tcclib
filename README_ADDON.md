@@ -343,6 +343,12 @@ List<ItemStack> all = ItemVariantStacks.build(MyCards.MY_CARD.get(), "my_card");
 - `WeaponModSlots.groups()` / `totalSlots()` / `ordinalOf(...)` 等全部读取当前同步后的数据包结果，不要写死槽组数量或全局下标。
 - `WeaponModSlotTooltip.lines(stack)` 根据变体归属与已加载槽组生成「槽位：…」tooltip 行；槽名取槽位定义的 `nameKey`。
 - 网络协议版本已升到 `8`。新增或修改槽位只需改数据包，不再需要任何 common/client 初始化注册代码。
+- 想为自己的槽组提供独立坐标、槽框/附加图标/弹层绘制与输入处理（而不是交给库默认网格）？见
+  [README_PANEL_API.md](README_PANEL_API.md)：`WeaponModPanelModule`（common）与 `ClientWeaponModPanelModule`（client）
+  采用严格模块契约——全页唯一正整数 `order`、模块自身声明的 `size`、相对本模块盒的局部 `layout` 与 `canInstall`；
+  所有模块盒与武器格均以 `frame.inventoryCenterX()` 居中，武器格由库固定在全部模块上方（`frame.moduleTop() = 54`），
+  相邻模块间隔 10px。未写模块的未认领槽组仍由库内置默认模块放入模块声明的默认托盘；任何尺寸/布局错误直接抛错，
+  无旧布局回退。1.21.1 NeoForge 的 `FMLClientSetupEvent#enqueueWork` 注册示例见该文档。
 
 ## 6. 裂罅（Riven）扩展
 
@@ -777,6 +783,12 @@ The value must be a **non-empty array of valid ids**. When omitted, that `Weapon
 - `WeaponModSlots.groups()` / `totalSlots()` / `ordinalOf(...)` all read the currently synced datapack registry; never hardcode group counts or global ordinals.
 - `WeaponModSlotTooltip.lines(stack)` builds the localized "Slot: …" tooltip line from the variant assignment and loaded definitions, using each group's `nameKey`.
 - The network protocol version is now `8`. Adding or changing slots requires only datapacks and no common/client registration code.
+- Want dedicated coordinates, slot frames/icons/overlays and input handling for your own slot groups instead of the library's default grid? See
+  [README_PANEL_API.md](README_PANEL_API.md) for `WeaponModPanelModule` / `ClientWeaponModPanelModule` and the strict module contract:
+  a page-unique positive `order`, each module's own declared `size`, a module-local `layout` relative to its own box, and `canInstall`.
+  All module boxes and the library-owned weapon slot are centered on `frame.inventoryCenterX()`; the weapon slot sits above every module
+  (`frame.moduleTop() = 54`) and adjacent modules are separated by 10px. Default trays only receive slot groups that no module claims;
+  any size/layout error throws and there is no legacy-layout fallback. The 1.21.1 NeoForge `FMLClientSetupEvent#enqueueWork` registration example is in that document.
 
 ## 6. Riven extensions
 
