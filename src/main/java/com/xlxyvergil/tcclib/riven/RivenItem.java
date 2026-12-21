@@ -14,6 +14,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
@@ -55,6 +56,14 @@ public class RivenItem extends WeaponModItem {
     @Nullable
     public static RivenData dataOf(ItemStack stack) {
         return RivenData.from(stack);
+    }
+
+    /**
+     * 裂罅循环成功后的通用扩展钩子：此时新词条、循环次数和锁定掩码已写回 {@code stack}，
+     * 赤毒即将按成功事务扣除。仅有锁词条无法重抽等失败路径不会调用。
+     * 默认空实现；内容模组宿主可覆写以维护自己的卡牌实例状态（例如随机极性）。
+     */
+    protected void onRivenRerolled(ItemStack stack, RandomSource random) {
     }
 
     /** 按默认裂罅稀有度（RIFT）与上界构造属性。 */

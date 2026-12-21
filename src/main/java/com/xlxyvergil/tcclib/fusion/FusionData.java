@@ -7,18 +7,21 @@ import javax.annotation.Nullable;
 
 /**
  * 轻量级不可变快照，封装融合等级、稀有度与该栈实际生效的封顶等级/EBC；
- * 用 from(ItemStack) 从道具 NBT 与 {@code WeaponModRegistry} 等级规则读取生成，写入仍走 FusionUpgradeUtil.setLevel。
+ * 用 from(ItemStack) 从道具 NBT 与当前变体定义 JSON 的 {@code maxLevel} 读取生成，写入仍走 FusionUpgradeUtil.setLevel。
  */
 public record FusionData(int level, @Nullable Rarity rarity, int maxLevel, int ebc) {
 
-    /** 兼容旧调用：按稀有度默认口径解析封顶等级与 EBC（不读取物品级自定义规则）。 */
+    /** 兼容旧调用：不读取变体定义，maxLevel 为 0（没有等级系统）；EBC 仍按稀有度口径。 */
     public FusionData(int level, @Nullable Rarity rarity) {
-        this(level, rarity, FusionUpgradeUtil.getMaxLevel(rarity), FusionUpgradeUtil.getEBC(rarity));
+        this(level, rarity, 0, FusionUpgradeUtil.getEBC(rarity));
     }
 
-    /** 从道具读取当前融合等级与稀有度；道具为空时返回 level=0 / rarity=null。 */
+    /**
+     * 从道具读取当前融合等级、稀有度、封顶等级与 EBC；封顶等级唯一来自当前变体定义 JSON 的 maxLevel，
+     * 无定义/缺省/非法 → maxLevel=0（没有等级系统）。道具为空时返回 level=0 / rarity=null。
+     */
     public static FusionData from(ItemStack stack) {
-        if (stack.isEmpty()) return new FusionData(0, null, 0, 0);
+        if (stack == null || stack.isEmpty()) return new FusionData(0, null, 0, 0);
         return new FusionData(
                 FusionUpgradeUtil.getLevel(stack),
                 stack.getRarity(),
@@ -52,7 +55,7 @@ public record FusionData(int level, @Nullable Rarity rarity, int maxLevel, int e
     /** 显示等级上限：不可升级（{@code maxLevel <= 0}）仍为 0，否则 {@code maxLevel + 偏移}。 */
     public int displayMaxLevel() {
         int max = this.maxLevel;
-        return max > 0 ? max + this.displayOffset() : 0;
+        return max > 0 ? (int) Math.min(Integer.MAX_VALUE, (long) max + this.displayOffset()) : 0;
     }
 
     /** 把界面上的显示等级换回内部 0-based 等级（{@code display - 偏移}），不夹紧，夹紧由调用方负责。 */

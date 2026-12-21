@@ -2,8 +2,8 @@ package com.xlxyvergil.tcclib.fusion;
 
 import com.xlxyvergil.tcclib.registry.LibRarities;
 import com.xlxyvergil.tcclib.util.ItemNbtHelper;
+import com.xlxyvergil.tcclib.variant.plain.ItemVariantDefinition;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModItem;
-import com.xlxyvergil.tcclib.weapon.api.WeaponModRegistry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
@@ -28,7 +28,10 @@ public class FusionUpgradeUtil {
 
     // NBT 读写
 
-    /** 读取改装件当前等级；无 NBT 标签时为 0，并夹到 [0, 稀有度封顶等级]。 */
+    /**
+     * 读取改装件当前等级；无 NBT 标签时为 0，并夹到 [0, 当前变体定义的 maxLevel]。
+     * maxLevel 为 0（缺省/非法/无定义）时读取结果恒为 0，但不会删除存档里原有的等级标签。
+     */
     public static int getLevel(ItemStack stack) {
         if (stack.isEmpty()) {
             return 0;
@@ -53,32 +56,16 @@ public class FusionUpgradeUtil {
 
     // 配置读取（经 EngineSettings.Provider）
 
-    /** 指定稀有度的封顶等级；只有 COMMON/UNCOMMON/RARE/EPIC 与 RIFT 参与升级体系，其余返回 0。 */
-    public static int getMaxLevel(@Nullable Rarity rarity) {
-        if (rarity == null) {
-            return 0;
-        }
-        if (!isKnownRarity(rarity)) {
-            return 0;
-        }
-        int fallback = EngineSettings.defaultMaxLevel(rarity);
-        try {
-            return Math.max(0, EngineSettings.provider().maxLevel(rarity, fallback));
-        } catch (RuntimeException exception) {
-            return fallback;
-        }
-    }
-
     /**
-     * 该物品栈实际生效的封顶等级：优先取 {@link WeaponModRegistry} 登记的物品级规则
-     * （关闭等级返回 0、固定等级返回指定值），未登记或沿用稀有度时回退 {@link #getMaxLevel(Rarity)}。
+     * 该物品栈实际生效的封顶等级：唯一来源是当前变体定义 JSON 的 {@code maxLevel}。
+     * 无变体定义或未配置/非法（解析为 0）时返回 0，即没有等级系统。
      */
     public static int getMaxLevel(ItemStack stack) {
-        if (stack.isEmpty()) {
+        if (stack == null || stack.isEmpty()) {
             return 0;
         }
-        Rarity rarity = stack.getRarity();
-        return WeaponModRegistry.resolveMaxLevel(stack, getMaxLevel(rarity));
+        ItemVariantDefinition definition = WeaponModItem.definitionOf(stack);
+        return definition == null ? 0 : Math.max(0, definition.maxLevel());
     }
 
     /** 指定稀有度的 EBC（基础内融核心消耗）。 */
@@ -97,13 +84,12 @@ public class FusionUpgradeUtil {
         }
     }
 
-    /** 该物品栈实际生效的基础 EBC：固定等级规则显式指定了 EBC 时优先，否则回退稀有度默认口径。 */
+    /** 该物品栈实际生效的基础 EBC：沿用稀有度口径，与 maxLevel 解耦。 */
     public static int getEBC(ItemStack stack) {
-        if (stack.isEmpty()) {
+        if (stack == null || stack.isEmpty()) {
             return 0;
         }
-        Rarity rarity = stack.getRarity();
-        return WeaponModRegistry.resolveEbc(stack, getEBC(rarity));
+        return getEBC(stack.getRarity());
     }
 
     private static boolean isKnownRarity(Rarity rarity) {
@@ -114,7 +100,7 @@ public class FusionUpgradeUtil {
     // 分解判定
 
     /**
-     * 是否可作为内融核心分解 / 升级 / 出售对象：{@link WeaponModItem}（含裂罅）且稀有度在升级体系内。
+     * 是否可作为内融核心分解 / 升级 / 出售对象：{@link WeaponModItem}（含裂罅）且当前变体定义的 maxLevel &gt; 0。
      */
     public static boolean isDecomposable(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {

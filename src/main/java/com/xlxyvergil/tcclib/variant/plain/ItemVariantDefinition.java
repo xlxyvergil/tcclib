@@ -2,6 +2,7 @@ package com.xlxyvergil.tcclib.variant.plain;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.xlxyvergil.tcclib.Tcclib;
 import net.minecraft.resources.ResourceLocation;
 
@@ -30,6 +31,8 @@ import java.util.Set;
  *       通用普通物品可不填；<b>武器改装件必须显式填写</b>，缺省解析为空集合时该改装件不允许进入任何槽位。
  *       一旦提供就必须是非空数组且每项都是合法 {@link ResourceLocation}，否则整条定义拒绝。</li>
  *   <li><b>未知字段一律忽略。</b></li>
+ *   <li><b>{@code maxLevel}</b>（可选顶层整数，&gt;=0）：融合等级上限的唯一来源。缺省或非法时为 0，
+ *       表示该变体没有等级系统；非法值只记一次诊断，不拒绝整条定义、不抛异常。</li>
  * </ul>
  *
  * @param id                 变体 id（= 数据包文件路径 {@code <ns>:<path>}）
@@ -39,6 +42,7 @@ import java.util.Set;
  * @param icon               图标贴图 id
  * @param modelPredicateValue 模型谓词取值（模型 {@code overrides} 里比对的数）
  * @param slotGroups         数据包槽位归属（保序不可变）；空集合表示未配置，武器改装件据此禁止安装
+ * @param maxLevel           可选融合等级上限（&gt;=0）；0 或缺省表示没有等级系统
  */
 public record ItemVariantDefinition(
         ResourceLocation id,
@@ -47,7 +51,15 @@ public record ItemVariantDefinition(
         ResourceLocation rarityId,
         ResourceLocation icon,
         float modelPredicateValue,
-        Set<ResourceLocation> slotGroups) {
+        Set<ResourceLocation> slotGroups,
+        int maxLevel) {
+
+    /** 兼容旧 7 参构造：未提供 maxLevel 时视为 0（没有等级系统）。 */
+    public ItemVariantDefinition(ResourceLocation id, String series, String translationKey,
+                                 ResourceLocation rarityId, ResourceLocation icon, float modelPredicateValue,
+                                 Set<ResourceLocation> slotGroups) {
+        this(id, series, translationKey, rarityId, icon, modelPredicateValue, slotGroups, 0);
+    }
 
     public ItemVariantDefinition {
         Objects.requireNonNull(id, "id");
@@ -57,6 +69,7 @@ public record ItemVariantDefinition(
         Objects.requireNonNull(icon, "icon");
         Objects.requireNonNull(slotGroups, "slotGroups");
         slotGroups = Collections.unmodifiableSet(new LinkedHashSet<>(slotGroups));
+        maxLevel = Math.max(0, maxLevel);
     }
 
     /**
@@ -99,7 +112,9 @@ public record ItemVariantDefinition(
         if (slotGroups == null) {
             return null;
         }
-        return new ItemVariantDefinition(id, series, translationKey, rarityId, icon, modelPredicateValue, slotGroups);
+        int maxLevel = optionalMaxLevel(json, id);
+        return new ItemVariantDefinition(id, series, translationKey, rarityId, icon, modelPredicateValue, slotGroups,
+                maxLevel);
     }
 
     /** 来源 namespace，由 {@link #id()} 反推，不写在 JSON 里。 */
@@ -108,6 +123,38 @@ public record ItemVariantDefinition(
     }
 
     // ------------------------------------------------------------------ 小工具
+
+    /**
+     * 读可选顶层 {@code maxLevel}：缺省返回 0（没有等级系统）；出现但非严格 JSON 整数或为负数时
+     * 记一次诊断并返回 0，不拒绝整条定义、不抛异常。
+     */
+    private static int optionalMaxLevel(JsonObject json, ResourceLocation id) {
+        if (json == null || !json.has("maxLevel")) {
+            return 0;
+        }
+        JsonElement element = json.get("maxLevel");
+        if (element == null || element.isJsonNull() || !element.isJsonPrimitive()) {
+            Tcclib.LOGGER.warn("通用物品变体定义 {} 的 maxLevel 必须是 >=0 的整数，已按无等级 0 处理", id);
+            return 0;
+        }
+        JsonPrimitive primitive = element.getAsJsonPrimitive();
+        if (!primitive.isNumber()) {
+            Tcclib.LOGGER.warn("通用物品变体定义 {} 的 maxLevel 必须是 >=0 的整数，已按无等级 0 处理", id);
+            return 0;
+        }
+        String raw = primitive.getAsString();
+        try {
+            int value = Integer.parseInt(raw);
+            if (value >= 0) {
+                return value;
+            }
+        } catch (NumberFormatException ignored) {
+            // 浮点、指数或超出 int 范围的写法都算非法，下面统一记一次诊断。
+        }
+        Tcclib.LOGGER.warn("通用物品变体定义 {} 的 maxLevel 必须是 >=0 的整数（实际为 '{}'），已按无等级 0 处理",
+                id, raw);
+        return 0;
+    }
 
     /**
      * 读可选 {@code slotGroups}：缺省返回空集合；出现但非字符串数组/空数组/含非法 id 时返回 null 拒绝整条。
