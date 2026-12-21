@@ -58,6 +58,11 @@ public final class VariantSyncHandler {
             Tcclib.LOGGER.debug("tcclib: 已向 {} 同步通用物品变体[{}] {} 条",
                     player.getName().getString(), source.directory(), sourceRaw.size());
         }
+        // 槽组定义：只下发数据包层（内置普通槽两端代码都有）；空层也发送以清除客户端旧自定义槽
+        final Map<ResourceLocation, String> slotRaw = com.xlxyvergil.tcclib.weapon.WeaponModSlotData.snapshotRawForSync();
+        LibNet.sendToPlayer(player, new WeaponModSlotSyncS2CPacket(slotRaw));
+        Tcclib.LOGGER.debug("tcclib: 已向 {} 同步武器改装槽组 {} 条",
+                player.getName().getString(), slotRaw.size());
     }
 
     /**

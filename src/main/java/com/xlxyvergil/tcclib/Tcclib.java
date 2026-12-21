@@ -95,6 +95,9 @@ public class Tcclib {
 
         // 通用普通物品变体定义数据包加载：AddReloadListenerEvent 必须挂 game bus
         NeoForge.EVENT_BUS.addListener(ItemVariantDatapackSource::onAddReloadListener);
+        // 武器改装槽组数据包：data/<ns>/weapon_mod_slots/*.json
+        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
+                event.addListener(com.xlxyvergil.tcclib.weapon.WeaponModSlotData.INSTANCE));
         // 数据包重载完成 / 玩家登录时，把服务端的变体定义表下发给客户端
         NeoForge.EVENT_BUS.addListener(VariantSyncHandler::onDatapackSync);
 

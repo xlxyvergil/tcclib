@@ -1,10 +1,13 @@
 package com.xlxyvergil.tcclib.weapon;
 
+import com.google.gson.JsonObject;
+
 import javax.annotation.Nullable;
 
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
+import java.util.Locale;
 
 /**
  * 一个已注册的武器改装槽组：扩展（或 TCCLib 自带的普通槽）用它声明「还有哪些槽位、画在哪里、长什么样」。
@@ -128,6 +131,30 @@ public final class WeaponModSlotGroup {
     /** 组内第 {@code index} 格相对普通槽网格原点的 Y 偏移。 */
     public int yOf(int index) {
         return this.offsetY + (index / this.columns) * SLOT_PITCH_Y;
+    }
+
+    /** 序列化为数据包/网络同步共用的标准 JSON 对象（颜色为 {@code #AARRGGBB}）。 */
+    public JsonObject toJson() {
+        JsonObject json = new JsonObject();
+        json.addProperty("count", this.count);
+        json.addProperty("columns", this.columns);
+        json.addProperty("offsetX", this.offsetX);
+        json.addProperty("offsetY", this.offsetY);
+        json.addProperty("order", this.order);
+        json.addProperty("borderColor", colorHex(this.borderColor));
+        json.addProperty("fillColor", colorHex(this.fillColor));
+        json.addProperty("hoverBorderColor", colorHex(this.hoverBorderColor));
+        json.addProperty("hoverFillColor", colorHex(this.hoverFillColor));
+        if (this.texture != null) {
+            json.addProperty("texture", this.texture.toString());
+        }
+        json.addProperty("nameKey", this.nameKey);
+        json.addProperty("descriptionKey", this.descriptionKey);
+        return json;
+    }
+
+    private static String colorHex(int argb) {
+        return String.format(Locale.ROOT, "#%08X", argb);
     }
 
     public static final class Builder {

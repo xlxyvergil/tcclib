@@ -5,22 +5,22 @@ import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 武器改装槽组注册表。
+ * 武器改装槽组注册表，唯一来源为数据包 {@code data/<ns>/weapon_mod_slots/<path>.json}。
  *
- * <p>TCCLib 只自带普通槽组 {@code tcclib:normal}（8 格，2 行 × 4 列）。扩展模组在自身入口调用
- * {@link #register(WeaponModSlotGroup)} 追加自己的槽组（例如 TCC 的 {@code tcc:special} /
- * {@code tcc:arcane}）。槽组的全局序号（菜单槽位、容器下标）按「order 升序 + id 字典序」稳定排序后展开，
- * 与模组构造顺序无关。</p>
+ * <p>核心库自带 {@code tcclib:normal} 的数据包定义；扩展槽组只需在自身命名空间提供 JSON，
+ * 不再有代码注册 API。服务端重载时整层替换，并经网络同步到客户端。全局序号（菜单槽位、容器下标）
+ * 按「order 升序 + id 字典序」稳定排序后展开，与数据包读取顺序无关。</p>
  */
 public final class WeaponModSlots {
 
-    /** 普通槽组 id（TCCLib 自带，8 格）。 */
+    /** 普通槽组 id（TCCLib 自带数据包定义，8 格，2 行 × 4 列）。 */
     public static final ResourceLocation NORMAL_ID = ResourceLocation.fromNamespaceAndPath(Tcclib.MODID, "normal");
 
     private static final Map<ResourceLocation, WeaponModSlotGroup> BY_ID = new LinkedHashMap<>();
@@ -28,30 +28,27 @@ public final class WeaponModSlots {
     private static volatile int[] groupStart = new int[0];
     private static volatile int totalSlots;
 
-    static {
-        register(WeaponModSlotGroup.builder(NORMAL_ID, 8)
-                .columns(4)
-                .offset(0, 0)
-                .order(0)
-                .tooltip("tcclib.shop.mod.slot.normal", "tcclib.shop.mod.slot.normal.desc")
-                .colors(0xFFB08D45, 0xFFF1E9D6, 0xFFB8860B, 0xFFEAE0C4)
-                .build());
-    }
-
     private WeaponModSlots() {
     }
 
-    /** 注册一个槽组（幂等：同 id 同定义重复注册被忽略，同 id 不同定义抛异常）。 */
-    public static synchronized void register(WeaponModSlotGroup group) {
-        WeaponModSlotGroup existing = BY_ID.get(group.id());
-        if (existing != null) {
-            if (existing.count() == group.count() && existing.order() == group.order()) {
-                return;
+    /**
+     * 整层替换全部槽组定义（服务端重载 / 客户端同步共用入口）。空表合法：表示当前没有任何可用槽组。
+     */
+    public static synchronized void replaceDatapack(Map<ResourceLocation, WeaponModSlotGroup> groups) {
+        BY_ID.clear();
+        if (groups != null) {
+            for (Map.Entry<ResourceLocation, WeaponModSlotGroup> entry : groups.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    BY_ID.put(entry.getKey(), entry.getValue());
+                }
             }
-            throw new IllegalStateException("Duplicate weapon mod slot group " + group.id());
         }
-        BY_ID.put(group.id(), group);
         rebuild();
+    }
+
+    /** 当前全部槽组定义的只读快照（保序）；用于服务端下发客户端。 */
+    public static synchronized Map<ResourceLocation, WeaponModSlotGroup> datapackGroups() {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(BY_ID));
     }
 
     private static void rebuild() {
@@ -69,7 +66,7 @@ public final class WeaponModSlots {
         totalSlots = total;
     }
 
-    /** 全部已注册槽组（按稳定顺序）。 */
+    /** 全部已加载槽组（按稳定顺序）。 */
     public static List<WeaponModSlotGroup> groups() {
         return ordered;
     }

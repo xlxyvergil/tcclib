@@ -1,6 +1,6 @@
 # TCC Lib
 
-Shared engine library for **TaczCurios** and **XLVerGil Baubles**. TCCLib provides the weapon modification engine, dynamic slot groups, fusion levels and currencies, the Teshin shop, both workbenches, the Riven engine, the generic item-variant system and the client/server sync layer.
+Shared engine library for **TaczCurios** and **XLVerGil Baubles**. TCCLib provides the weapon modification engine, datapack-defined slot groups and assignments, fusion levels and currencies, the Teshin shop, both workbenches, the Riven engine, the generic item-variant system and the client/server sync layer.
 
 The library only registers shared facilities (workbenches, fusion vessel, the basic Riven parent fallback and unidentified Riven). Concrete modification cards, typed Rivens and affix pools belong to content mods.
 
@@ -8,7 +8,7 @@ The library only registers shared facilities (workbenches, fusion vessel, the ba
 
 Want to add your own modification cards or Riven content? See the bilingual guides:
 
-- [README_ADDON.md](README_ADDON.md) - registering ordinary `WeaponModItem` cards, variant JSON/models/predicates, optional level rules through `WeaponModRegistry`, custom slot groups, effects and troubleshooting.
+- [README_ADDON.md](README_ADDON.md) - registering ordinary `WeaponModItem` cards, mandatory `slotGroups` in variant JSON, datapack slot definitions under `data/<ns>/weapon_mod_slots/`, models/predicates, optional level rules through `WeaponModRegistry`, effects and troubleshooting.
 - [README_RIVEN.md](README_RIVEN.md) - Riven hosts, the eight typed Riven JSON variants and affix pools, priorities, limitations and troubleshooting.
 
 ## Versions

@@ -18,13 +18,13 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * {@link RegisterPayloadHandlersEvent}（mod 总线事件），用 {@link PayloadRegistrar#playToClient}
  * / {@link PayloadRegistrar#playToServer} 声明方向。发送侧用 {@link PacketDistributor}。</p>
  *
- * <p>协议版本固定为 {@code "7"}：{@code "1"}~{@code "6"} 为旧版本；{@code "7"} = 0.3.0，
- * 通用物品变体同步 + 工作台商店载荷并入同一注册器（旧饰品变体定义同步通道已删除）。</p>
+ * <p>协议版本固定为 {@code "8"}：{@code "1"}~{@code "6"} 为旧版本；{@code "7"} = 0.3.0，
+ * 通用物品变体同步 + 工作台商店载荷并入同一注册器；{@code "8"} 新增数据包槽组定义同步。</p>
  */
 public final class LibNet {
 
     /** 协议版本；包结构一变就升，两端不一致时在登录阶段直接被拒绝。 */
-    public static final String PROTOCOL_VERSION = "7";
+    public static final String PROTOCOL_VERSION = "8";
 
     private LibNet() {
     }
@@ -41,6 +41,11 @@ public final class LibNet {
             ItemVariantSyncS2CPacket.TYPE,
             ItemVariantSyncS2CPacket.STREAM_CODEC,
             ItemVariantSyncS2CPacket::handle);
+        // 数据包武器改装槽组定义同步
+        registrar.playToClient(
+            WeaponModSlotSyncS2CPacket.TYPE,
+            WeaponModSlotSyncS2CPacket.STREAM_CODEC,
+            WeaponModSlotSyncS2CPacket::handle);
         // 0.3.0：工作台商店载荷（原 TCC WorkbenchNet 下沉）
         WorkbenchNet.register(registrar);
         Tcclib.LOGGER.debug("tcclib: 网络包已注册，协议版本 {}", PROTOCOL_VERSION);
@@ -53,6 +58,11 @@ public final class LibNet {
 
     /** 按源下发通用物品变体定义快照（0.2.0 新通用层）。 */
     public static void sendToPlayer(final ServerPlayer player, final ItemVariantSyncS2CPacket packet) {
+        PacketDistributor.sendToPlayer(player, packet);
+    }
+
+    /** 下发数据包武器改装槽组定义层。 */
+    public static void sendToPlayer(final ServerPlayer player, final WeaponModSlotSyncS2CPacket packet) {
         PacketDistributor.sendToPlayer(player, packet);
     }
 }

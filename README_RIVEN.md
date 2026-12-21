@@ -72,11 +72,12 @@ public final class MyRivenItem extends RivenItem {
   "translationKey": "item.mymod.riven.sniper",
   "rarity": "tcclib:rift",
   "icon": "mymod:item/riven_base",
-  "modelPredicateValue": 4
+  "modelPredicateValue": 4,
+  "slotGroups": ["tcclib:normal"]
 }
 ```
 
-8 个文件建议 `series` 都填 `"riven"`，`translationKey` 指向自己的语言键，`rarity` 用 `tcclib:rift`，`modelPredicateValue` 取不同数值供模型覆盖。其余通用字段说明见 [README_ADDON.md](README_ADDON.md)。
+8 个文件建议 `series` 都填 `"riven"`，`translationKey` 指向自己的语言键，`rarity` 用 `tcclib:rift`，`modelPredicateValue` 取不同数值供模型覆盖。**每个裂罅变体必须显式声明 `slotGroups`（默认普通槽填 `["tcclib:normal"]`）；缺省时不允许进入任何槽，没有回退。** 其余通用字段说明见 [README_ADDON.md](README_ADDON.md)。
 
 #### 3.3 提供 8 个属性/词条池（纯 JSON）
 
@@ -244,11 +245,12 @@ Create `data/<modid>/weapon_mods/riven_*.json` in your own namespace. **The file
   "translationKey": "item.mymod.riven.sniper",
   "rarity": "tcclib:rift",
   "icon": "mymod:item/riven_base",
-  "modelPredicateValue": 4
+  "modelPredicateValue": 4,
+  "slotGroups": ["tcclib:normal"]
 }
 ```
 
-Use `"series": "riven"` for all eight, your own `translationKey` entries, `tcclib:rift` rarity and distinct `modelPredicateValue` numbers for model overrides. See [README_ADDON.md](README_ADDON.md) for general definition fields.
+Use `"series": "riven"` for all eight, your own `translationKey` entries, `tcclib:rift` rarity and distinct `modelPredicateValue` numbers for model overrides. **Every Riven variant must explicitly declare `slotGroups` (use `["tcclib:normal"]` for the ordinary slots); when omitted it can enter no slot and there is no fallback.** See [README_ADDON.md](README_ADDON.md) for general definition fields.
 
 #### 3.3 Provide eight affix/attribute pools (pure JSON)
 
