@@ -17,7 +17,6 @@ import com.xlxyvergil.tcclib.fx.contract.FxRenderService;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL20;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -880,8 +879,6 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
 
         void blendFuncSeparate(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha);
 
-        void blendEquationSeparate(int rgb, int alpha);
-
         void depthTest(boolean enabled);
 
         void depthFunc(int func);
@@ -931,14 +928,6 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
             RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
         }
 
-        @Override public void blendEquationSeparate(int rgb, int alpha) {
-            if (rgb == alpha) {
-                RenderSystem.blendEquation(rgb);
-            } else {
-                GL20.glBlendEquationSeparate(rgb, alpha);
-            }
-        }
-
         @Override public void depthTest(boolean enabled) {
             if (enabled) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
         }
@@ -976,7 +965,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
         final GlAccess gl;
         final int readFbo, drawFbo, program, vao, arrayBuffer, elementBuffer, activeTexture, tex0, tex1, tex2, activeTex;
         final boolean blend, depthTest, cull, scissorEnabled;
-        final int blendSrcRgb, blendDstRgb, blendSrcA, blendDstA, blendEqRgb, blendEqA;
+        final int blendSrcRgb, blendDstRgb, blendSrcA, blendDstA;
         final int depthFunc, depthMask, unpackAlignment;
         final int[] colorMask, viewport, scissorBox;
         final float[] clearColor;
@@ -984,7 +973,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
         private GlSnapshot(GlAccess gl, int readFbo, int drawFbo, int program, int vao, int arrayBuffer, int elementBuffer,
                            int activeTexture, int tex0, int tex1, int tex2, int activeTex,
                            boolean blend, boolean depthTest, boolean cull, boolean scissorEnabled,
-                           int blendSrcRgb, int blendDstRgb, int blendSrcA, int blendDstA, int blendEqRgb, int blendEqA,
+                           int blendSrcRgb, int blendDstRgb, int blendSrcA, int blendDstA,
                            int depthFunc, int depthMask, int unpackAlignment,
                            int[] colorMask, int[] viewport, int[] scissorBox, float[] clearColor) {
             this.gl = gl;
@@ -992,7 +981,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
             this.elementBuffer = elementBuffer; this.activeTexture = activeTexture; this.tex0 = tex0; this.blend = blend; this.depthTest = depthTest;
             this.tex1 = tex1; this.tex2 = tex2; this.activeTex = activeTex;
             this.cull = cull; this.scissorEnabled = scissorEnabled; this.blendSrcRgb = blendSrcRgb; this.blendDstRgb = blendDstRgb;
-            this.blendSrcA = blendSrcA; this.blendDstA = blendDstA; this.blendEqRgb = blendEqRgb; this.blendEqA = blendEqA;
+            this.blendSrcA = blendSrcA; this.blendDstA = blendDstA;
             this.depthFunc = depthFunc; this.depthMask = depthMask; this.unpackAlignment = unpackAlignment;
             this.colorMask = colorMask; this.viewport = viewport; this.scissorBox = scissorBox; this.clearColor = clearColor;
         }
@@ -1022,7 +1011,6 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
                 int sc = gl.getInteger(FxGl.SCISSOR_TEST);
                 int srcRgb = gl.getInteger(FxGl.BLEND_SRC_RGB), dstRgb = gl.getInteger(FxGl.BLEND_DST_RGB);
                 int srcA = gl.getInteger(FxGl.BLEND_SRC_ALPHA), dstA = gl.getInteger(FxGl.BLEND_DST_ALPHA);
-                int eqRgb = gl.getInteger(FxGl.BLEND_EQUATION_RGB), eqA = gl.getInteger(FxGl.BLEND_EQUATION_ALPHA);
                 int dfunc = gl.getInteger(FxGl.DEPTH_FUNC), dmask = gl.getInteger(FxGl.DEPTH_WRITEMASK);
                 int unpack = gl.getInteger(FxGl.UNPACK_ALIGNMENT);
                 int[] viewport = new int[4], scissor = new int[4], colorMask = new int[4];
@@ -1042,7 +1030,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
                 gl.activeTexture(FxGl.TEXTURE2);
                 int t2 = gl.getInteger(FxGl.TEXTURE_BINDING_2D);
                 return new GlSnapshot(gl, read, draw, program, vao, array, element, active[0], t0, t1, t2, activeTex,
-                        blend != 0, depth != 0, cull != 0, sc != 0, srcRgb, dstRgb, srcA, dstA, eqRgb, eqA,
+                        blend != 0, depth != 0, cull != 0, sc != 0, srcRgb, dstRgb, srcA, dstA,
                         dfunc, dmask, unpack, colorMask, viewport, scissor, clearColor);
             } catch (RuntimeException | LinkageError ex) {
                 return null;
@@ -1081,7 +1069,6 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
                 // pipeline switches restored from the snapshot
                 gl.blend(blend);
                 gl.blendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcA, blendDstA);
-                gl.blendEquationSeparate(blendEqRgb, blendEqA);
                 gl.depthTest(depthTest);
                 gl.depthFunc(depthFunc);
                 gl.depthMask(depthMask != 0);
