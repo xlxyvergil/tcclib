@@ -47,6 +47,16 @@ public record WeaponModPanelFrame(int panelW, int panelH, int invGridX, int invG
                 Math.min(shifted, maxRightAligned));
     }
 
+    /**
+     * 用显式的「改装页玩家背包左缘」构造框架：分页界面的固定面板把背包再向右移，让左侧属性列在所有模块盒之前结束。
+     * 返回的框架其 {@link #modInventoryX()} 恰为传入值；旧的整体滚动公式/常量保持不变。
+     */
+    public static WeaponModPanelFrame withModInventoryX(int panelW, int panelH, int modInventoryX,
+                                                       int invGridY, int hotbarY) {
+        return new WeaponModPanelFrame(panelW, panelH, modInventoryX - MOD_INVENTORY_SHIFT_X,
+                invGridY, modInventoryX, hotbarY);
+    }
+
     /** 内容区顶部 Y（面板相对）。 */
     public int contentTop() {
         return CONTENT_TOP;

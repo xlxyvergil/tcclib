@@ -28,22 +28,20 @@ import java.util.Set;
  *   <li><b>序号</b>：每个显式注册模块声明唯一正整数 {@code order()}；重复序号注册直接抛
  *       {@link IllegalArgumentException}。所有列表、认领、绘制与输入派发统一按序号升序。</li>
  *   <li><b>认领</b>：每个已注册槽组取其所有认领者中序号最小者；没有任何认领者的槽组留给默认模块的托盘规则。</li>
- *   <li><b>区域分配（从上到下）</b>：只对至少认领了一个已注册槽组的模块调用
- *       {@code size(frame)} 与 {@code layout(frame)}。可摆放区域为改装页内容区中武器格下方：
- *       X={@code frame.modInventoryX()} 到 {@code frame.panelW() - PANEL_PAD}，
- *       Y={@code frame.moduleTop()}（= {@code frame.contentTop() + WEAPON_SLOT_SIZE + WEAPON_MODULE_GAP} = 54）
- *       到 {@code frame.contentBottom()}。生效模块按序号升序依次向下排：每块宽高就是其声明尺寸，
- *       全部以 {@code frame.inventoryCenterX()}（玩家背包网格水平中轴）水平居中，
- *       首个模块盒顶边为 {@code frame.moduleTop()}，相邻模块盒之间留 {@link #MODULE_GAP}px。
- *       尺寸为 {@code null}/抛异常、宽或高超过内容区、累计高度溢出都立即失败。</li>
+ *   <li><b>区域分配（从上到下，可纵向滚动）</b>：只对至少认领了一个已注册槽组的模块调用
+ *       {@code size(frame)} 与 {@code layout(frame)}。宽度上限为改装页右侧内容区
+ *       {@code frame.panelW() - PANEL_PAD - frame.modInventoryX()}；可视高度为
+ *       {@code frame.contentBottom() - frame.moduleTop()}。生效模块按序号升序依次向下排：
+ *       每块宽高就是其声明尺寸，水平居中于背包中轴，Y 从模块区顶部开始紧密相接，互不重叠。
+ *       尺寸为 {@code null}/抛异常、宽或高非正、宽度超过内容区仍立即失败；累计高度超出可视高度
+ *       <b>不再失败</b>，全部模块照常按声明尺寸排布，由 {@link WeaponModPanelResolution#atScroll(int)}
+ *       提供纵向滚动视图。</li>
  *   <li><b>模块本地布局</b>：{@code layout(frame)} 返回相对自己区域左上角的坐标。必须完整覆盖且仅覆盖它实际拥有的
- *       已注册槽组；任何已拥有槽组的格、声明的托盘格越出自身区域，都立即失败；声明武器格直接拒绝。</li>
+ *       已注册槽组；任何已拥有槽组的格、请求的武器格、声明的托盘格越出自身区域，都立即失败。</li>
  *   <li><b>认领槽位</b>：本地槽位坐标加上拥有者区域原点得到最终面板坐标；库界面跳过这些槽位的默认绘制，
  *       真实 {@code Slot} 仍由库创建并位于该坐标。</li>
- *   <li><b>武器格</b>：归 TCCLib 自身所有，固定放在全部模块上方（{@code frame.weaponX()/weaponY()}，
- *       以背包网格中轴居中，Y = {@code frame.contentTop()} = 26），不属于任何模块盒。
- *       任何模块若通过旧 {@link WeaponModPanelLayout.Builder#weaponSlot(int, int)} 声明武器格，
- *       解析立即抛 {@link IllegalStateException} 并拒绝。</li>
+ *   <li><b>武器格</b>：按序号取第一个通过 {@link WeaponModPanelLayout#hasWeaponSlot()} 请求的位置，
+ *       加该模块区域原点；无人请求则抛 {@link IllegalStateException}（不再回退旧默认武器位）。</li>
  *   <li><b>未认领槽位</b>：按槽组注册顺序、组内 index 升序，依次填入各生效模块按序号提供的
  *       {@link WeaponModPanelLayout#defaultTrays()}（本地坐标加各自区域原点）。没有托盘或容量不足立即失败。</li>
  *   <li><b>属性列</b>：始终由库按 {@link WeaponModPanelFrame#statsX()} 等默认几何绘制，不从模块读取。</li>
@@ -215,6 +213,7 @@ public final class WeaponModPanelModules {
         }
 
         // ② 在该页实际生效的模块（至少拥有一个当前已注册槽组），按序号从上到下分配区域。
+        // 纵向总高度可以超过视口：模块保持自身声明尺寸堆叠，超出部分由滚动查看，绝不压缩或抛异常。
         int regionX = frame.modInventoryX();
         int regionY = frame.moduleTop();
         int regionW = frame.panelW() - WeaponModPanelFrame.PANEL_PAD - regionX;
@@ -247,13 +246,15 @@ public final class WeaponModPanelModules {
             if (layout == null) {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 的 layout() 返回 null");
             }
+            if (size.width() <= 0 || size.height() <= 0) {
+                throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
+                        + size.height() + " 非法：宽高必须为正");
+            }
             int gapBefore = boxes.isEmpty() ? 0 : MODULE_GAP;
-            int occupied = nextY - regionY;
-            if (size.width() > regionW || size.height() > regionH || occupied + gapBefore + size.height() > regionH) {
+            if (size.width() > regionW) {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
                         + size.height() + " 放不进右侧内容区 " + regionW + "x" + regionH
-                        + "（当前已占用高度 " + occupied + "，与前一模块间隔 " + gapBefore
-                        + "）；模块必须按序号声明互不重叠的自身尺寸");
+                        + "：宽度超过可用宽度 " + regionW + "（纵向超出可视高度时库会提供滚动，不视为错误）");
             }
             // 所有模块水平对齐玩家背包网格中轴（不再以右侧剩余区域居中）。
             int boxX = frame.inventoryCenterX() - size.width() / 2;
@@ -324,8 +325,7 @@ public final class WeaponModPanelModules {
             ownedGroups.add(group.id());
         }
 
-        // ④ 武器格归库本身：固定放在全部模块上方、以背包网格中轴居中，不在任何模块盒内。
-        // 模块只声明改装槽与托盘；旧 weaponSlot(...) 声明不再接受，发现即拒绝。
+        // ④ 武器格归库本身：固定放在左侧属性列顶部，不在任何模块盒内。模块只声明改装槽与托盘。
         for (WeaponModPanelModule module : registered) {
             WeaponModPanelLayout layout = applied.get(module.id());
             if (layout != null && layout.hasWeaponSlot()) {
@@ -361,9 +361,216 @@ public final class WeaponModPanelModules {
             }
         }
 
+        int contentHeight = nextY - regionY;
+        int maxScroll = Math.max(0, contentHeight - regionH);
         return new WeaponModPanelResolution(frame, weaponX, weaponY,
                 frame.statsX(), frame.statsY(), frame.statsW(), frame.statsH(),
-                slotX, slotY, true, moduleOwned, ordinalOwners, ownedGroups, applied, boxes);
+                slotX, slotY, true, moduleOwned, ordinalOwners, ownedGroups, applied, boxes,
+                contentHeight, maxScroll, 0);
+    }
+
+    /** 分页解析中一个生效模块的页面分配。 */
+    private record PagedModule(WeaponModPanelModule module, ResourceLocation id,
+                               WeaponModPanelLayout layout, WeaponModPanelModuleBox box) {
+    }
+
+    /** 分页解析中一个默认回退托盘及其所属页面模块。 */
+    private record PagedTray(WeaponModPanelLayout.SlotTray tray, Origin origin, ResourceLocation moduleId) {
+    }
+
+    /**
+     * 按模块序号解析「每个生效模块独占一页」的分页结果。每页只含当前页模块的盒子、布局与槽位；
+     * 其它模块在该页既不生效也不占坐标。与 {@link #resolve(WeaponModPanelFrame)} 一样严格校验尺寸/布局/
+     * 越权/托盘；分页模式额外要求<b>每个单模块完整落在固定视口内</b>——高度超出时立即抛出带模块 id、
+     * 声明尺寸、视口与框架诊断的 {@link IllegalStateException}，绝不缩小、不滚动。
+     *
+     * <p>旧的整体滚动 {@link #resolve(WeaponModPanelFrame)} 保留不动，仅作兼容；界面使用本方法。</p>
+     */
+    public static WeaponModPanelPages resolvePages(WeaponModPanelFrame frame) {
+        Objects.requireNonNull(frame, "frame");
+        List<WeaponModPanelModule> registered = modules;
+        List<WeaponModSlotGroup> groups = WeaponModSlots.groups();
+        if (groups.isEmpty() || registered.isEmpty()) {
+            throw new IllegalStateException("[TCCLib] 改装页没有可用的槽位面板模块（已注册槽组="
+                    + groups.size() + "，模块=" + registered.size() + "）");
+        }
+        int total = WeaponModSlots.totalSlots();
+
+        // ① 认领仲裁：已按唯一序号升序，先声明认领者即拥有者。
+        Map<ResourceLocation, WeaponModPanelModule> owners = new LinkedHashMap<>();
+        for (WeaponModSlotGroup group : groups) {
+            WeaponModPanelModule owner = claimOwner(group.id(), registered);
+            if (owner != null) {
+                owners.put(group.id(), owner);
+            }
+        }
+
+        // ② 每个生效模块独立放在单模块页顶部；任一模块自身超出固定视口立即失败。
+        int regionX = frame.modInventoryX();
+        int regionY = frame.moduleTop();
+        int regionW = frame.panelW() - WeaponModPanelFrame.PANEL_PAD - regionX;
+        int regionH = frame.contentBottom() - regionY;
+        if (regionW <= 0 || regionH <= 0) {
+            throw new IllegalStateException("[TCCLib] 面板过小，右侧模块区为 " + regionW + "x" + regionH);
+        }
+        List<PagedModule> paged = new ArrayList<>();
+        List<PagedTray> trays = new ArrayList<>();
+        for (WeaponModPanelModule module : registered) {
+            if (!ownsAny(module, owners)) {
+                continue;
+            }
+            ResourceLocation id = module.id();
+            String who = id + " (" + module.getClass().getName() + ")";
+            WeaponModPanelSize size;
+            WeaponModPanelLayout layout;
+            try {
+                size = module.size(frame);
+                layout = module.layout(frame);
+            } catch (RuntimeException failure) {
+                throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸或布局时抛出异常", failure);
+            }
+            if (size == null) {
+                throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 的 size() 返回 null");
+            }
+            if (layout == null) {
+                throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 的 layout() 返回 null");
+            }
+            if (size.width() <= 0 || size.height() <= 0) {
+                throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
+                        + size.height() + " 非法：宽高必须为正");
+            }
+            if (size.width() > regionW) {
+                throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
+                        + size.height() + " 放不进右侧内容区 " + regionW + "x" + regionH
+                        + "：宽度超过可用宽度 " + regionW + "（单模块页要求完整容纳，不缩小、不滚动）");
+            }
+            if (size.height() > regionH) {
+                throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
+                        + size.height() + " 超过改装页单模块视口 " + regionW + "x" + regionH
+                        + "（视口 Y " + regionY + ".." + frame.contentBottom() + "，固定面板 "
+                        + frame.panelW() + "x" + frame.panelH() + "）：单模块页要求完整容纳，不缩小、不滚动；"
+                        + "请增大固定面板或减小模块声明尺寸");
+            }
+            int boxX = frame.inventoryCenterX() - size.width() / 2;
+            int boxY = regionY;
+            if (boxX < 0 || boxX + size.width() > frame.panelW()) {
+                throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 的模块盒 " + boxX + ".."
+                        + (boxX + size.width()) + " 超出面板左右边界 0.." + frame.panelW());
+            }
+            WeaponModPanelModuleBox box = new WeaponModPanelModuleBox(boxX, boxY, size.width(), size.height());
+
+            for (Map.Entry<ResourceLocation, int[]> entry : layoutDeclaredGroups(layout).entrySet()) {
+                if (owners.get(entry.getKey()) != module) {
+                    throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明了未认领槽组 "
+                            + entry.getKey() + " 的坐标");
+                }
+            }
+            for (WeaponModSlotGroup group : groups) {
+                if (owners.get(group.id()) != module) {
+                    continue;
+                }
+                if (!layout.coversGroup(group.id(), group.count())) {
+                    throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 未完整覆盖认领槽组 "
+                            + group.id() + "（需要 " + group.count() + " 格）");
+                }
+                int[] xs = layout.slotX(group.id());
+                int[] ys = layout.slotY(group.id());
+                for (int index = 0; index < group.count(); index++) {
+                    requireInside(who, box, xs[index], ys[index], "槽组 " + group.id() + "[" + index + "]");
+                }
+            }
+            if (layout.hasWeaponSlot()) {
+                throw new IllegalStateException("[TCCLib] 面板模块 " + module.id()
+                        + " 不应声明武器格；武器格由 TCCLib 统一放置与绘制");
+            }
+            for (WeaponModPanelLayout.SlotTray tray : layout.defaultTrays()) {
+                requireTrayInside(who, box, tray);
+                trays.add(new PagedTray(tray, new Origin(boxX, boxY), id));
+            }
+            paged.add(new PagedModule(module, id, layout, box));
+        }
+        if (paged.isEmpty()) {
+            throw new IllegalStateException("[TCCLib] 没有任何面板模块认领当前已注册槽组");
+        }
+
+        // ③ 未认领槽位：仍按槽组注册顺序填入各生效模块的默认托盘，但只出现在托盘所属模块的那一页。
+        int[] unclaimedX = new int[total];
+        int[] unclaimedY = new int[total];
+        ResourceLocation[] unclaimedPage = new ResourceLocation[total];
+        int trayIndex = 0;
+        int within = 0;
+        for (WeaponModSlotGroup group : groups) {
+            if (owners.containsKey(group.id())) {
+                continue;
+            }
+            for (int index = 0; index < group.count(); index++) {
+                while (trayIndex < trays.size() && within >= trays.get(trayIndex).tray().capacity()) {
+                    trayIndex++;
+                    within = 0;
+                }
+                if (trayIndex >= trays.size()) {
+                    throw new IllegalStateException("[TCCLib] 未认领槽组 " + group.id() + " 没有足够的默认托盘格");
+                }
+                int ordinal = WeaponModSlots.ordinalOf(group.id(), index);
+                if (ordinal >= 0 && ordinal < total) {
+                    PagedTray placed = trays.get(trayIndex);
+                    unclaimedX[ordinal] = placed.origin().x() + placed.tray().slotX(within);
+                    unclaimedY[ordinal] = placed.origin().y() + placed.tray().slotY(within);
+                    unclaimedPage[ordinal] = placed.moduleId();
+                }
+                within++;
+            }
+        }
+
+        // ④ 构造每页的独立解析：只填本页模块认领的槽位与本页托盘里的未认领槽位，其余保持 HIDDEN。
+        int weaponX = frame.weaponX();
+        int weaponY = frame.weaponY();
+        List<ResourceLocation> pageIds = new ArrayList<>(paged.size());
+        Map<ResourceLocation, WeaponModPanelResolution> pages = new LinkedHashMap<>();
+        for (PagedModule pm : paged) {
+            int[] slotX = new int[total];
+            int[] slotY = new int[total];
+            java.util.Arrays.fill(slotX, WeaponModPanelResolution.HIDDEN_COORD);
+            java.util.Arrays.fill(slotY, WeaponModPanelResolution.HIDDEN_COORD);
+            boolean[] moduleOwned = new boolean[total];
+            WeaponModPanelModule[] ordinalOwners = new WeaponModPanelModule[total];
+            Set<ResourceLocation> ownedGroups = new LinkedHashSet<>();
+            for (WeaponModSlotGroup group : groups) {
+                if (owners.get(group.id()) != pm.module()) {
+                    continue;
+                }
+                int[] xs = pm.layout().slotX(group.id());
+                int[] ys = pm.layout().slotY(group.id());
+                for (int index = 0; index < group.count(); index++) {
+                    int ordinal = WeaponModSlots.ordinalOf(group.id(), index);
+                    if (ordinal >= 0 && ordinal < total) {
+                        slotX[ordinal] = pm.box().x() + xs[index];
+                        slotY[ordinal] = pm.box().y() + ys[index];
+                        moduleOwned[ordinal] = true;
+                        ordinalOwners[ordinal] = pm.module();
+                    }
+                }
+                ownedGroups.add(group.id());
+            }
+            for (int ordinal = 0; ordinal < total; ordinal++) {
+                if (pm.id().equals(unclaimedPage[ordinal])) {
+                    slotX[ordinal] = unclaimedX[ordinal];
+                    slotY[ordinal] = unclaimedY[ordinal];
+                }
+            }
+            Map<ResourceLocation, WeaponModPanelLayout> applied = new LinkedHashMap<>();
+            applied.put(pm.id(), pm.layout());
+            Map<ResourceLocation, WeaponModPanelModuleBox> boxes = new LinkedHashMap<>();
+            boxes.put(pm.id(), pm.box());
+            int contentHeight = pm.box().y() + pm.box().height() - regionY;
+            WeaponModPanelResolution page = new WeaponModPanelResolution(frame, weaponX, weaponY,
+                    frame.statsX(), frame.statsY(), frame.statsW(), frame.statsH(),
+                    slotX, slotY, true, moduleOwned, ordinalOwners, ownedGroups, applied, boxes,
+                    contentHeight, 0, 0);
+            pageIds.add(pm.id());
+            pages.put(pm.id(), page);
+        }
+        return new WeaponModPanelPages(frame, pageIds, pages);
     }
 
     private static Map<ResourceLocation, int[]> layoutDeclaredGroups(WeaponModPanelLayout layout) {

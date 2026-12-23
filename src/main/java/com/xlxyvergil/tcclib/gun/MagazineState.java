@@ -24,7 +24,7 @@ import javax.annotation.Nullable;
  * @param hasGun      手持物是否为 TACZ 枪械
  * @param feedType    供弹方式；{@code hasGun} 为 false 或枪械数据缺失时为 {@code null}
  * @param magInside   当前弹匣内弹药数
- * @param magCapacity 最终弹匣容量（含扩容弹匣，并已套用玩家属性与兼容链）
+ * @param magCapacity 最终弹匣容量（经 TAA {@code getEffectiveCapacity} 读取的有效容量）
  */
 public record MagazineState(boolean hasGun, @Nullable FeedType feedType, int magInside, int magCapacity) {
 
@@ -33,8 +33,9 @@ public record MagazineState(boolean hasGun, @Nullable FeedType feedType, int mag
 
     /**
      * 读取持有者手持物的弹药状态。
-     * <p>容量口径与 TACZ 的 Z 面板 / HUD 一致：TACZ 原生容量（含扩容弹匣）为基数，
-     * 再经 {@link AmmoCapacityHelper#applyCapacity} 套用玩家枪械属性与兼容链。</p>
+     * <p>容量口径与 TACZ 的 Z 面板 / HUD 一致：直接经
+     * {@link AmmoCapacityHelper#getEffectiveCapacity(ItemStack, com.tacz.guns.resource.pojo.data.gun.GunData, LivingEntity)}
+     * 取得有效容量（含扩容弹匣、玩家枪械属性与 TAA 的外部修正），本类不再手算原生容量或二次套用属性。</p>
      */
     public static MagazineState of(@Nullable LivingEntity holder, @Nullable ItemStack held) {
         if (holder == null || held == null || held.isEmpty()) {
@@ -54,9 +55,7 @@ public record MagazineState(boolean hasGun, @Nullable FeedType feedType, int mag
                 FeedType feedType = gunData.getReloadData() == null
                     ? null
                     : gunData.getReloadData().getType();
-                int capacity = AmmoCapacityHelper.applyCapacity(
-                    AmmoCapacityHelper.resolveBaseCapacity(held, gunData), held, holder
-                );
+                int capacity = AmmoCapacityHelper.getEffectiveCapacity(held, gunData, holder);
                 return new MagazineState(true, feedType, gun.getCurrentAmmoCount(held), capacity);
             })
             .orElse(NOT_A_GUN);

@@ -184,5 +184,13 @@
   "tooltip.tcclib.restricted_melee.line2": "Melee weapons",
   "tooltip.tcclib.restricted_bow.line1": "§7Restricted:",
   "tooltip.tcclib.restricted_bow.line2": "Bows and crossbows",
-  "tooltip.tcclib.riven.rolls": "§8Cycles: %s"
+  "tooltip.tcclib.riven.rolls": "§8Cycles: %s",
+  "tcclib.shop.mod.page_prev": "Previous page",
+  "tcclib.shop.mod.page_prev.tip": "Wraps to the last module",
+  "tcclib.shop.mod.page_next": "Next page",
+  "tcclib.shop.mod.page_next.tip": "Wraps to the first module",
+  "tcclib.shop.mod.page_single": "Only one module page",
+  "tcclib.shop.canvas_too_small.title": "Teshin Shop: canvas too small",
+  "tcclib.shop.canvas_too_small.need": "This shop is fixed at %s x %s GUI pixels. Current canvas: %s x %s.",
+  "tcclib.shop.canvas_too_small.hint": "Lower GUI Scale in Video Settings or enlarge the window, then reopen."
 }

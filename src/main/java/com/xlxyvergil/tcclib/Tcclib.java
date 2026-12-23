@@ -108,6 +108,12 @@ public class Tcclib {
         // 放在构造器里做，保证下游注册物品时取到的不是 null。
         LibRarities.init();
 
+        // 客户端 FX 生命周期接线（仅客户端）：资源重载、退出与断开世界时清理共享 FX 运行时。
+        // 专用服不进入该分支，FMLEnvironment 判断在构造器内求值，客户端类不会被专用服加载。
+        if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT) {
+            com.xlxyvergil.tcclib.client.fx.FxClientLifecycle.install(modEventBus);
+        }
+
         LOGGER.info("tcclib: 基础设施已装载");
     }
 
