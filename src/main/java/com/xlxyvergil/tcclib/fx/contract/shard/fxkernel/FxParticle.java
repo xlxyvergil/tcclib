@@ -430,9 +430,9 @@ final class FxParticle {
             localZ += ml[2];
         }
         if (modern && hasForce) {
-            // Photon 2.x Acceleration (the default and only FxForceMode): move first with the stored
+            // modern runtime acceleration (the default and only FxForceMode): move first with the stored
             // velocity, then persist dv = getForce() * (0.05 * dt) into the stored simulation velocity.
-            // Local force is rotated by the frozen spawn frame (pure emitter rotation at birth);
+            // Local force is rotated by the spawn frame (pure emitter rotation at birth);
             // World force is absolute for World particle space, or mapped through the live world->sim
             // transform inverse for Local particle space.
             float dvx = fx * 0.05f;

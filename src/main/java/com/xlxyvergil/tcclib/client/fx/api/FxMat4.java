@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 /**
  * Immutable 4x4 float matrix in column-major order, matching the neutral render-context boundary.
- * The backend adapter maps engine matrices into this carrier; no matrix math is frozen here.
+ * The backend adapter maps engine matrices into this carrier; no matrix math is here.
  */
 public final class FxMat4 {
 

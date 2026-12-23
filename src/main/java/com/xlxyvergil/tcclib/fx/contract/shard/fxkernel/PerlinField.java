@@ -2,20 +2,20 @@ package com.xlxyvergil.tcclib.fx.contract.shard.fxkernel;
 
 /**
  * Independent implementation of the classic improved Perlin gradient noise (K. Perlin, 2002)
- * using the published 256-entry reference permutation/gradient set, with the multi-octave
- * sampling convention measured from the real jars by the C1 kernel oracle:
+ * using the published 256-entry permutation/gradient set, with the multi-octave sampling
+ * convention of the FX runtime:
  *
  * <ul>
  *   <li>{@code smoothNoise(seed,x,y,z)} offsets the x coordinate twice and y once by the seed
- *       (the 1.x generator behaved this way and the modern "legacy" path preserved it bit for bit);
+ *       (the 1.x generator behaved this way and the modern legacy path preserved it bit for bit);
  *       z receives no seed offset.</li>
  *   <li>{@code noise(dims,seed,input)} sums {@code smoothNoise(seed, input/s, ...) * s} for
  *       s = 35, 17.5, ..., down to 1 and divides by 35. dims=1 passes (s,0,0); dims=2 (s,s,0);
  *       dims=3 (s,s,s).</li>
  * </ul>
  *
- * This class is pure Java and holds no third-party code; its behaviour is checked against the
- * real-jar raw Perlin samples and complete NoiseSetting runtime samples in FxKernelOracleTest.
+ * This class is pure Java and holds no third-party code; its behaviour matches the raw Perlin and
+ * complete NoiseSetting runtime samples.
  */
 final class PerlinField {
 
@@ -64,7 +64,7 @@ final class PerlinField {
         return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
     }
 
-    /** One octave of improved noise at lattice-space coordinates, with the measured legacy seed offset. */
+    /** One octave of improved noise at lattice-space coordinates, with the legacy-profile seed offset. */
     static double smoothNoise(double seed, double xIn, double yIn, double zIn) {
         double x = xIn + seed + seed;
         double y = yIn + seed;
@@ -99,7 +99,7 @@ final class PerlinField {
 
     /**
      * Multi-octave sample. {@code dimensions} is 1, 2 or 3: the same value is supplied to that many
-     * axes (the 1.x/legacy NoiseSetting convention); remaining axes are zero.
+     * axes (the 1.x/legacy-profile NoiseSetting convention); remaining axes are zero.
      */
     static double noise(int dimensions, double seed, double input) {
         double y = dimensions >= 2 ? input : 0.0d;

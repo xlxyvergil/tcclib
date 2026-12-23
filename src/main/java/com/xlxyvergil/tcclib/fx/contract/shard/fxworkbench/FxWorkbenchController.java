@@ -211,7 +211,7 @@ public final class FxWorkbenchController {
     /**
      * Advances the shared service exactly once for the given client tick (repeat calls for the
      * same tick or calls from other modules are ignored by the service's single tick owner).
-     * Candidate client wiring ticks through the shared adapter; this method stays as the
+     * Client wiring ticks through the shared adapter; this method stays as the
      * compatibility entry used by standalone regressions.
      */
     public boolean endClientTick(long clientTick) {

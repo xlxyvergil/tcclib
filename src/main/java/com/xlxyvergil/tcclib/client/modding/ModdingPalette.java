@@ -3,7 +3,7 @@ package com.xlxyvergil.tcclib.client.modding;
 import com.xlxyvergil.tcclib.modding.ModdingPolarity;
 
 /**
- * TCC 改装界面（HUD / 角标 / 按钮 / 弹层 / 图标 tint）的颜色常量表（PLAN 9.2–9.5）。
+ * TCC 改装界面（HUD / 角标 / 按钮 / 弹层 / 图标 tint）的颜色常量表。
  *
  * <p>所有颜色均为 ARGB。颜色只在这里集中定义，可整体调色；<b>不修改</b>用户提供的
  * {@code assets/tcc/textures/gui/polarity/*.png} 白色透明原图——图标颜色完全靠绘制前 tint 得到。</p>
@@ -19,7 +19,7 @@ public final class ModdingPalette {
     private ModdingPalette() {
     }
 
-    // ------------------------------------------------------------------ 极性格 GUI 暗色 tint（PLAN 9.2）
+    // ------------------------------------------------------------------ 极性格 GUI 暗色 tint
 
     public static final int MADURAI_GUI = 0xFFC0392B;
     public static final int VAZARIN_GUI = 0xFF1F8A5B;
@@ -30,7 +30,7 @@ public final class ModdingPalette {
     /** 空槽灰色短横 / 空极性中性色。 */
     public static final int EMPTY_MARKER = 0xFF7C8794;
 
-    // ------------------------------------------------------------------ 极性格亮色 tint（PLAN 9.4，tooltip/弹层用）
+    // ------------------------------------------------------------------ 极性格亮色 tint（tooltip/弹层用）
 
     public static final int MADURAI_BRIGHT = 0xFFFF6B5E;
     public static final int VAZARIN_BRIGHT = 0xFF48D597;
@@ -39,7 +39,7 @@ public final class ModdingPalette {
     public static final int UNAIRU_BRIGHT = 0xFFC594FF;
     public static final int UMBRA_BRIGHT = 0xFFD8D2E8;
 
-    // ------------------------------------------------------------------ 容量状态行（PLAN 9.3）
+    // ------------------------------------------------------------------ 容量状态行
 
     /** 已用 &lt; 上限：深绿。 */
     public static final int CAPACITY_OK = 0xFF2E7D32;
@@ -59,7 +59,7 @@ public final class ModdingPalette {
     public static final int BUTTON_DISABLED_BORDER = 0xFFB99B5E;
     public static final int BUTTON_DISABLED_TEXT = 0xFF7C8794;
 
-    // ------------------------------------------------------------------ 槽位容量角标（PLAN 9.3）
+    // ------------------------------------------------------------------ 槽位容量角标
 
     /** 同极性：绿底 / 亮绿字。 */
     public static final int BADGE_MATCHED_BG = 0xFF1E5E33;
@@ -85,7 +85,7 @@ public final class ModdingPalette {
     /** 槽组未注册时的兜底象牙底色。 */
     public static final int SLOT_FILL = 0xFFF1E9D6;
 
-    // ------------------------------------------------------------------ 极性选择弹层（C3b 使用；OVERLAY_Z=600）
+    // ------------------------------------------------------------------ 极性选择弹层（OVERLAY_Z=600）
 
     /** 面板范围淡暗遮罩（alpha 0x50）。 */
     public static final int OVERLAY_MASK = 0x50000000;

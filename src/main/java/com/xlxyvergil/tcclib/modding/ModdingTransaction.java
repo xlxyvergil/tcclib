@@ -4,7 +4,7 @@ package com.xlxyvergil.tcclib.modding;
  * 卡槽事务的写入/退款保障（纯 Java，无 Minecraft 依赖，便于回归测试）。
  *
  * <p>服务端事务在调用本类之前已经扣除了 1 份材料（{@link ModdingMaterials#consumeOne}）。随后写 NBT 时：
- * 返回 {@code false}（写失败/只读/损坏态拒绝）或抛出任何异常（包括旧版空标签 NPE 这类 {@link RuntimeException}）
+ * 返回 {@code false}（写失败/只读/损坏态拒绝）或抛出任何异常（包括空标签 NPE 这类 {@link RuntimeException}）
  * 都必须调用且只调用一次 {@code refund}，把材料还回玩家，绝不出现「已扣料但状态未写」。</p>
  */
 public final class ModdingTransaction {

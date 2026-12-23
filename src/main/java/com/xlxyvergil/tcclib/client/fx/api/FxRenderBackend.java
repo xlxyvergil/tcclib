@@ -3,7 +3,7 @@ package com.xlxyvergil.tcclib.client.fx.api;
 import java.util.List;
 
 /**
- * Thin version-specific graphics adapter port, implemented only by fx-render. It consumes frozen
+ * Thin version-specific graphics adapter port, implemented only by fx-render. It consumes read-only
  * frame snapshots and owns GL state save/restore, batched particle/ribbon/beam meshes, own textures
  * and GLSL, multi-pass offscreen Bloom, depth occlusion, resize/reload/pause and GPU cleanup.
  * It must never advance simulation or mutate history. All methods are render-thread only.

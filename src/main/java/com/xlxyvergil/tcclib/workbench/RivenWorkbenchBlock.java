@@ -92,10 +92,7 @@ public class RivenWorkbenchBlock extends Block implements EntityBlock {
 
 
 
-    /**
-     * 旧 RING/EMBER dust 粒子已全部删除（视觉改由 Photon 承担，见
-     * {@code client.fx.WorkbenchPhotonEffects}）。这里只保留转换中的低频嗡鸣。
-     */
+    /** 这里只保留转换中的低频嗡鸣。 */
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (!state.getValue(ACTIVE)) {
@@ -121,7 +118,7 @@ public class RivenWorkbenchBlock extends Block implements EntityBlock {
         if (type != LibContent.RIVEN_WORKBENCH_BE.get()) {
             return null;
         }
-        // 客户端：Photon 特效 ticker（ACTIVE 方块状态驱动 converting 叠加层）。
+        // 客户端：特效 ticker（ACTIVE 方块状态驱动 converting 叠加层）。
         // client-only 类只在 isClientSide 分支触达，专用服务器不加载。
         if (level.isClientSide) {
             // 仅客户端分支触达 client-only 类（JVM 惰性解析：服务端不执行此行即不加载）

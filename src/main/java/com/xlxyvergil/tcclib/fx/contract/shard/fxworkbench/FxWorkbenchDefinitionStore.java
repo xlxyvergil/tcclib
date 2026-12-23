@@ -23,10 +23,8 @@ import java.util.Optional;
  * {@link #reload()}, whose generation counter lets the controller perform a clean runtime reload
  * (HARD_DISCARD of all scenes, unregister + register) instead of silently keeping the old table.</p>
  *
- * <p>No external {@code .fx} parser is used. The authored table lives in
- * {@link FxWorkbenchDefinitions}; user resource differences for L20/L21 were NOT captured by the
- * baseline archive (zero generated .fx files existed in L20/L21 run directories), so no user edit
- * is claimed to be migrated.</p>
+ * <p>No external {@code .fx} parser is used. The definition table lives in
+ * {@link FxWorkbenchDefinitions}.</p>
  */
 public final class FxWorkbenchDefinitionStore {
 

@@ -14,7 +14,7 @@ import javax.annotation.Nullable;
  * TCC 注册到 TCCLib {@code WeaponModInstallRules} 的改装容量安装校验器（优先级 {@value #PRIORITY}）。
  *
  * <p>只读取 {@link WeaponModInstallContext} 的只读快照并计算，永不修改武器、NBT 或视图；任何异常由
- * TCCLib 统一按拒绝处理。规则（PLAN 4 / 7.2）：</p>
+ * TCCLib 统一按拒绝处理。规则：</p>
  * <ol>
  *   <li>只对 TCC 三个已知槽组的新增/替换生效；第三方数据包加入的未知槽组完全放行（不归 TCC 管，不破坏其安装）。</li>
  *   <li>只对 {@code tcc} 命名空间定义的改装件计费；非 TCC 卡豁免（actual = 0），但仍受所在武器其他槽位已用是否超上限约束。</li>

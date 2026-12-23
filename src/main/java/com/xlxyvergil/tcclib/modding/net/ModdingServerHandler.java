@@ -21,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 
 /**
- * {@code tcc:modding} 的权威服务端事务（PLAN 6 / 7.3）。只在服务端主线程（包 handle 的
+ * {@code tcc:modding} 的权威服务端事务。只在服务端主线程（包 handle 的
  * {@code enqueueWork}）执行，客户端发来的包只表达意图，不携带任何武器/等级/成本/材料数/NBT。
  *
  * <p>通用不变量：</p>

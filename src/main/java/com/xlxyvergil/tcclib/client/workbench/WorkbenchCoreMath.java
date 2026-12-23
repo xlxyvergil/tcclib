@@ -4,7 +4,7 @@ import org.joml.Vector3f;
 
 /**
  * 工作台悬浮核心的共享几何常量与轨道公式 —— BER（{@link SpinningCoreRenderer}）与
- * Photon 特效（{@code client.fx.WorkbenchPhotonEffects}）共用这一份：卫星立方体、
+ * 特效运行时（{@code client.fx.WorkbenchFxEffects}）共用这一份：卫星立方体、
  * 几何细线路线环与光束终点都从同一份公式取高度/半径，逐帧严格一致。
  *
  * <p>所有坐标都是「相对方块原点（0..1）」的偏移：水平中心在 x=z=0.5，

@@ -5,7 +5,7 @@ import java.util.Objects;
 
 /**
  * Curve data with explicit lower/upper output bounds and one or more cubic Bezier segments.
- * The evaluator maps the normalized curve result into [lower, upper] per the verified oracle;
+ * The evaluator maps the normalized curve result into [lower, upper] per the active profile;
  * this type deliberately contains no guessed sampling, clamping or inverse-x algorithm.
  *
  * @param lower lower output bound (not a substitute for the segment values)

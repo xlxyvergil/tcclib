@@ -9,7 +9,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * 极性图标绘制器（PLAN 9.2 / 9.4 / 9.5）。
+ * 极性图标绘制器。
  *
  * <p>直接引用用户提供的 {@code assets/tcclib/textures/gui/polarity/*.png} 白色透明原图，只读、绝不重存/
  * 改名/覆盖。每张图按自己的<b>原生尺寸</b>整图缩放绘制到目标正方形：实测 PNG 头为

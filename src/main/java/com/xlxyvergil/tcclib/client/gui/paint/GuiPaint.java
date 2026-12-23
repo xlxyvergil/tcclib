@@ -1,15 +1,15 @@
 package com.xlxyvergil.tcclib.client.gui.paint;
 
 /**
- * Frozen GUI decoration port replacing only the LDLib/LDLib2 drawing layer. It deliberately has
- * no Minecraft, GuiGraphics, GL or LDLib types in its signature: C's gui-paint implementation
- * adapts these operations to the version-specific GuiGraphics/framebuffer, while the existing
- * screens keep all layout, widgets, hit tests, menus, item rendering and z-order policy.
+ * GUI decoration paint layer for the workbench screens. It deliberately has no Minecraft,
+ * GuiGraphics, GL or legacy GUI library types in its signature: the version-specific gui-paint
+ * implementation adapts these operations to the GuiGraphics/framebuffer, while the screens keep
+ * all layout, widgets, hit tests, menus, item rendering and z-order policy.
  *
  * <p>Geometry uses GuiRect's logical pixel semantics. Colors are raw GuiColor values; alpha
  * compositing, interpolation space, rounding and border/glow pixel footprints must match the
- * oracle/pixel references. draw calls are ordered by the caller exactly where the old decoration
- * appeared; the port does not introduce a deferred overlay queue or frame-accumulated timers.
+ * profile's pixel behavior. Draw calls are ordered by the caller exactly where the decoration is
+ * drawn; the layer does not introduce a deferred overlay queue or frame-accumulated timers.
  */
 public interface GuiPaint {
 
@@ -27,14 +27,14 @@ public interface GuiPaint {
 
     /**
      * Draws the semi-transparent outer glow used around panels/buttons. {@code outwardSpread} is in
-     * logical pixels outside the core rect; the measured falloff/footprint is implemented by C.
+     * logical pixels outside the core rect; the falloff/footprint is implemented by the paint backend.
      */
     void fillOuterGlow(GuiRect core, float outwardSpread, GuiColor tint);
 
-    /** Numerical easing used for hoverAnim color blending; evaluated for t in [0,1] per oracle. */
+    /** Numerical easing used for hoverAnim color blending; evaluated for t in [0,1] per the active profile. */
     float ease(GuiEasing easing, float t);
 
-    /** Blends two raw colors by a hover/easing factor per the oracle interpolation semantics. */
+    /** Blends two raw colors by a hover/easing factor using the profile's interpolation semantics. */
     GuiColor mix(GuiColor from, GuiColor to, float t);
 
     /** Composites source over destination with the original library's alpha semantics. */

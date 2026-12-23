@@ -25,8 +25,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * 泰辛工作台：方块本体、顶部自旋核心的渲染锚点，右键打开泰辛商店。
  *
- * <p>视觉特效全部交给 Photon（{@code client.fx.WorkbenchPhotonEffects}）：
- * 旧的 RING/SPARK dust 粒子 animateTick 已删除，客户端 ticker 每 tick 驱动
+ * <p>视觉特效全部由自有效果运行时承担（{@code client.fx.WorkbenchFxEffects}）：
+ * 客户端 ticker 每 tick 驱动
  * 四角光束 / 星火（主环与卫星路线环是 BER 几何细线环）。</p>
  *
  * <p>商店链路：{@code TeshinWorkbenchBlock#useItemOn} → {@code TeshinShopMenuProvider} →
@@ -64,7 +64,7 @@ public class TeshinWorkbenchBlock extends Block implements EntityBlock {
     }
 
     /**
-     * 客户端 Photon ticker：常驻 ambient（四角光束 / 星火）。
+     * 客户端特效 ticker：常驻 ambient（四角光束 / 星火）。
      * 服务端返回 null；client-only 类只在 isClientSide 分支触达，专用服务器不加载。
      */
     @Nullable

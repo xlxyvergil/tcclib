@@ -12,7 +12,7 @@ import java.util.Objects;
  *
  * <p>The lists preserve the exact exported points, order and duplicate positions. This type does
  * NOT insert default white endpoints, sort, deduplicate, quantize or interpolate; those semantics
- * (including endpoint and interpolation quantization/rounding) belong to the oracle-calibrated
+ * (including endpoint and interpolation quantization/rounding) belong to the profile-defined
  * evaluator. An empty plane means "not exported/resolved", not implicitly white/opaque. Values
  * live in raw floats (FxRgbStop/FxAlphaStop), so premultiplied or 8-bit-quantized source values can
  * be retained without an early conversion changing the bits.

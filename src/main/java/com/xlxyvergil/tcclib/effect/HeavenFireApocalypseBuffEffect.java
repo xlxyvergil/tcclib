@@ -14,14 +14,14 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
  * <p>每级按 {@link AttributeModifier.Operation#MULTIPLY_BASE} 加到 {@code BULLET_GUNDAMAGE}。
  * 属性常量统一走 {@link AttributeHelper#BULLET_GUNDAMAGE}，不直接引用外部模组的属性注册表类。
  * 数值不烘焙进实例：只留 {@link #DEFAULT_VALUE_PER_LEVEL} 作基线，施加时从
- * {@link LibEffectValues#value(String)} 读；UUID 沿用旧工程 tcc 的取值。</p>
+ * {@link LibEffectValues#value(String)} 读；UUID 使用固定的兼容取值。</p>
  */
 public class HeavenFireApocalypseBuffEffect extends MobEffect {
 
     /** 每级数值的编译期默认值（存档与平衡基线）；配置缺失或客户端未同步时回落到它。 */
     public static final double DEFAULT_VALUE_PER_LEVEL = 0.5D;
 
-    /** 修饰符 UUID：必须与旧工程一致，否则存档里的旧修饰符会叠加而不是被替换。 */
+    /** 修饰符 UUID：保持固定不变，否则存档里已存在的同名修饰符会叠加而不是被替换。 */
     public static final String MODIFIER_UUID = "ba764054-9ad7-493e-b1bd-a6def116012d";
 
     public HeavenFireApocalypseBuffEffect() {

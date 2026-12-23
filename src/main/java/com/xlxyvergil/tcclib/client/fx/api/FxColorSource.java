@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /**
  * Raw RGBA color input. A final particle color is produced by the kernel from birth and lifetime
- * sources exactly as the oracle specifies (possibly channel-wise multiplication); this interface
+ * sources exactly as the profile specifies (possibly channel-wise multiplication); this interface
  * only carries data and never pre-multiplies or resamples randomness during rendering.
  */
 public sealed interface FxColorSource

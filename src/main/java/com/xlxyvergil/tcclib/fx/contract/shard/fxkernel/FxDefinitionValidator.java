@@ -22,7 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Fail-fast configuration validation. Anything the oracle has not verified and the kernel cannot
+ * Fail-fast configuration validation. Anything the profile does not define and the kernel cannot
  * compute without guessing is rejected here with an explicit exception instead of being silently
  * ignored or mapped onto a default behaviour.
  */
@@ -103,7 +103,7 @@ final class FxDefinitionValidator {
             if (motion.forceMode().get() != FxForceMode.ACCELERATION) {
                 throw new UnsupportedOperationException(where + ": unknown force mode " + motion.forceMode().get());
             }
-            // Optional.empty() on modern uses the real jar default mode (Acceleration)
+            // Optional.empty() on modern uses the the runtime's default mode (Acceleration)
             // MODERN ACCELERATION integrates dv = getForce() * (0.05 * dt) into the stored velocity after the move
         }
         if (motion.forceRandomized()) {
@@ -148,7 +148,7 @@ final class FxDefinitionValidator {
     private static void validateBeam(FxKernelProfile profile, FxEffectDefinition def, FxBeamSpec b) {
         String where = def.id() + "/" + b.id();
         if (!(b.durationBase() instanceof FxNumber.Constant)) {
-            // non-constant durationBase cannot define a stable period without an oracle; keep explicit
+            // non-constant durationBase cannot define a stable period without a profile; keep explicit
             throw new UnsupportedOperationException(where + ": non-constant beam durationBase is UNVERIFIED/unsupported");
         }
         if (((FxNumber.Constant) b.durationBase()).value() <= 0f) {

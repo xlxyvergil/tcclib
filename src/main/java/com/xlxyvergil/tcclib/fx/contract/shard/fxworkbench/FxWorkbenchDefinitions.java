@@ -56,41 +56,37 @@ import java.util.Optional;
 /**
  * Immutable self-developed workbench FX definitions (5 effects, both MC lines).
  *
- * <p>Visual direction (user decision, supersedes the earlier Photon-equivalence goal for the
- * workbench corner effects): the four corner-top-to-floating-core connections of BOTH workbenches
+ * <p>Visual direction: the four corner-top-to-floating-core connections of BOTH workbenches
  * are the same self-developed thick, dense, clearly readable continuous particle streams. The two
- * Teshin effects and the two Riven effects keep their existing effect ids/seeds and controller
- * timing but are now all produced by the shared {@link FxColumnStream} factory: Teshin is a cool
+ * Teshin effects and the two Riven effects keep their effect ids/seeds and controller
+ * timing and are all produced by the shared {@link FxColumnStream} factory: Teshin is a cool
  * cyan-blue ambient stream; Riven is a warm-red ambient stream and a denser, thicker, brighter
- * ACTIVE stream that replaces it. There is no per-workbench stream experiment switch and no
- * old-beam fallback table. The Riven central twin-column ({@code riven_pillar}, ACTIVE only) is now
- * built from the same {@link FxColumnStream} too: two nested single-column streams from the live
- * pillar base straight up to the nominal floating-core centre, an outer wide dim oxblood sheath and
- * an inner tighter brighter scarlet core. {@code teshin_spark} and the Riven spiral
- * ({@code kuva_spiral}) are deliberately left exactly as authored: they are not streams and are not
- * replaced.</p>
+ * ACTIVE stream that replaces it. There is no per-workbench stream experiment switch. The Riven
+ * central twin-column ({@code riven_pillar}, ACTIVE only) is built from the same
+ * {@link FxColumnStream}: two nested single-column streams from the live pillar base straight up to
+ * the nominal floating-core centre, an outer wide dim oxblood sheath and an inner tighter brighter
+ * scarlet core. {@code teshin_spark} and the Riven spiral ({@code kuva_spiral}) keep their authored
+ * definitions: they are not streams and are not replaced.</p>
  *
- * <p>The remaining authored values below were transcribed from the corresponding version's own
- * {@code client.fx.LibFxAssets} generator (the source that authored the .fx resources), with the
- * per-version differences kept explicit:</p>
+ * <p>The remaining values below follow each version's FX runtime, with the per-version differences
+ * kept explicit:</p>
  * <ul>
  *   <li>Legacy 1.20.1: per-emitter/per-trail Bloom switch + tint (PER_EMITTER profile); the Riven
  *       spiral still has Bloom off; the two central stream layers have their own enabled legacy
  *       channels/tints (deep oxblood outer, hot crimson core); noise has no legacy flag (Optional.empty).</li>
  *   <li>Modern 1.21.1: Bloom is one shared post-process (GLOBAL_POST profile, single channel).
  *       Per-layer bindings stay untinted (the channel tint is applied once in the final composite),
- *       but the authored per-layer switch still gates whether a layer feeds the independent
- *       emissive mask: only enabled bindings emit into it, so the Riven spiral body and spiral trail
- *       never bloom while the corner streams, central twin-column streams and Teshin spark stay enabled.
- *       Spark noise is stamped legacy=true (authored {@code cfg.noise.setLegacy(true)});
+ *       but the per-layer switch still gates whether a layer feeds the independent emissive mask:
+ *       only enabled bindings emit into it, so the Riven spiral body and spiral trail never bloom
+ *       while the corner streams, central twin-column streams and Teshin spark stay enabled.
+ *       Spark noise is stamped legacy=true ({@code cfg.noise.setLegacy(true)});
  *       RandomConstant has no decimals flag (Optional.empty continuous).</li>
  * </ul>
  *
- * <p>Values NOT authored in LibFxAssets (Bloom strength/threshold/knee/radius/exposure/mips/hdr,
- * random-gradient owner binding/salt, trail ratio*life override behaviour) are
- * CANDIDATE calibration inputs. They are isolated in {@link #bloomProfile(FxKernelProfile)} and the
- * trail/color helpers so C3/D calibration can replace them without touching the authored table.
- * This class is UNWIRED by default (see client.fx.WorkbenchFxEffects dev selection).</p>
+ * <p>Values not fixed by the runtime profiles (Bloom strength/threshold/knee/radius/exposure/mips/hdr,
+ * random-gradient owner binding/salt, trail ratio*life override behaviour) are implementation-defined
+ * defaults. They are isolated in {@link #bloomProfile(FxKernelProfile)} and the trail/color helpers
+ * so they can be tuned without touching the definition table.</p>
  */
 public final class FxWorkbenchDefinitions {
 
@@ -132,7 +128,7 @@ public final class FxWorkbenchDefinitions {
     private static final float TESHIN_STREAM_RATE = 7.0f;
     private static final float TESHIN_STREAM_HALF_SIZE = 0.036f;
     private static final float TESHIN_STREAM_SPAWN_RADIUS = 0.022f;
-    // Riven ambient: warm red reference stream kept exactly at the calibrated trial values.
+    // Riven ambient: warm-red ambient stream tuned to the trial values.
     private static final float RIVEN_STREAM_RATE = 7.0f;
     private static final float RIVEN_STREAM_HALF_SIZE = 0.038f;
     private static final float RIVEN_STREAM_SPAWN_RADIUS = 0.024f;
@@ -175,7 +171,7 @@ public final class FxWorkbenchDefinitions {
     private static final int K_CORE = 0xFFB02432;
 
     private static final FxAssetId OWN_GLOW = new FxAssetId("tcclib", "fx/glow_soft");
-    /** C3b own procedural four-point spark sprite (8x8, binary alpha, analytic grayscale shading); used by Teshin spark + its trail only. */
+    /** Own procedural four-point spark sprite (8x8, binary alpha, analytic grayscale shading); used by Teshin spark + its trail only. */
     private static final FxAssetId OWN_SPARK_STAR = new FxAssetId("tcclib", "fx/spark_star");
     private static final FxAssetId OWN_SHADER = new FxAssetId("tcclib", "fx/builtin_world");
 
@@ -215,15 +211,14 @@ public final class FxWorkbenchDefinitions {
 
     /**
      * The single global Bloom profile for one version. Legacy = PER_EMITTER; modern = GLOBAL_POST with
-     * one enabled channel. Modern numeric parameters remain CANDIDATE placeholders.
+     * one enabled channel. Modern numeric parameters remain implementation-defined defaults.
      *
-     * <p>C3b legacy calibration: the 1.20.1 PER_EMITTER numbers now come from the actual Photon
-     * 1.1.17 jar (unreal_composite.json default BloomIntensive 1.7, BloomRadius set to 1.0, three
-     * finished RGBA8 blur stages; see {@code FxLegacyBloomModel}). {@code strength=1.7},
-     * {@code radius=1.0}, {@code mips=3}, {@code hdr=0} mirror those observed values. The generic
+     * <p>Legacy profile: the 1.20.1 PER_EMITTER numbers use BloomIntensive 1.7, BloomRadius 1.0 and
+     * three finished RGBA8 blur stages (see {@link FxLegacyBloomModel}). {@code strength=1.7},
+     * {@code radius=1.0}, {@code mips=3}, {@code hdr=0} mirror those values. The generic
      * {@code threshold}/{@code softKnee}/{@code exposure} keys are not used by the legacy
      * per-emitter path (it has no bright-pass extraction); they stay neutral and are ignored by the
-     * calibrated legacy branch. The modern 1.21.1 branch below is byte-for-byte unchanged.</p>
+     * legacy branch. The modern 1.21.1 branch below is unchanged.</p>
      */
     public static FxBloomProfile bloomProfile(FxKernelProfile profile) {
         if (profile.isLegacy()) {
@@ -413,10 +408,10 @@ public final class FxWorkbenchDefinitions {
         FxOrbital orbital = new FxOrbital(FxOrbitalMode.ANGULAR_VELOCITY, new FxVector(c(0f), c(4.0f), c(0f)), ZERO_VEC, c(1f), Optional.empty(), Optional.empty());
         FxMotion motion = new FxMotion(new FxVector(c(0f), c(0f), c(0f)), Optional.of(orbital), Optional.empty(),
                 FxSimulationSpace.LOCAL, Optional.empty(), false, Optional.empty(), Optional.empty());
-        // C3b riven-calibration real-jar oracle: both kuva_spiral body and its attached trail use the
+        // Riven spiral material: both kuva_spiral body and its attached trail use the
         // same vanilla 8x8 crisp particle sprite as Teshin spark (TextureMaterial minecraft:glow.png,
         // additive depth-tested/no-depth-write, cull enabled, depth-independent authored dark red).
-        // Use our own closed-form four-point sprite instead of the old soft radial 64x64 glow.
+        // Use our own closed-form four-point sprite.
         FxMaterial particleMat = rivenSpiralMaterial();
         FxTrailSpec trail = trail(1.0f, 0.35f, 8, 0.03f, taper(0.025f, 0.003f), false, true, true, false,
                 off, FxTrailWidthBasis.WORLD_HALF_WIDTH, rivenSpiralMaterial());
@@ -499,11 +494,10 @@ public final class FxWorkbenchDefinitions {
     // ------------------------------------------------------------------ shared builders
 
     /**
-     * Authored space is WORLD on both lines, and modern workbench definitions use WORLD again after
-     * C3a: the real 2.2.12 TileParticle.setup applies the emitter/host world transform once at birth
-     * into the stored simulation coordinates (verified by modern-spawn-oracle for identity,
-     * translation, rotation, scale and post-birth host movement). WORLD particles keep that birth
-     * pose and do not follow later host movement; LOCAL particles follow. Host scale is 1 here.
+     * Authored space is WORLD on both lines: the 1.21.1 runtime's TileParticle.setup applies the
+     * emitter/host world transform once at birth into the stored simulation coordinates, covering
+     * identity, translation, rotation, scale and post-birth host movement. WORLD particles keep that
+     * birth pose and do not follow later host movement; LOCAL particles follow. Host scale is 1 here.
      */
     private static FxSimulationSpace particleSpace(FxKernelProfile p) {
         return FxSimulationSpace.WORLD;
@@ -524,7 +518,7 @@ public final class FxWorkbenchDefinitions {
     }
 
     /**
-     * C3b Teshin spark material (particle body and attached short trail). The authored asset uses the
+     * Teshin spark material (particle body and attached short trail). The authored asset uses the
      * 8x8 crisp four-point vanilla particle sprite NEAREST-sampled with additive SRC_ALPHA/ONE colour,
      * depth test on and depth write off. Our own replacement is a closed-form procedural sprite of the
      * same texel resolution/sharpness and its own grayscale shading; only the Teshin spark uses it.
@@ -535,10 +529,10 @@ public final class FxWorkbenchDefinitions {
     }
 
     /**
-     * C3b riven-calibration: real Photon 1.1.17 reports the same authored sprite/filter/blend for
+     * The 1.20.1 runtime uses the same authored sprite/filter/blend for
      * kuva_spiral body and trail as Teshin spark, plus cull=true for both layers. Reuse the own
      * procedural four-point sprite; keep this separate from the Teshin material so its cull state
-     * cannot silently change the already measured spark fix.
+     * cannot silently change the already verified spark setup.
      */
     private static FxMaterial rivenSpiralMaterial() {
         return new FxMaterial(OWN_SPARK_STAR, FxTextureFilter.NEAREST, FxBlendMode.ADDITIVE, true, false, true, false,

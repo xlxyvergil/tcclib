@@ -2,7 +2,7 @@ package com.xlxyvergil.tcclib.fx.contract.shard.fxkernel;
 
 /**
  * Hard capacity budgets of the kernel. Per-emitter {@code FxEmission.maxParticles} is enforced
- * exactly as the oracle shows (requested spawns are clamped to the free slots; denied spawns are
+ * exactly as the active profile shows (requested spawns are clamped to the free slots; denied spawns are
  * counted in {@code rejectedSpawnPoolFull}). On top of that the kernel keeps bounded global pools
  * so a hostile/many-instance scene cannot grow without bound; overflow is always counted in
  * {@link com.xlxyvergil.tcclib.client.fx.api.FxRuntimeStats} and never silently hidden.

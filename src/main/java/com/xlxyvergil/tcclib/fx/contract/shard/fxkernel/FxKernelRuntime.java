@@ -22,8 +22,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Pure-Java fx-kernel runtime implementing the frozen {@link FxRuntime} port and the
- * {@link FxKernelService} marker. No Minecraft, GL, Photon or LDLib types are referenced.
+ * Pure-Java fx-kernel runtime implementing the {@link FxRuntime} port and the
+ * {@link FxKernelService} marker. No Minecraft, GL or third-party effects-library types are referenced.
  *
  * <p>Simulation advances only through {@link #tick(long)} (exactly one client tick per call,
  * 20 tps); {@link #frameSource()} capture is read-only interpolation for rendering and never

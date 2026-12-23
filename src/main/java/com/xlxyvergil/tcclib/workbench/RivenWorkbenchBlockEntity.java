@@ -263,7 +263,7 @@ public class RivenWorkbenchBlockEntity extends BlockEntity {
         return Component.translatable("container.tcclib.riven_workbench");
     }
 
-    // Photon 特效生命周期：方块拆除 / 区块卸载时清场，避免孤儿粒子。
+    // 特效生命周期：方块拆除 / 区块卸载时清场，避免孤儿粒子。
     // client-only 类只在物理客户端分支触达（JVM 惰性解析），专用服务器不加载。
 
     @Override

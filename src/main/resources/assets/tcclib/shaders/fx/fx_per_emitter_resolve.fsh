@@ -1,5 +1,5 @@
 #version 150
-// TCCLib fx-render own resolve for the calibrated 1.20.1 per-emitter Bloom only (never the modern
+// TCCLib fx-render own resolve for the 1.20.1 per-emitter Bloom only (never the modern
 // global post chain). Three finished RGBA8 stages are weighted, scaled and tone-compressed; the
 // result is the RGB that the additive composite pass contributes on top of the already drawn frame.
 uniform sampler2D uNear;

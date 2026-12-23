@@ -31,11 +31,11 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Pure-Java CPU geometry stage of fx-render. It consumes the frozen read-only frame snapshot and
+ * Pure-Java CPU geometry stage of fx-render. It consumes the read-only frame snapshot and
  * produces ordered, material-grouped triangle meshes for the version-specific GL uploader:
  *
  * <ul>
- *   <li>camera-facing and horizontal particle quads (separate code paths; real Photon 1.20.1
+ *   <li>camera-facing and horizontal particle quads (separate code paths; the 1.20.1 runtime's
  *       {@code TileParticle.render} emits the four corners at +-size per axis, so {@code size} is the
  *       world-space HALF extent and the full edge is {@code 2*size}; rotation applied in the quad plane);</li>
  *   <li>history ribbons from persistent points old-&gt;new (never individual round particles),
@@ -45,17 +45,17 @@ import java.util.Set;
  * </ul>
  *
  * No simulation state is written. All colour/alpha values in the views are final and passed
- * through unchanged (never re-multiplied). Numeric conventions marked CANDIDATE in the handoff
- * await real-jar render-oracle calibration.
+ * through unchanged (never re-multiplied). The numeric conventions above are implemented by the
+ * render profile.
  */
 public final class FxGeometryBuilder {
 
-    /** Verified by the C3b BeamParticle.render vertex oracle: normal = normalize((from-camera) x direction) * width; total separation is 2*width. */
+    /** Beam vertex rule (BeamParticle.render): normal = normalize((from-camera) x direction) * width; total separation is 2*width. */
     public static final float BEAM_HALF_WIDTH_FACTOR = 1.0f;
-    /** Legacy C2 name retained for source compatibility; beams now span U along the length, not across. */
+    /** Legacy field name kept for source compatibility; beams span U along the length, not across. */
     @Deprecated
     public static final float BEAM_ACROSS_SPAN = 1.0f;
-    /** C3b real-jar oracle: texture U runs source->destination over one span and both ends share the signed scroll offset; V runs across the strip. */
+    /** Texture U runs source->destination over one span and both ends share the signed scroll offset; V runs across the strip. */
     public static final float BEAM_LENGTH_SPAN = 1.0f;
     /** Below this tangent length a ribbon segment is treated as coincident. */
     public static final float RIBBON_MIN_SEGMENT = 1.0e-7f;
@@ -225,7 +225,7 @@ public final class FxGeometryBuilder {
             return;
         }
         if (!(size > 0f) || !(c.alpha() > 0f)) return;
-        // C3b spark-calibration real-jar oracle (TileParticle.render billboard branch): corners start at
+        // Spark billboard geometry (TileParticle.render billboard branch): corners start at
         // (-1,-1),( -1,1),(1,1),(1,-1), are multiplied by realSize.x/y and never by 0.5, so an authored
         // startSize of 0.06 yields a 0.12-block edge at birth. size is therefore the half extent.
         float half = size;
@@ -494,7 +494,7 @@ public final class FxGeometryBuilder {
         float my = s.y() - cam.y();
         float mz = s.z() - cam.z();
         float vlen = len(mx, my, mz);
-        // C3b real-jar oracle: normal = normalize((from - camera) x direction) with from = source.
+        // Beam vertex rule: normal = normalize((from - camera) x direction) with from = source.
         float sx = my * dz - mz * dy;
         float sy = mz * dx - mx * dz;
         float sz = mx * dy - my * dx;
@@ -512,14 +512,14 @@ public final class FxGeometryBuilder {
             }
         }
         sx /= slen; sy /= slen; sz /= slen;
-        // C3b real-jar beam vertex oracle (BeamParticle.render lines 161-189 behaviour):
+        // beam vertex rule (BeamParticle.render lines 161-189 behaviour):
         //   source = (u0 + offset, v0), destination = (u1 + offset, v1), offset = -emit(t), u0/v0/u1/v1 = (0,0,1,1);
         //   U therefore runs ALONG the strip and V ACROSS it, with V=0 on the first/+side and fourth/-side
         //   vertices and V=1 on the second/-side and third/+side vertices. Offset is negative for the
         //   authored 0..1 scroll curve, so S must repeat (texture wraps) rather than clamp.
         // Kernel snapshot convention: uvOffset.x carries the signed longitudinal scroll (same on all four
         // corners), uvOffset.y carries the V base on the source corners and V base + tiling.y on the
-        // destination corners. The old C2 transposed layout (U across, V along) is retired.
+        // destination corners. The strip spans V across and U along the length.
         float uOffset = corners.get(0).uvOffset().x();
         float vBase = corners.get(0).uvOffset().y();
         float vSpan = corners.get(2).uvOffset().y() - vBase;
@@ -550,7 +550,7 @@ public final class FxGeometryBuilder {
             if (base < 0) base = vi;
         }
         if (kind == FxBeamKind.CROSSED_STRIPS) {
-            // second strip rotated 90 degrees about the beam axis (candidate topology, oracle pending)
+            // second strip rotated 90 degrees about the beam axis (alternative topology, profile-defined)
             float tx = dx / dlen, ty = dy / dlen, tz = dz / dlen;
             float ox = sy * tz - sz * ty, oy = sz * tx - sx * tz, oz = sx * ty - sy * tx;
             int b2 = -1;

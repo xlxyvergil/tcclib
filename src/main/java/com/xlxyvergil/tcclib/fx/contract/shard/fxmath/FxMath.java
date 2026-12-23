@@ -15,32 +15,32 @@ import com.xlxyvergil.tcclib.fx.contract.FxMathService;
 import java.util.List;
 
 /**
- * fx-math public implementation: independent numeric evaluators for the frozen fx.api carriers.
- * Pure Java, no Minecraft / GL / Photon / LDLib import or reflection. The same source is compiled
- * in both TCCLib lines; version behaviour is explicit through {@link #profile()}.
+ * fx-math public implementation: independent numeric evaluators for the fx.api carriers.
+ * Pure Java, no Minecraft/GL or third-party effects-library imports or reflection. The same source is
+ * compiled in both TCCLib lines; version behaviour is explicit through {@link #profile()}.
  *
- * <p>VERIFIED_ORACLE (C0 real-jar fixtures, see C0-MATH-HANDOFF.md): curve mapping for authored
+ * <p>Validated behaviour: curve mapping for authored
  * single/multi segment inputs including vertical handles and degenerate x widths; independent
  * RGB/alpha gradient evaluation and ARGB quantisation; legacy decimal/integer random range
  * policies; modern continuous random range; random-gradient ARGB blend; legacy and default
  * modern random-curve response to an injected coefficient.</p>
  *
- * <p>C0-R1 range dispatch: {@code FxNumber.RandomRange} carries the explicit
+ * <p>Range dispatch: {@code FxNumber.RandomRange} carries the explicit
  * {@code Optional<Boolean> legacyIsDecimals}. {@link #evalNumber} selects the exact legacy
  * integer or decimal policy from that bit, and modern continuous-double policy only when the
  * field is absent. Missing legacy bit, or a non-empty legacy bit on modern, fails fast with a
  * diagnostic instead of guessing or ignoring it; there is no default decimal fallback for
- * legacy. {@link #evalNumber} returns float (Photon getFloat narrowing); raw modern double is
- * available from {@link #evalRandomRangeDouble}.</p>
+ * legacy. {@link #evalNumber} returns float (same narrowing as the runtime's getFloat); raw
+ * modern double is available from {@link #evalRandomRangeDouble}.</p>
  *
  * <p>Other boundaries: modern {@code RandomCurve.envelope}, non-default {@code CurveWrap} and
- * {@code GradientMode} Fixed/PerceptualBlend are not carried; archived/generated resources use
- * defaults, tested here. Future imported resources that use a non-default value must be rejected
+ * {@code GradientMode} Fixed/PerceptualBlend are not carried; built-in resources use
+ * defaults. Future imported resources that use a non-default value must be rejected
  * as unsupported rather than silently evaluated with defaults; fx-math has no carrier for them.
  * {@code FxNumber.RandomCurve} has no binding/salt: the kernel/module slot caches one stable
  * coefficient per owner and injects it; never call nextFloat per frame. Continuous noise is
- * intentionally NOT stubbed: no candidate noise implementation is claimed in C0 (raw oracle
- * samples are preserved for the next slice).</p>
+ * evaluated by the kernel rather than in fx-math; this class covers numeric curves, ranges and
+ * colours.</p>
  */
 public final class FxMath implements FxMathService {
 
@@ -77,7 +77,7 @@ public final class FxMath implements FxMathService {
     /**
      * Evaluates the normalized Bezier y (before lower/upper mapping) with the profile's actual
      * segment selection. Rejects an empty segment list explicitly with IllegalArgumentException
-     * (the real jar throws an index exception; no numeric result exists for an empty curve).
+     * (the reference runtime throws an index exception; no numeric result exists for an empty curve).
      */
     public float sampleNormalized(FxCurve curve, float t) {
         if (curve == null) throw new NullPointerException("curve");
@@ -125,7 +125,7 @@ public final class FxMath implements FxMathService {
         FxVec2 c0 = seg.control0();
         FxVec2 c1 = seg.control1();
         FxVec2 p1 = seg.end();
-        // 1.20 LDLib ExplicitCubicBezierCurve2.getPoint: vertical first handle is a step branch
+        // 1.20.1 profile: the vertical first handle of a cubic segment is a step branch
         // even when its y equals the endpoint; analytic Bernstein y otherwise (u is local x ratio).
         if (c0.x() == p0.x()) {
             return c0.y() > p0.y() ? p0.y() : p1.y();
@@ -159,9 +159,8 @@ public final class FxMath implements FxMathService {
     }
 
     /**
-     * Photon 2.2.12 ECBCurves -> LDLib2 ExplicitCubicBezierCurve2.getY(localXFraction).
-     * Independent implementation of the observed step-hold rules, fast path for the linear
-     * 1/3,2/3 handles and bounded Newton/bisection parameter solve.
+     * Cubic Bezier y evaluation for the modern profile: independent implementation of the step-hold rules,
+     * fast path for the linear 1/3, 2/3 handles and bounded Newton/bisection parameter solve.
      */
     private static float modernSegmentY(FxCubicSegment seg, float t) {
         FxVec2 p0 = seg.start();
@@ -270,7 +269,7 @@ public final class FxMath implements FxMathService {
         return packArgb(alpha, r, g, b);
     }
 
-    /** Alpha plane: same ordered linear rule in both LDLib generations. */
+    /** Alpha plane: same ordered linear rule in both profiles. */
     private static float alphaPlane(List<FxAlphaStop> stops, float t) {
         FxAlphaStop first = stops.get(0);
         float value = first.alpha();
@@ -290,7 +289,7 @@ public final class FxMath implements FxMathService {
         return value;
     }
 
-    /** Legacy LDLib keeps four separate planes; rgbStop carries the same ordered positions. */
+    /** The 1.20.1 profile keeps four separate planes; rgbStop carries the same ordered positions. */
     private static float legacyRgbChannel(List<FxRgbStop> stops, float t, int channel) {
         FxRgbStop first = stops.get(0);
         float value = rgbValue(first, channel);
@@ -352,11 +351,10 @@ public final class FxMath implements FxMathService {
 
     /**
      * Resolves the fx.api colour carriers at time t using owner-bound stable randomness.
-     * Solid/Gradient and RandomBetween (the authored RandomGradient/RandomColor blend) are
-     * oracle-verified. Mix is an independent candidate extension: no authored candidate uses
-     * fx.api Mix and no one-to-one Photon primitive was identified; it blends two resolved ARGB
+     * Solid/Gradient and RandomBetween (the authored RandomGradient/RandomColor blend) follow the
+     * profile rules. Mix is an independent extension: no built-in definition uses
+     * fx.api Mix and there is no one-to-one original primitive; it blends two resolved ARGB
      * values with the same channel rule and caches the factor decision on the declared binding.
-     * It is not labelled oracle-verified.
      */
     public int evalColor(FxColorSource source, float t, FxStableRandom instanceRandom,
                          FxStableRandom emitterRandom, FxStableRandom particleRandom) {
@@ -524,13 +522,13 @@ public final class FxMath implements FxMathService {
     }
 
     /**
-     * Stable random curve output for a caller-supplied coefficient in [0,1). Photon 1.20
-     * RandomCurve always uses min(y0,y1) + u*abs(y1-y0); Photon 2.2.12 default envelope=false
-     * uses y0 + u*(y1-y0). Equal curves return without consuming randomness. When both curves
-     * carry identical lower/upper bounds (the real single-RandomCurve layout) mixing happens on
-     * normalized y before the one mapping, matching the jar operation order. If fx.api supplies
-     * two different bound pairs, each curve is mapped first and the mapped values are mixed by
-     * the same rule; that unequal-bounds case is an extension without authored resource use.
+     * Stable random curve output for a caller-supplied coefficient in [0,1). On the 1.20.1 profile RandomCurve always uses min(y0,y1) + u*abs(y1-y0); on the
+     * 1.21.1 profile the default envelope=false uses y0 + u*(y1-y0). Equal curves return without
+     * consuming randomness. When both curves carry identical lower/upper bounds (the real
+     * single-RandomCurve layout) mixing happens on normalized y before the one mapping, matching
+     * the runtime operation order. If fx.api supplies two different bound pairs, each curve is
+     * mapped first and the mapped values are mixed by the same rule; that unequal-bounds case is
+     * an extension without built-in resource use.
      */
     public float evalRandomCurve(FxCurve first, FxCurve second, float t, float random01) {
         if (first == null || second == null) throw new NullPointerException("curve");

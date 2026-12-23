@@ -5,12 +5,12 @@ import com.xlxyvergil.tcclib.fx.contract.shard.fxworkbench.FxWorkbenchController
 import net.minecraft.world.level.Level;
 
 /**
- * Thin dev-candidate view over the shared {@link FxClientRuntime}. It owns no backend, no tick
+ * Thin development diagnostic view over the shared {@link FxClientRuntime}. It owns no backend, no tick
  * and no event registration: {@code controller} and {@code backend} are references to the single
  * shared workbench module controller and the single shared fx-render backend. The two field names
- * are kept for existing read-only calibration diagnostics that reflect on them; they are never a
+ * are kept for existing read-only diagnostics that reflect on them; they are never a
  * second engine. The static field {@code WorkbenchFxEffects.adapter} still exists only as the
- * lazy candidate-initialisation latch for those diagnostics.
+ * lazy compatibility-initialisation latch for those diagnostics.
  */
 final class WorkbenchFxClientAdapter {
 

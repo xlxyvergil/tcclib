@@ -8,7 +8,7 @@ import java.util.Objects;
 
 /**
  * Effect/version Bloom configuration. Real multi-pass offscreen bloom is implemented by fx-render;
- * this profile only carries the control model, named channels and raw oracle-confirmed parameters.
+ * this profile only carries the control model, named channels and raw profile-defined parameters.
  * HDR intermediates are an implementation choice, not implied by this type. A missing shader or
  * incomplete target must surface as a backend diagnostic, never as a brightened/sprite fake bloom.
  */

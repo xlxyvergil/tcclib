@@ -51,7 +51,7 @@ import javax.annotation.Nullable;
 
 /**
  * 泰辛商店界面：紧凑居中面板，全部用 fill / renderItem / drawString 画出来，不依赖任何贴图。
- * 列表 + 搜索 + 购物车 + 购买按钮，对应 docs/teshin-shop-plan.md §5。
+ * 列表 + 搜索 + 购物车 + 购买按钮。
  *
  * <p>本类只允许在物理客户端加载：由 {@code client.TccClientSetup} 在 {@code RegisterMenuScreensEvent}
  * 里注册引用，服务端类不静态引用本类。</p>
@@ -399,7 +399,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         return (Mth.clamp(alpha, 0, 255) << 24) | (color & 0xFFFFFF);
     }
 
-    /** 原界面库 QUAD_IN_OUT 的同值缓动（VanillaGuiPaint 的 oracle 校验数值），把线性逼近值变成柔和缓入缓出。 */
+    /** QUAD_IN_OUT 同值缓动（与 VanillaGuiPaint 的浮点运算口径一致），把线性逼近值变成柔和缓入缓出。 */
     private static float ease01(float t) {
         return VanillaGuiPaint.easeQuadInOut(Mth.clamp(t, 0f, 1f));
     }

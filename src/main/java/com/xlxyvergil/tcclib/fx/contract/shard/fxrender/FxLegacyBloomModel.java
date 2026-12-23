@@ -1,29 +1,27 @@
 package com.xlxyvergil.tcclib.fx.contract.shard.fxrender;
 
 /**
- * Pure-CPU calibration model of the real Photon 1.1.17 {@code PER_EMITTER} Bloom transfer, used
+ * Pure-CPU model of the 1.20.1 {@code PER_EMITTER} Bloom transfer, used
  * ONLY by the 1.20.1 legacy branch of the render backend and by CPU regression tests. It is not
  * used by the 1.21.1 {@code GLOBAL_POST} path, whose generic multi-mip pipeline stays unchanged.
  *
- * <p>Every constant below was read from the ACTUAL mapped Photon 1.1.17 jar used by the legacy run
- * (resource-identity logs and javap dumps under the C3b bloom-calibration evidence), not from the
- * local {@code _ref} checkout:</p>
+ * <p>Pipeline constants of the legacy profile:</p>
  * <ul>
  *   <li>Three progressively half/quarter/eighth resolution separable Gaussian stages. The three
- *       radii passed as the blur sigma/tap count are 3, 5 and 7 destination pixels. The real loop
+ *       radii passed as the blur sigma/tap count are 3, 5 and 7 destination pixels. The loop
  *       visits taps {@code 1..Radius-1}, so the reach is {@code Radius-1}; the centre weight plus
  *       both sides of every visited tap are normalised to sum 1 by the shader itself.</li>
  *   <li>The final resolve combines the three finished stages with authored factors 1.0, 0.8, 0.6
  *       mixed against their mirror {@code 1.2 - factor} by the {@code BloomRadius} uniform, which
- *       the real renderer sets to 1.0; the result is multiplied by {@code BloomIntensive}, whose
+ *       the legacy renderer sets to 1.0; the result is multiplied by {@code BloomIntensive}, whose
  *       shader default is 1.7 and which is never overwritten by the mod code.</li>
- *   <li>The weighted sum is compressed by the real resolve shader's luminance-aware Reinhard
+ *   <li>The weighted sum is compressed by the resolve shader's luminance-aware Reinhard
  *       variant before being added to the background; there is no threshold, exposure or HDR
  *       intermediate on this legacy path (all intermediate targets are RGBA8).</li>
  * </ul>
  *
  * <p>The GLSL helpers in {@code fx_per_emitter_blur.fsh} and {@code fx_per_emitter_resolve.fsh}
- * are this project's own independent implementation of the same observed arithmetic.</p>
+ * are this project's own independent implementation of the same arithmetic.</p>
  */
 final class FxLegacyBloomModel {
 
@@ -56,7 +54,7 @@ final class FxLegacyBloomModel {
     static final float LUMA_G = 0.7152f;
     static final float LUMA_B = 0.0722f;
 
-    /** Legacy intermediates are plain RGBA8; the calibrated legacy branch ignores generic HDR/mip keys. */
+    /** Legacy intermediates are plain RGBA8; the legacy profile branch ignores generic HDR/mip keys. */
     static final boolean HDR = false;
 
     static int levelWidth(int framebufferWidth, int level) {

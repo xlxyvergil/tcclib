@@ -79,9 +79,9 @@ repositories {
     mavenCentral()
 }
 
-// 依赖作用域照抄 1.20.1 的定案（D:\Mods Engineering\TccMods\1.20.1\tcclib\build.gradle）：
+// 依赖作用域约定：
 //   公共签名里出现的类型 → api；只在实现内部用 → implementation；运行期由玩家自备 → compileOnly。
-// 版本号一律取旧 1.21.1 工程 gradle.properties 的真实值，不用 1.20.1 的版本号。
+// 版本号取本工程 gradle.properties 的真实值。
 // NeoForge 1.21.1 运行期就是官方映射（mojmap），mod jar 不需要 fg.deobf。
 dependencies {
     // TACZ（modId 仍为 tacz）：AmmoRegenHelper / GunTypeChecker 等公共签名涉及它的类型 → api
@@ -225,12 +225,12 @@ jar {
 }
 
 // 自 0.1.5 起不再 jarJar 内嵌 fusedcrit-core：jar 任务产出即 build/libs 下唯一的生产 jar。
-// 原「把 jarJar 任务文件名钉成 jarFileName」那段随之删除。
+// jarJar 任务不钉 jarFileName。
 
 // ── 发布到 maven 分支：给下游 tcc / xlvergilbaubles 编译用 ───────────────────────
-// 1.20.1 那条线发布两个构件（dev official 名 jar + reobf 后的 -prod SRG jar），因为
+// 发布两个构件名（dev official 名 jar + reobf 后的 -prod jar）。1.21.1 运行期直接就是官方映射（mojmap），没有 reobf
 // FG6 的 jarJar.ranged() 要 SRG 名。1.21.1 运行期直接就是官方映射（mojmap），没有 reobf
-// 这一步，两个名字背后其实是同一个 jar——仍然两个都发，让下游的坐标写法与旧线保持一致。
+// 这一步，两个名字背后其实是同一个 jar。
 // POM 依赖注入器：本工程用 artifact(...) 发布（没有 from components.java），
 // Gradle 不会自动往 POM 写任何依赖 —— 只把依赖改成 api 是不够的。
 // 这里手动把 api 配置的依赖按 compile scope 写进 POM，下游（tcc / xlvergilbaubles）
@@ -290,14 +290,14 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs.addAll(['-Xmaxerrs', '400'])
 }
 
-// B 阶段：本工程没有 JUnit 依赖，只新增了零依赖的骨架冒烟类（main 方法，由 compileTestJava 编译，可直接 java -cp 运行）。
-// Gradle 9 的 test 任务会把“有测试源码但未发现 JUnit 测试”当成失败；保留这些 stub，真正的 oracle/数值测试留给 C/D。
+// 本工程没有 JUnit 依赖；零依赖的冒烟类（main 方法，由 compileTestJava 编译，可直接 java -cp 运行）承担构造与数值回归。
+// Gradle 9 的 test 任务会把“有测试源码但未发现 JUnit 测试”当成失败，因此关闭该检查；实际测试由下方 JavaExec 任务执行。
 tasks.named('test').configure {
     failOnNoDiscoveredTests = false
 }
 
-// B 阶段（R2）：零依赖骨架/构造测试必须由 Gradle 真正执行，并接入 check/build；
-// 使用工程真实 test runtimeClasspath 与 Java 21 toolchain，不是仅 compileTestJava。后续 C 的数值测试接入同一 check 链。
+// 零依赖冒烟/构造测试由 Gradle 真正执行，并接入 check/build；
+// 使用工程真实 test runtimeClasspath 与 Java 21 toolchain，不是仅 compileTestJava。数值回归接入同一 check 链。
 tasks.register('fxApiSmokeTest', JavaExec) {
     group = 'verification'
     description = 'Runs the zero-dependency frozen fx.api/gui.paint constructor smoke test.'
@@ -312,7 +312,7 @@ tasks.named('check').configure {
     dependsOn tasks.named('fxApiSmokeTest')
 }
 
-// C0 fx-math numeric regression: pure candidate classes compared with stored real-jar oracle samples
+// fx-math numeric regression: pure numeric classes compared with stored profile samples
 // for this MC line. Uses the project's toolchain and test runtime classpath; no product dependency added.
 tasks.register('fxMathOracleTest', JavaExec) {
     group = 'verification'
@@ -329,7 +329,7 @@ tasks.named('check').configure {
     dependsOn tasks.named('fxMathOracleTest')
 }
 
-// C1 fx-kernel regression: real-jar behaviour fixtures + lifecycle/frame-invariance tests of the pure
+// fx-kernel regression: runtime-behaviour fixtures + lifecycle/frame-invariance tests of the pure
 // Java kernel. Uses the project's own test runtimeClasspath and Java 21 toolchain; no dependency added.
 tasks.register('fxkernelOracleTest', JavaExec) {
     group = 'verification'
@@ -346,7 +346,7 @@ tasks.named('check').configure {
     dependsOn tasks.named('fxkernelOracleTest')
 }
 
-// C2 fx-render CPU regression: geometry/UV/alpha/width/batching/snapshot-read-only, definition
+// fx-render CPU regression: geometry/UV/alpha/width/batching/snapshot-read-only, definition
 // resolver gating, own assets and Bloom parameter/layout model. Uses the project's own test
 // runtimeClasspath and Java 21 toolchain; no GL context and no product dependency is added.
 tasks.register('fxRenderCpuTest', JavaExec) {
@@ -364,7 +364,7 @@ tasks.named('check').configure {
     dependsOn tasks.named('fxRenderCpuTest')
 }
 
-// C4 gui-paint regression: pure-arithmetic comparison against real LDLib2 oracle rows (ease float bits,
+// gui-paint regression: pure-arithmetic comparison against stored GUI profile rows (ease float bits,
 // ColorUtils packing/mixing). Uses the project's own test runtimeClasspath and Java 21 toolchain; no dependency added.
 tasks.register('guiPaintOracleTest', JavaExec) {
     group = 'verification'
@@ -381,7 +381,7 @@ tasks.named('check').configure {
     dependsOn tasks.named('guiPaintOracleTest')
 }
 
-// C3 fx-workbench regression: five authored definitions + controller state machine driven through
+// fx-workbench regression: five authored definitions + controller state machine driven through
 // the real pure-Java kernel (real ticks, snapshots, residuals, multi-instance/world isolation).
 // Uses the project's own test runtimeClasspath and Java 21 toolchain; no dependency added.
 tasks.register('fxWorkbenchTest', JavaExec) {
@@ -399,10 +399,10 @@ tasks.named('check').configure {
     dependsOn tasks.named('fxWorkbenchTest')
 }
 
-// C5 shared client FX service regression: one runtime/tick owner, one world identity/generation,
-// workbench candidate injection plus a second module's host/anchor/component lifecycle, module-local
+// Shared client FX service regression: one runtime/tick owner, one world identity/generation,
+// workbench module injection plus a second module's host/anchor/component lifecycle, module-local
 // hard stop/reload isolation and whole-service world switch/unload/reload/close cleanup. Pure CPU,
-// no GL: real client-thread GL rendering is exercised by the isolated workbench candidate run.
+// no GL: real client-thread GL rendering is exercised by the isolated workbench run.
 tasks.register('fxServiceTest', JavaExec) {
     group = 'verification'
     description = 'Runs C5 shared client FX service / workbench candidate injection regression for the modern 1.21.1 profile.'

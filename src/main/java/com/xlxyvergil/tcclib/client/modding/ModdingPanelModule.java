@@ -46,10 +46,10 @@ import java.util.Set;
  * <p><b>模块边界：</b>只认领 {@code tcclib:normal} / {@code tcc:special} / {@code tcc:arcane} 三个槽组
  * （{@link #claimedGroups()}），不检查总槽位数、不读取也不绘制其它模组的额外未认领槽组；那三格由 TCCLib
  * 默认模块放进本模块 {@link #layout} 声明的 {@code defaultTray} 空隙竖列。安装准入的权威容量规则仍是
- * C2 的 {@code ModdingInstallValidator}（经 TCCLib 通用校验器链在双端生效），本模块只是在客户端
+ * {@code ModdingInstallValidator}（经 TCCLib 通用校验器链在双端生效），本模块只是在客户端
  * 同时把它暴露为模块级 {@link #canInstall}。</p>
  *
- * <p><b>严格槽位面板模块契约（TCCLib 0.3.0 新 API）：</b>{@link #order()} 固定为 {@value #MODULE_ORDER}
+ * <p><b>严格槽位面板模块契约：</b>{@link #order()} 固定为 {@value #MODULE_ORDER}
  * （全页唯一正整数序号；TCC 在最上，xlvb order=2 等后续模块由库紧贴排在本模块盒下方）；
  * {@link #size(WeaponModPanelFrame)} 声明本模块盒占用的宽高（右侧内容区全宽 × 模块区域顶部到 TCC 槽群下沿 = 96）；
  * {@link #layout(WeaponModPanelFrame)} 与全部渲染/命中坐标均为相对本模块盒左上角的本地坐标，库统一把
@@ -57,25 +57,25 @@ import java.util.Set;
  * 模块上方。重复/非正序号注册、任何尺寸/布局/越界错误都会由库直接抛 {@link IllegalStateException}，
  * <b>没有旧布局回退</b>。</p>
  *
- * <p><b>C3a 范围（槽位与 HUD）：</b></p>
+ * <p><b>槽位与 HUD：</b></p>
  * <ul>
- *   <li>{@link #layout(WeaponModPanelFrame)}：按 PLAN 9.2 为三个自有槽组按「组 id + 组内 index」返回盒内本地坐标
+ *   <li>{@link #layout(WeaponModPanelFrame)}：按 为三个自有槽组按「组 id + 组内 index」返回盒内本地坐标
  *       与默认托盘（不声明武器格）；仅当自有三组为 normal 8 / special 1 / arcane 1 且面板 ≥ 300×224 时接管，
- *       否则返回 {@code null}（新库视为硬错误并抛 {@code IllegalStateException}，不会回退旧布局）。</li>
+ *       否则返回 {@code null}（库视为硬错误并抛 {@code IllegalStateException}）。</li>
  *   <li>{@link #renderForeground}：本模块认领的 10 槽由 TCC 自绘（库已跳过其默认绘制）：槽框/底图/物品/
  *       悬停高亮，随后画紧贴武器槽上方的容量状态行（已用/上限 + 超容短词）、其上方的 Orokin Catalyst 按钮、10 个极性格
  *       （含 hover 淡底/外框）与普通/特殊槽右下角容量角标。</li>
  *   <li>{@link #renderTooltip}：极性格 / Catalyst 按钮 / 容量汇总的说明提示（z≈550；文字全部来自现有 lang 键）。</li>
  *   <li>{@link #mouseClicked}：Catalyst 按钮点击（主背包 36 格材料与 pending 校验通过才发
  *       {@code ModdingNet.sendCatalyze(requestId, containerId)}）；极性格命中区消费点击并交给
- *       {@link #handlePolarityIconClick}（损坏态/已占用槽给动作栏提示；空槽打开 C3b 极性选择弹层）。</li>
+ *       {@link #handlePolarityIconClick}（损坏态/已占用槽给动作栏提示；空槽打开极性选择弹层）。</li>
  *   <li>生命周期：菜单实例变化、切离/进入改装页、界面关闭时清理弹层与全部待回请求。</li>
  * </ul>
  *
  * <p><b>客户端只读：</b>不改任何物品 NBT、不预测扣料。催化成功后按钮/状态自动变化完全依赖服务端
  * {@code broadcastChanges()} 同步下来的武器 NBT 与背包。</p>
  *
- * <p><b>C3b 极性选择弹层（模态，OVERLAY_Z=600）：</b></p>
+ * <p><b>极性选择弹层（模态，OVERLAY_Z=600）：</b></p>
  * <ul>
  *   <li>点击任一空槽上方极性格打开；状态只存在客户端：{@code openTargetOrdinal/group/index}、当前极性、
  *       选中极性（初值 = 当前，空白槽为 none）与 {@code pendingPolarityRequestId}（等待服务端结果）。</li>
@@ -94,7 +94,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     /** 全局唯一实例（在 TccClientSetup 的 enqueueWork 里注册）。 */
     public static final ModdingPanelModule INSTANCE = new ModdingPanelModule();
 
-    /** 扩展 tooltip 的 z 抬升（相对 CONTENT/WIDGET；PLAN 9.3 约定 ≈550，低于 OVERLAY_Z=600）。 */
+    /** 扩展 tooltip 的 z 抬升（相对 CONTENT/WIDGET；≈550，低于 OVERLAY_Z=600）。 */
     private static final double EXT_TOOLTIP_Z = 550.0D;
 
     /** 状态行中容量文字与“超容”短词的间距。 */
@@ -107,7 +107,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     private static final int BADGE_RIGHT_FROM_SLOT = 16;
     private static final int BADGE_BOTTOM_FROM_SLOT = 16;
 
-    // ------------------------------------------------------------------ C3b 极性选择弹层几何（PLAN 9.4，全部面板相对）
+    // ------------------------------------------------------------------ 极性选择弹层几何（全部面板相对）
 
     /** 弹层整体抬升 z（高于库 tooltip z=500 与原版物品提示）。 */
     private static final double OVERLAY_Z = 600.0D;
@@ -174,7 +174,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     /** 待回极性请求的目标极性（用于 OK 提示里的极性名；结果到达后清为 none）。 */
     private ModdingPolarity pendingPolarityTarget = ModdingPolarity.NONE;
 
-    /** 当前打开的极性选择弹层；{@code null} 表示没有弹层（此时所有输入走 C3a HUD 行为）。 */
+    /** 当前打开的极性选择弹层；{@code null} 表示没有弹层（此时所有输入走 HUD 行为）。 */
     @Nullable
     private Chooser chooser;
 
@@ -252,7 +252,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      *       两排槽，并恰好容纳 defaultTray 的三行托盘；盒下方剩余高度与 10px 模块间隔留给 order=2 的 xlvb 模块。</li>
      * </ul>
      * 面板过小（{@code < 300×224} 或右侧内容区不足）时没有合法正尺寸可声明，直接抛
-     * {@link IllegalStateException}；新库没有旧布局回退，这属于硬错误。
+     * {@link IllegalStateException}；解析失败属于硬错误。
      */
     @Override
     public WeaponModPanelSize size(WeaponModPanelFrame frame) {
@@ -277,7 +277,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 模块级安装准入：目标槽组归 TCC 认领时复用 C2 的容量校验器（与服务端通用 validator 同一份纯 common 逻辑）。
+     * 模块级安装准入：目标槽组归 TCC 认领时复用 {@link ModdingInstallValidator} 的容量校验（与服务端通用 validator 同一份纯 common 逻辑）。
      * 服务端权威始终由 Tcc 构造器注册的 {@code WeaponModInstallRules} 校验器保证。
      */
     @Override
@@ -286,14 +286,14 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 返回 TCC 自己三个槽组的分散布局（PLAN 9.2）。只按 ResourceLocation 槽组 id 读取并校验自己的
+     * 返回 TCC 自己三个槽组的分散布局。只按 ResourceLocation 槽组 id 读取并校验自己的
      * normal(8格)/special(1格)/arcane(1格) 计数，不检查总槽位数、也不触碰任何额外槽组；
      * 额外未认领槽组由库放进 {@link #defaultTray} 声明的空隙竖列。
      * 所有坐标均为相对本模块盒左上角（面板相对 {@code (moduleBox(MODULE_ID).x(), moduleTop = 54)}）的本地坐标：
      * 库解析时统一加盒原点，真实 {@code Slot} 落在最终面板坐标上；TCC 只声明自己的三组与默认托盘，
      * 不声明武器格（归库所有），也不声明 xlvb 的组。
-     * 自己的三个组不完整或面板过小（&lt;300×224）时返回 {@code null}，新库会将其视为硬错误并抛
-     * {@code IllegalStateException}（没有旧布局回退）。
+     * 自己的三个组不完整或面板过小（&lt;300×224）时返回 {@code null}，库会将其视为硬错误并抛
+     * {@code IllegalStateException}。
      */
     @Override
     @Nullable
@@ -795,7 +795,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         return width;
     }
 
-    /** PLAN 9.3：flush → pushPose z≈550 → renderTooltip → flush → popPose（finally 保证姿态栈平衡）。 */
+    /** flush → pushPose z≈550 → renderTooltip → flush → popPose（finally 保证姿态栈平衡）。 */
     private static void drawExtensionTooltip(GuiGraphics g, Font font, List<Component> lines,
                                               int mouseX, int mouseY) {
         g.flush();
@@ -809,7 +809,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         }
     }
 
-    // ================================================================== 输入（C3a HUD 按钮/极性格 + C3b 模态弹层）
+    // ================================================================== 输入（HUD 按钮/极性格 + 模态弹层）
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button, WeaponModPanelView ctx) {
@@ -1032,7 +1032,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 确认按钮可用条件（PLAN 9.4，全部实时只读）：非 awaiting、选中项为六种有效极性之一且不等于当前极性、
+     * 确认按钮可用条件（全部实时只读）：非 awaiting、选中项为六种有效极性之一且不等于当前极性、
      * 主背包 Forma ≥ 1、武器仍非空且 TCC 状态合法、目标槽仍为空（菜单已安装视图 + 可写时 NBT 视图均为空）。
      * 服务端仍会独立重查占用/材料/状态并权威裁决。
      */
@@ -1192,7 +1192,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     // ================================================================== 模态弹层绘制（OVERLAY_Z=600）
 
     /**
-     * 极性选择弹层（PLAN 9.4）：仅在 TAB_MOD、当前菜单武器非空、结构仍采用 TCC 分散布局且已有打开状态时绘制。
+     * 极性选择弹层：仅在 TAB_MOD、当前菜单武器非空、结构仍采用 TCC 分散布局且已有打开状态时绘制。
      * 先 flush，再抬 z=600：面板范围淡暗遮罩 → 象牙底/暖金边弹层 → 标题 → 2×3 选项 → 材料信息行 → 取消/确认按钮；
      * 最后无条件 flush + popPose。弹层期间 HUD 扩展提示（z≈550）被抑制，库的物品提示被遮罩压暗。
      */
@@ -1215,7 +1215,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             return;
         }
         if (resolveFrame(ctx) == null) {
-            closeChooserOnly(); // 本模块不再生效/几何不可用：关闭弹层（新库无旧布局回退，解析失败会直接抛异常）
+            closeChooserOnly(); // 本模块不再生效/几何不可用：关闭弹层（解析失败会直接抛异常）
             return;
         }
         ItemStack weapon = menu.weaponStack();
@@ -1413,7 +1413,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         this.boundMenu = null;
     }
 
-    /** 菜单实例变化时清理全部临时请求状态（含 C3b 弹层/pending）。 */
+    /** 菜单实例变化时清理全部临时请求状态（含极性选择弹层/pending）。 */
     private void ensureBound(@Nullable TeshinShopMenu menu) {
         if (this.boundMenu != menu) {
             clearTransientState();
