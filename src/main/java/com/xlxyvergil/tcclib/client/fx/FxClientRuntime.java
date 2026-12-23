@@ -175,7 +175,11 @@ public final class FxClientRuntime {
 
     @SubscribeEvent
     public void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        // Fabulous composites translucency back into the main target, clearing its terrain depth.
+        // Draw both FX geometry and its bloom while the original main-target depth is still intact.
+        var stage = Minecraft.useShaderTransparency()
+                ? RenderLevelStageEvent.Stage.AFTER_PARTICLES : RenderLevelStageEvent.Stage.AFTER_LEVEL;
+        if (event.getStage() != stage) return;
         if (Thread.currentThread() != ownerThread) return;
         if (closed) return;
         Minecraft mc = Minecraft.getInstance();
