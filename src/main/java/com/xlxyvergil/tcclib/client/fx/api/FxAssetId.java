@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /**
  * Identifier of an OWN, self-authored runtime asset (texture or GLSL program part).
- * It is never an external Photon/LDLib resource path; the asset provider decides the physical layout.
+ * It is never a path into an external effects runtime; the asset provider decides the physical layout.
  */
 public record FxAssetId(String namespace, String path) {
 

@@ -10,7 +10,7 @@ import java.util.Arrays;
  * One immutable render batch of the CPU geometry stage: all quads/triangles that share the exact
  * same {@link FxMaterial} and {@link FxBloomBinding}. Vertex layout is interleaved float
  * {@code x,y,z, u,v, r,g,b,a} (9 floats, 36 bytes). Colors are final RGBA floats read from the
- * frozen views and are never re-multiplied by the renderer. Indices are triangle-list indices
+ * views and are never re-multiplied by the renderer. Indices are triangle-list indices
  * local to this batch.
  */
 public final class FxGeometryBatch {
@@ -87,7 +87,7 @@ public final class FxGeometryBatch {
         return cameraDistance;
     }
 
-    /** Texture wrap S is REPEAT instead of CLAMP_TO_EDGE (tiling ribbons and C3b lengthwise-scrolling beams). */
+    /** Texture wrap S is REPEAT instead of CLAMP_TO_EDGE (tiling ribbons and lengthwise-scrolling beams). */
     public boolean repeatS() {
         return repeatS;
     }

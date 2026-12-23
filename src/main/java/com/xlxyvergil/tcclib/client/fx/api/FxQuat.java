@@ -1,7 +1,7 @@
 package com.xlxyvergil.tcclib.client.fx.api;
 
 /**
- * Immutable rotation value in quaternion form (x, y, z, w). Axis conventions are oracle-calibrated.
+ * Immutable rotation value in quaternion form (x, y, z, w). Axis conventions are defined by the active profile.
  */
 public record FxQuat(float x, float y, float z, float w) {
 

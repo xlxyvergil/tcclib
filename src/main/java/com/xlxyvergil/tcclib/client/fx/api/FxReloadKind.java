@@ -1,7 +1,7 @@
 package com.xlxyvergil.tcclib.client.fx.api;
 
 /**
- * Self-owned runtime reload scopes. Reload never reads external Photon .fx/.fxproj files or
+ * Self-owned runtime reload scopes. Reload never reads external .fx/.fxproj files or
  * user game-directory packs. ASSET_CACHES invalidates texture/shader/material caches while keeping
  * simulation and definition identity; RUNTIME_AND_BUILTINS resets active instances/runtime caches
  * and rebuilds built-in definitions (the /xlvb fx reload meaning, with its int return documented

@@ -11,7 +11,7 @@ import net.minecraft.world.level.Level;
  * <p>Since 0.4.0 this is the only path: every call is served by the workbench controller injected
  * into the client-wide shared {@link FxClientRuntime} (one engine, one world identity, one event
  * dispatch, one render backend and one per-frame Bloom submission for every module). There is no
- * external VFX backend and no mode switch. The legacy {@code candidateSelected()} probe query is
+ * external VFX backend and no mode switch. The {@code candidateSelected()} compatibility query is
  * kept only so existing diagnostics compile; it always reports {@code true}.</p>
  */
 public final class WorkbenchFxEffects {
@@ -19,7 +19,7 @@ public final class WorkbenchFxEffects {
     /** Former dev switch name; retained only as a diagnostic constant. It no longer selects anything. */
     public static final String MODE_PROPERTY = "tcclib.fxWorkbench.mode";
 
-    /** Candidate lazy latch and diagnostic view; holds references owned by the shared runtime. */
+    /** Compatibility lazy latch and diagnostic view; holds references owned by the shared runtime. */
     private static WorkbenchFxClientAdapter adapter;
 
     private WorkbenchFxEffects() {

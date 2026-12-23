@@ -1,7 +1,7 @@
 package com.xlxyvergil.tcclib.client.modding;
 
 /**
- * TCC 改装页模块盒内的纯几何计算（PLAN 9.2 / 9.3；TCCLib 严格槽位面板模块 API）。
+ * TCC 改装页模块盒内的纯几何计算（TCCLib 严格槽位面板模块 API）。
  *
  * <p>本类<b>不依赖 Minecraft / TCCLib / Forge</b>，只做整数运算，便于离线用同一份代码做纯数值自检。
  * 所有对外坐标都是<b>TCC 模块盒内相对坐标</b>：原点 = TCCLib 按 {@code order()} 分配给 TCC 的模块盒左上角，
@@ -85,7 +85,7 @@ public final class ModdingPageLayout {
     /** 武器槽的菜单 ordinal（{@code TeshinShopMenu.MOD_WEAPON_SLOT}，不是极性槽，不画极性格）。 */
     public static final int WEAPON_ORDINAL = 42;
 
-    /** Orokin Catalyst 按钮尺寸（PLAN 9.3）。 */
+    /** Orokin Catalyst 按钮尺寸。 */
     public static final int BUTTON_W = 96;
     public static final int BUTTON_H = 16;
 

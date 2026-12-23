@@ -161,7 +161,7 @@ public final class LibEffectValues {
      * @param entity       效果载体的实体（可为 null）；两端读同一份配置，故不再用它区分取值来源
      * @param attributeMap 实体属性表
      * @param attribute    目标属性
-     * @param modifierUuid 修饰符 UUID 字符串，<b>必须与旧工程一致</b>，否则存档里的旧修饰符会叠加而不是被替换
+     * @param modifierUuid 修饰符 UUID 字符串，<b>必须保持固定不变</b>，否则存档里已存在的同名修饰符会叠加而不是被替换
      * @param modifierName 修饰符显示名，一般传 {@code this::getDescriptionId}
      * @param key          效果 key，见 {@link #KEYS}
      * @param amplifier    效果等级（0 基），最终数值 = 每级数值 × (amplifier + 1)

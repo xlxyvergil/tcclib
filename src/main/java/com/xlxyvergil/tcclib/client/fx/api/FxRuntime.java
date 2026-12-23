@@ -5,7 +5,7 @@ import java.util.Optional;
 
 /**
  * Shared client-only effects runtime access point for one TCCLib version. The concrete provider
- * is installed by C in the integration layer; this skeleton contains no fake runtime or effects.
+ * is installed by the implementation in the integration layer; this contract itself contains no runtime or effects implementation.
  * All calls and ticks are main/client-thread ordered; there is no async worker. Simulation advances
  * only in {@link #tick(long)} at the client 20 tps cadence; rendering only reads frame snapshots.
  */

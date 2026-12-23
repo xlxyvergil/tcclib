@@ -1,5 +1,5 @@
 #version 150
-// TCCLib fx-render own separable Gaussian used ONLY by the calibrated 1.20.1 per-emitter Bloom
+// TCCLib fx-render own separable Gaussian used ONLY by the 1.20.1 per-emitter Bloom
 // stages. uStep is one destination texel along the active axis in uv space; uSigma is the stage
 // radius in destination pixels; taps 1..uReach are visited on both sides plus the centre tap.
 // The exponential is normalised by the full discrete weight sum, so a constant signal is preserved.

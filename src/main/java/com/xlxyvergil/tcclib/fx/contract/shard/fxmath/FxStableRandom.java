@@ -7,7 +7,7 @@ import java.util.Map;
 
 /**
  * Owner-scoped deterministic random stream with a stable decision cache. This is an independent
- * generator (SplitMix64-derived stream); it does NOT claim to reproduce Photon's or Minecraft's
+ * generator (SplitMix64-derived stream); it does NOT claim to reproduce runtime's or Minecraft's
  * RNG sequence. It implements the fx.api contract that random choices are injected through
  * {@link FxRandomSource}, isolated per effect instance / emitter / particle, and sampled once for
  * the decision's owner rather than once per tick or render frame.

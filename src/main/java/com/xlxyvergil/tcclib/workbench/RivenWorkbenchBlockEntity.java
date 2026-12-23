@@ -260,7 +260,7 @@ public class RivenWorkbenchBlockEntity extends BlockEntity {
         this.handler = LazyOptional.of(() -> this.inputs);
     }
 
-    // Photon 特效生命周期：方块拆除 / 区块卸载时清场，避免孤儿粒子。
+    // 特效生命周期：方块拆除 / 区块卸载时清场，避免孤儿粒子。
     // client-only 类经 DistExecutor 间接引用，专用服务器不加载。
 
     @Override

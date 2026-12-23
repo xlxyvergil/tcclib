@@ -137,7 +137,7 @@ repositories {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
-    // 0.3.0 起本库不声明也不装配旧的饰品（slot/modifier）API 依赖。
+    // 本库不声明也不装配旧版饰品（slot/modifier）API 依赖。
     // TACZ：枪械类型判定出现在公共签名里 → api
     compileOnly fg.deobf("curse.maven:timeless-and-classics-zero-1028108:9454481")
     // TAA（TaczAttributeAdd）：只在实现内部使用 → implementation。
@@ -164,7 +164,7 @@ dependencies {
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
     // MixinExtras（从 Maven Central 拉取，非 JitPack）；当前 mixin 未用，但下游可能 @WrapOperation，
-    // 保持与旧工程一致的编译期可见性
+    // 保持编译期可见性一致
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.3"))
     compileOnly("io.github.llamalad7:mixinextras-forge:0.5.3")
 
@@ -350,7 +350,7 @@ tasks.named('check').configure {
     dependsOn tasks.named('fxApiSmokeTest')
 }
 
-// C0 fx-math numeric regression: pure candidate classes compared with stored real-jar oracle samples
+// fx-math numeric regression: pure numeric classes compared with stored profile samples
 // for this MC line. Uses the project's toolchain and test runtime classpath; no product dependency added.
 tasks.register('fxMathOracleTest', JavaExec) {
     group = 'verification'
@@ -367,7 +367,7 @@ tasks.named('check').configure {
     dependsOn tasks.named('fxMathOracleTest')
 }
 
-// C1 fx-kernel regression: real-jar behaviour fixtures + lifecycle/frame-invariance tests of the pure
+// fx-kernel regression: runtime-behaviour fixtures + lifecycle/frame-invariance tests of the pure
 // Java kernel. Uses the project's own test runtimeClasspath and Java 17 toolchain; no dependency added.
 tasks.register('fxkernelOracleTest', JavaExec) {
     group = 'verification'
@@ -384,7 +384,7 @@ tasks.named('check').configure {
     dependsOn tasks.named('fxkernelOracleTest')
 }
 
-// C2 fx-render CPU regression: geometry/UV/alpha/width/batching/snapshot-read-only, definition
+// fx-render CPU regression: geometry/UV/alpha/width/batching/snapshot-read-only, definition
 // resolver gating, own assets and Bloom parameter/layout model. Uses the project's own test
 // runtimeClasspath and Java 17 toolchain; no GL context and no product dependency is added.
 tasks.register('fxRenderCpuTest', JavaExec) {
@@ -402,7 +402,7 @@ tasks.named('check').configure {
     dependsOn tasks.named('fxRenderCpuTest')
 }
 
-// C4 gui-paint regression: pure-arithmetic comparison against real LDLib 1.0.52.a oracle rows (ease float bits,
+// gui-paint regression: pure-arithmetic comparison against stored GUI profile rows (ease float bits,
 // ColorUtils packing/mixing). Uses the project's own test runtimeClasspath and Java 17 toolchain; no dependency added.
 tasks.register('guiPaintOracleTest', JavaExec) {
     group = 'verification'
@@ -419,7 +419,7 @@ tasks.named('check').configure {
     dependsOn tasks.named('guiPaintOracleTest')
 }
 
-// C3 fx-workbench regression: five authored definitions + controller state machine driven through
+// fx-workbench regression: five authored definitions + controller state machine driven through
 // the real pure-Java kernel (real ticks, snapshots, residuals, multi-instance/world isolation).
 // Uses the project's own test runtimeClasspath and Java 17 toolchain; no dependency added.
 tasks.register('fxWorkbenchTest', JavaExec) {
@@ -437,10 +437,10 @@ tasks.named('check').configure {
     dependsOn tasks.named('fxWorkbenchTest')
 }
 
-// C5 shared client FX service regression: one runtime/tick owner, one world identity/generation,
-// workbench candidate injection plus a second module's host/anchor/component lifecycle, module-local
+// Shared client FX service regression: one runtime/tick owner, one world identity/generation,
+// workbench module injection plus a second module's host/anchor/component lifecycle, module-local
 // hard stop/reload isolation and whole-service world switch/unload/reload/close cleanup. Pure CPU,
-// no GL: real client-thread GL rendering is exercised by the isolated workbench candidate run.
+// no GL: real client-thread GL rendering is exercised by the isolated workbench run.
 tasks.register('fxServiceTest', JavaExec) {
     group = 'verification'
     description = 'Runs C5 shared client FX service / workbench candidate injection regression for the legacy 1.20.1 profile.'
@@ -493,7 +493,7 @@ tasks.named('check').configure {
 
 // F3 module-pages regression (pure Java, fresh JVM, real slot-group/module registries): each active
 // module owns one page; only that module is active/clickable; wrap/clamp/single/TRAY/oversized fail-fast;
-// legacy stacked scroll API remains compatible. The old weaponModPanelScrollTest stays in check.
+// legacy stacked scroll API remains compatible. weaponModPanelScrollTest stays in check.
 tasks.register('weaponModPanelPagesTest', JavaExec) {
     group = 'verification'
     description = 'Runs F3 per-module paged layout/interaction regression for the legacy 1.20.1 profile.'

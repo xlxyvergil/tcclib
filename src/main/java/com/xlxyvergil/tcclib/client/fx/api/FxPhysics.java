@@ -5,7 +5,7 @@ import java.util.Objects;
 /**
  * Raw particle physics inputs that are actually enabled/used by formal definitions. The burst
  * definitions enable physics with scalar gravity, friction and collision disabled. Gravity is a
- * scalar here (not a guessed world-axis vector); tick units and sign/falloff are oracle semantics.
+ * scalar here (not a guessed world-axis vector); tick units and sign/falloff are profile semantics.
  * Bounce fields are not modelled because collision is disabled in the used configurations.
  *
  * @param enabled raw module enable flag (FxMotion carries this Optional only when enabled)

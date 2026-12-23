@@ -4,20 +4,19 @@ import com.xlxyvergil.tcclib.client.fx.api.FxNoise;
 import com.xlxyvergil.tcclib.client.fx.api.FxNoiseQuality;
 
 /**
- * Continuous noise field as observed on the real Photon jars.
+ * Continuous noise field evaluated by the kernel.
  *
- * <p>Both the 1.20.1 NoiseSetting path and the 2.2.12 "legacy" noise stamp evaluate the same
+ * <p>Both the 1.20.1 NoiseSetting path and the modern noise path evaluate the same
  * improved-Perlin field with the generator's seed offset; the scalar sample is</p>
  * <pre>
  *   seed   = (double) (seedMem * 255f)
  *   input  = ((t + 10f * phase) * 100f) * frequency        (float arithmetic, then widened)
  *   value  = (float) PerlinField.noise(dimensions, seed, input)
  * </pre>
- * where dimensions is 2 for NOISE_2D and 3 for NOISE_3D. The complete runtime rows in
- * kernel-noise-legacy.tsv (position/rotation/size offsets at several t, seeds and memory phases)
- * verify the three composition functions below. Remap is disabled on every archived candidate and
- * is not carried by FxNoise; a definition that needs a remap curve is rejected by validation
- * instead of being silently ignored.
+ * where dimensions is 2 for NOISE_2D and 3 for NOISE_3D. The three composition functions below
+ * implement the runtime noise offsets for position, rotation and size. Remap is disabled on every
+ * built-in definition and is not carried by FxNoise; a definition that needs a remap curve is rejected
+ * by validation instead of being silently ignored.
  */
 final class FxNoiseSampler {
 

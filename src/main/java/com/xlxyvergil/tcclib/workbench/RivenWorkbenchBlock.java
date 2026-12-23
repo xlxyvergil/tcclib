@@ -54,7 +54,7 @@ public class RivenWorkbenchBlock extends Block implements EntityBlock {
      * 是否正在转换（赤毒转换进行中）。
      *
      * <p>这个状态放在**方块状态**里而不是只放在方块实体里：方块状态由原版自动同步给客户端，
-     * 渲染器、Photon 特效、音效都能直接读到它，不必依赖方块实体数据包（容器 GUI 关闭时不会刷新）——
+     * 渲染器、特效运行时、音效都能直接读到它，不必依赖方块实体数据包（容器 GUI 关闭时不会刷新）——
      * 通用机械那类机器也是用 {@code active} 方块状态驱动模型与特效的。</p>
      */
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
@@ -90,10 +90,7 @@ public class RivenWorkbenchBlock extends Block implements EntityBlock {
 
 
 
-    /**
-     * 旧 RING/EMBER dust 粒子已全部删除（视觉改由 Photon 承担，见
-     * {@code client.fx.WorkbenchPhotonEffects}）。这里只保留转换中的低频嗡鸣。
-     */
+    /** 这里只保留转换中的低频嗡鸣。 */
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (!state.getValue(ACTIVE)) {
@@ -119,7 +116,7 @@ public class RivenWorkbenchBlock extends Block implements EntityBlock {
         if (type != LibContent.RIVEN_WORKBENCH_BE.get()) {
             return null;
         }
-        // 客户端：Photon 特效 ticker（ACTIVE 方块状态驱动 converting 叠加层）。
+        // 客户端：特效 ticker（ACTIVE 方块状态驱动 converting 叠加层）。
         // client-only 类只在 isClientSide 分支触达，专用服务器不加载。
         if (level.isClientSide) {
             // 仅客户端分支触达 client-only 类（JVM 惰性解析：服务端不执行此行即不加载）

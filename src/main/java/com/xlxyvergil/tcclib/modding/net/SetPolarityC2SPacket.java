@@ -95,7 +95,7 @@ public record SetPolarityC2SPacket(int requestId, int containerId, ResourceLocat
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player != null) {
-                // 骨架阶段：处理器为空实现（TODO C2）；服务端仍会重新校验占用/材料/状态
+                // 处理器为空实现；服务端仍会重新校验占用/材料/状态
                 ModdingServerHandler.handleSetPolarity(player, packet.requestId(), packet.containerId(),
                         packet.group(), packet.index(), packet.polarityId());
             }

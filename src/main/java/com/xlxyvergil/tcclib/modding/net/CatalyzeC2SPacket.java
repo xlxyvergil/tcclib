@@ -46,7 +46,7 @@ public record CatalyzeC2SPacket(int requestId, int containerId) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player != null) {
-                // 骨架阶段：处理器为空实现（TODO C2）；真实校验/扣料/NBT 写入全部在服务端
+                // 处理器为空实现；真实校验/扣料/NBT 写入全部在服务端
                 ModdingServerHandler.handleCatalyze(player, packet.requestId(), packet.containerId());
             }
         });

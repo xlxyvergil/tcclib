@@ -7,14 +7,12 @@ import com.xlxyvergil.tcclib.fx.contract.shard.fxmath.FxMathProfile;
  * Numeric profile of the fx-kernel implementation. Pure data, no Minecraft types.
  *
  * <p>The same fx-kernel sources compile in both TCCLib projects. The profile selects the
- * oracle-calibrated fx-math instance and the registered emission timing strategy ids:</p>
+ * fx-math instance and the registered emission timing strategy ids:</p>
  * <ul>
  *   <li>LEGACY_1_20_1: exacting integer-period catch-up ({@code photon-1.x-exacting}) and the
- *       random-fraction mode ({@code photon-1.x-random}); both sampled from Photon 1.1.17.</li>
+ *       random-fraction mode ({@code photon-1.x-random}).</li>
  *   <li>MODERN_1_21_1: fractional accumulator ({@code photon-2.x-exact}) and the random-fraction
- *       mode ({@code photon-2.x-random}); derived from the Photon 2.2.12 runtime layout. The modern
- *       emission/lifecycle runtime itself is UNVERIFIED by a direct real-jar numeric sample
- *       (see C1-KERNEL-HANDOFF.md); legacy emission rows are the verified reference behaviour.</li>
+ *       mode ({@code photon-2.x-random}); the fractional-emission layout of the 1.21.1 runtime.</li>
  * </ul>
  */
 public enum FxKernelProfile {

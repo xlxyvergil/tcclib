@@ -183,7 +183,7 @@ public final class TeshinJeiRecipes {
      * 默认 JEI 配置下一页装得下，即 1 条配方；数据变多时自动切页。
      *
      * <p>商品栈一律取 {@link ShopCatalogManager.Entry#stack()}（带变体 NBT），绝不能 {@code new ItemStack(host)}：
-     * 合并后的装改装件是「宿主 + NBT 变体」，裸栈在 JEI 里是紫黑格，也搜不到。</p>
+     * 改装件是「宿主 + NBT 变体」，裸栈在 JEI 里是紫黑格，也搜不到。</p>
      *
      * <p>货币不再是全店统一的一个物品，所以逐条收集该商品的货币栈，只用于 tooltip 显示货币名。</p>
      */

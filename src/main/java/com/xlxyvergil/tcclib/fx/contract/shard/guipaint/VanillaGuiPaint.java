@@ -12,34 +12,27 @@ import net.minecraft.client.gui.GuiGraphics;
 import java.util.Objects;
 
 /**
- * C4 {@code gui-paint} implementation: the two workbench screens' former LDLib/LDLib2 decoration
- * layer redrawn with stock {@link GuiGraphics} only (no third-party GUI types, textures or shaders).
+ * {@code gui-paint} implementation: the two workbench screens' decoration layer redrawn with stock
+ * {@link GuiGraphics} only (no third-party GUI types, textures or shaders).
  *
- * <p>Numerics are derived from the installed libraries' bytecode / a real-jar reflection oracle
- * (handoff {@code gui-paint-oracle/}):</p>
+ * <p>Numeric conventions implemented operation-for-operation:</p>
  * <ul>
- *   <li>{@code Eases.EaseQuadInOut.getInterpolation} (LDLib 1.0.52.a) and
- *       {@code Eases.QUAD_IN_OUT.interpolate} (LDLib2) are the same float expression, reproduced
- *       operation-for-operation in {@link #ease(GuiEasing, float)}; inputs are not re-clamped here,
- *       callers keep their existing {@code Mth.clamp}.</li>
- *   <li>{@code ColorUtils.blendColor}/{@code blendRGBColor} linearly interpolate straight RGBA
- *       channels in sRGB byte space with {@code start + t * (end - start)}; {@link #mix} keeps that
- *       raw float result and {@link #toArgb} packs channels with {@code (int)(c * 255)} truncation
- *       and an upper clamp, exactly like {@code ColorUtils.color(float,float,float,float)}.</li>
- *   <li>{@code ColorRectTexture}/{@code ColorBorderTexture}/{@code ColorRectAndBorderTexture} with
- *       radius 0 draw a solid inner rect and an <em>outside</em> 1px border through
- *       {@code DrawerHelper.drawSolidRect/drawBorder}. {@link #fillRect} and {@link #strokeRect}
- *       reproduce those integer footprints with {@code GuiGraphics.fill}.</li>
- *   <li>Vertical gradients use {@code GuiGraphics.fillGradient} (same top-to-bottom vertex colour
- *       order as {@code DrawerHelper.drawGradientRect(..., horizontal=false)}). Stock
- *       {@code fillGradient} has no horizontal variant, so left/right gradients are emitted as
+ *   <li>QUAD_IN_OUT easing is the same float expression reproduced in {@link #ease(GuiEasing, float)};
+ *       inputs are not re-clamped here, callers keep their existing {@code Mth.clamp}.</li>
+ *   <li>Color mixing linearly interpolates straight RGBA channels in sRGB byte space with
+ *       {@code start + t * (end - start)}; {@link #mix} keeps that raw float result and
+ *       {@link #toArgb} packs channels with {@code (int)(c * 255)} truncation and an upper clamp.</li>
+ *   <li>Solid rectangles and an <em>outside</em> 1px border use integer footprints:
+ *       {@link #fillRect} and {@link #strokeRect} reproduce them with {@code GuiGraphics.fill}.</li>
+ *   <li>Vertical gradients use {@code GuiGraphics.fillGradient} (top-to-bottom vertex colour order).
+ *       Stock {@code fillGradient} has no horizontal variant, so left/right gradients are emitted as
  *       one-logical-pixel columns with the vertex interpolation sampled at each pixel centre.</li>
  * </ul>
  *
  * <p>The object is a per-screen, render-thread scratch adapter: call {@link #bind(GuiGraphics)}
  * with the {@code GuiGraphics} of the current frame before any drawing operation. Pure operations
  * ({@link #ease}, {@link #mix}, {@link #over}, {@link #argb}, {@link #toArgb}) never need a binding.
- * {@link #over} is straight-alpha Porter-Duff source-over in the same sRGB space (the port's
+ * {@link #over} is straight-alpha Porter-Duff source-over in the same sRGB space (the paint layer's
  * compositing helper; the shipped screens keep using native {@code GuiGraphics} alpha blending).</p>
  */
 public final class VanillaGuiPaint implements GuiPaint, GuiPaintService {
@@ -65,7 +58,7 @@ public final class VanillaGuiPaint implements GuiPaint, GuiPaintService {
         return g;
     }
 
-    // ── colour conversion (oracle: LDLib ColorUtils.alpha/red/green/blue/color) ──
+    // ── colour conversion (channel extraction / packing for GUI colours) ──
 
     /** Converts packed ARGB to raw channels in [0,1] (byte / 255f, identical to ColorUtils). */
     public static GuiColor argb(int argb) {
@@ -100,7 +93,7 @@ public final class VanillaGuiPaint implements GuiPaint, GuiPaintService {
 
     // ── pure numerics ──
 
-    /** Exact LDLib / LDLib2 QUAD_IN_OUT float arithmetic (see oracle-extracted samples in tests). */
+    /** Exact QUAD_IN_OUT float arithmetic for the GUI easing, matching the profile-defined operation order. */
     public static float easeQuadInOut(float t) {
         float x = t / 0.5f;
         if (x < 1.0f) {
@@ -255,8 +248,8 @@ public final class VanillaGuiPaint implements GuiPaint, GuiPaintService {
     }
 
     /**
-     * Outside border footprint of LDLib {@code DrawerHelper.drawBorder} / LDLib2
-     * {@code ColorBorderTexture(border, colour)} with an integer pixel thickness.
+     * Outside border footprint for an integer pixel thickness: only the border pixels outside the
+     * filled rectangle are painted.
      */
     public void strokeRect(GuiRect rect, float thickness, int argb) {
         Objects.requireNonNull(rect, "rect");
@@ -301,7 +294,7 @@ public final class VanillaGuiPaint implements GuiPaint, GuiPaintService {
 
     // ── raster helpers ──
 
-    /** LDLib's float-to-int coordinate cast (f2i truncates toward zero); real call sites use integers. */
+    /** Float-to-int coordinate cast for GUI geometry (f2i truncates toward zero); real call sites use integers. */
     private static int pixels(float coordinate) {
         return (int) coordinate;
     }

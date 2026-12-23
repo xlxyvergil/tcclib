@@ -3,8 +3,8 @@ package com.xlxyvergil.tcclib.client.fx.api;
 import java.util.Objects;
 
 /**
- * Attached-trail lifetime rule. The oracle decides whether a trail uses a fixed configured time or
- * a fraction of its owning particle's lifetime; when the supplier override is verified true, the
+ * Attached-trail lifetime rule. The profile decides whether a trail uses a fixed configured time or
+ * a fraction of its owning particle's lifetime; when the supplier override is enabled, the
  * fraction wins over configured time (for example the hypothesized .85*life versus time=12 must be
  * measured, not chosen here).
  */

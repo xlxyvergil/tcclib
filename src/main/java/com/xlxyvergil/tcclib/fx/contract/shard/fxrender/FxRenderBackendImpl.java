@@ -91,7 +91,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
     private int chainWidth = -1, chainHeight = -1, chainDepthTex = -1;
     private int chainMips = -1;
     private boolean chainHdr;
-    // C3b legacy-only calibrated per-emitter chain (RGBA8 mask + three RGBA8 H/V blur stages).
+    // Legacy-only per-emitter Bloom chain (RGBA8 mask + three RGBA8 H/V blur stages).
     private LegacyBloomChain legacyChain;
     private int legacyWidth = -1, legacyHeight = -1, legacyDepthTex = -1;
 
@@ -273,7 +273,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
         programs.put("blur", FxGlProgram.compile("fx_blur", fsV, resource(FxOwnAssets.BLUR_FRAG), FULLSCREEN_ATTRIBS));
         programs.put("up", FxGlProgram.compile("fx_upsample", fsV, resource(FxOwnAssets.UPSAMPLE_FRAG), FULLSCREEN_ATTRIBS));
         programs.put("composite", FxGlProgram.compile("fx_composite", fsV, resource(FxOwnAssets.COMPOSITE_FRAG), FULLSCREEN_ATTRIBS));
-        // Legacy 1.20.1 per-emitter calibration (own shaders); never invoked by GLOBAL_POST.
+        // Legacy 1.20.1 per-emitter pipeline (own shaders); never invoked by GLOBAL_POST.
         programs.put("peBlur", FxGlProgram.compile("fx_per_emitter_blur", fsV, resource(FxOwnAssets.PER_EMITTER_BLUR_FRAG), FULLSCREEN_ATTRIBS));
         programs.put("peResolve", FxGlProgram.compile("fx_per_emitter_resolve", fsV, resource(FxOwnAssets.PER_EMITTER_RESOLVE_FRAG), FULLSCREEN_ATTRIBS));
     }
@@ -327,7 +327,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
             // key is "<namespace>:<path>" (e.g. tcclib:fx/glow_soft); the classpath resource is
             // /assets/<namespace>/textures/<path>.png. The earlier key.replace(':','/') form doubled
             // the path and produced /assets/tcclib/fx/glow_soft/textures/fx/glow_soft.png, so every
-            // own texture failed to load on the real 1.20.1 client (C2 GPU calibration, 2026-12-23).
+            // Own texture failed to load on the 1.20.1 client; keep this guard.
             int colon = key.indexOf(':');
             String path = "/assets/" + key.substring(0, colon) + "/textures/" + key.substring(colon + 1) + ".png";
             try (InputStream in = FxOwnAssets.class.getResourceAsStream(path)) {
@@ -509,7 +509,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
             return;
         }
         if (perEmitter) {
-            // C3b legacy calibration: the real Photon 1.1.17 PER_EMITTER chain is not the generic
+            // legacy profile: the 1.20.1 runtime PER_EMITTER chain is not the generic
             // 5-mip tent-accumulation below. Keep that generic chain byte-for-byte for GLOBAL_POST
             // (modern 1.21.1) only; legacy uses its own RGBA8 three-stage + resolve implementation.
             renderLegacyPerEmitterBloom(geometry, context, target, settings, width, height, mainColorTex, mainDepthTex);
@@ -551,7 +551,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
         BloomChain c = chain;
         // ---- independent emission mask: cleared every frame, written ONLY by our own VFX geometry.
         // It shares the main scene depth texture (verified on the vanilla main RenderTarget); this
-        // is not an assertion about unverified shader-pack/Fabulous depth attachments.
+        // does not assume anything about shader-pack/Fabulous depth attachments.
         GlStateManager._glBindFramebuffer(FxGl.FRAMEBUFFER, c.maskFbo);
         RenderSystem.viewport(0, 0, width, height);
         RenderSystem.colorMask(true, true, true, true);
@@ -644,11 +644,10 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
         }
     }
 
-    // ------------------------------------------------------------------ legacy per-emitter calibration
+    // ------------------------------------------------------------------ legacy per-emitter profile
 
     /**
-     * C3b calibrated 1.20.1 legacy (PER_EMITTER) Bloom. Observed real Photon 1.1.17 behaviour, and
-     * therefore what this branch implements instead of the generic mip chain:
+     * 1.20.1 legacy (PER_EMITTER) Bloom implemented by this branch instead of the generic mip chain:
      * <ol>
      *   <li>Emission mask: only layers whose own binding is enabled are redrawn, still depth-tested
      *       against the main target's depth texture. RGB accumulates premultiplied emission
@@ -714,7 +713,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
         }
         RenderSystem.depthMask(true);
 
-        // ---- 2. three calibrated separable-Gaussian stages on RGBA8 targets
+        // ---- 2. three separable-Gaussian stages on RGBA8 targets
         RenderSystem.disableBlend();
         RenderSystem.disableDepthTest();
         RenderSystem.disableCull();
@@ -1104,9 +1103,9 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
     // ------------------------------------------------------------------ offscreen target chain
 
     /**
-     * C3b legacy-only RGBA8 targets: one full-resolution emission mask sharing the main depth
+     * legacy-only RGBA8 targets: one full-resolution emission mask sharing the main depth
      * texture, plus one horizontal scratch and one finished colour target for each of the three
-     * calibrated blur stages. No HDR formats, no extra mip levels, no tent accumulation target.
+     * blur profile stages. No HDR formats, no extra mip levels, no tent accumulation target.
      */
     private static final class LegacyBloomChain {
         int maskFbo, maskTex;

@@ -10,10 +10,10 @@ import java.util.Objects;
  * birth from the particle's isolated stream and stored with the particle.
  *
  * <p>Scalar size/startRotation scope (R2 mapping check): every enabled formal definition in both
- * versions, and every archived candidate resource, authors startSize x=y=z (uniform). All enabled
- * candidates author startRotation x=y=z=0; the only non-zero z-roll/random initial rotation and
+ * versions, and every built-in resource definitions, authors startSize x=y=z (uniform). All enabled
+ * definitions author startRotation x=y=z=0; the only non-zero z-roll/random initial rotation and
  * rotationOverLifetime in source belongs to disabled sigil_glow, which is not implemented. A scalar
- * FxNumber/float therefore covers the enabled used set; C must reject a non-uniform exported vector
+ * FxNumber/float therefore covers the enabled used set; implementations must reject a non-uniform exported vector
  * instead of silently dropping axes and request an API extension if a real enabled resource needs it.
  */
 public record FxParticleBirth(FxSpawnShapeSpec positionShape, FxSpawnShapeSpec directionShape,

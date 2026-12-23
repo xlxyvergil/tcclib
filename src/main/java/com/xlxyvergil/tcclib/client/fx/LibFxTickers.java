@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
  * 客户端 ticker / 卸载钩子的唯一入口 —— common 侧（方块 / 方块实体）只在
  * {@code level.isClientSide} 分支内引用本类（JVM 惰性解析：服务端不执行该分支
  * 就不会加载本类），卸载钩子另经 {@code DistExecutor.unsafeRunWhenOn} 双保险，
- * 专用服务器永远不会静态触达 Photon 客户端类。
+ * 专用服务器永远不会静态触达 runtime 客户端类。
  *
  * <p>自转方向与 BER 注册逐字一致：裂罅 -1.0F、泰辛 +1.0F
  * （见 {@code LibWorkbenchClient.onRegisterRenderers}）。</p>

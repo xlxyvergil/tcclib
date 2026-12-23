@@ -5,13 +5,13 @@ import com.xlxyvergil.tcclib.client.fx.api.FxTrailSpec;
 import com.xlxyvergil.tcclib.fx.contract.shard.fxmath.FxMath;
 
 /**
- * Historical attached-trail state of one ratio-selected particle. The raw history ring is sampled
+ * Attached-trail state of one ratio-selected particle. The raw history ring is sampled
  * on simulation ticks only (oldest index 0 to newest index size-1). Widths and final point colors
  * are recomputed from the recorded history at simulated ticks and stored; frame capture only reads
  * them (linear display interpolation between the previous and current stored colors), never mutates
  * history, ages or random streams.
  *
- * <p>Verified real-jar rules (Photon 1.1.17 TrailParticle/TrailsSetting, see C1-KERNEL-HANDOFF.md):
+ * <p>Ribbon rules of the runtime profiles:
  * per tick every existing point loses 1 tick of life and expires at <=0; while the parent is not
  * removed a new head point is appended when the history is empty or the head moved at least
  * minVertexDistance; normalized position is index/(count-1) (0 when a single point exists); point
@@ -41,7 +41,7 @@ final class FxRibbon {
     // these raw per-point colors in TailArray.colorR/G/B/A (white for Riven) and multiplies them at
     // render time by TrailParticle.getRealColor(partialTicks), whose colorMultiplier lambda reads the
     // live parent TileParticle.getRealColor(partialTicks) when inheritParticleColor=true. They are
-    // never baked with a parent color; see C3B-TRAIL-PHASE-HANDOFF.md.
+    // never baked with a parent color.
     float[] rawFacR = new float[8], rawFacG = new float[8], rawFacB = new float[8], rawFacA = new float[8];
     float[] width = new float[8];
     boolean removed;

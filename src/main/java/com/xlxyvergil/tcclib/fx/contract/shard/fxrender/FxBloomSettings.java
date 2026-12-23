@@ -14,10 +14,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Parsed, CPU-testable render parameters of a frozen {@link FxBloomProfile}. The profile carries
- * raw oracle values as {@code FxNumber}s; the backend only understands constant numbers under the
- * documented keys below. Missing keys use the documented backend defaults, which are CANDIDATE
- * values until calibrated against the real baseline (never a claim of visual equality).
+ * Parsed, CPU-testable render parameters of a {@link FxBloomProfile}. The profile carries
+ * raw profile values as {@code FxNumber}s; the backend only understands constant numbers under the
+ * documented keys below. Missing keys use the documented backend defaults.
  *
  * <p>Keys: {@code strength} (default 1.0), {@code threshold} (0.0), {@code softKnee} (0.5),
  * {@code radius} (1.0, blur spread multiplier), {@code exposure} (1.0, applied before threshold),

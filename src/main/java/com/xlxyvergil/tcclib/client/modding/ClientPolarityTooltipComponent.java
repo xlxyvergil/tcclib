@@ -15,7 +15,7 @@ import java.util.Objects;
  */
 public final class ClientPolarityTooltipComponent implements ClientTooltipComponent {
 
-    /** 图标边长＝行高（10×10，PLAN 9.5）。 */
+    /** 图标边长＝行高（10×10）。 */
     private static final int ROW_HEIGHT = PolarityIconRenderer.TOOLTIP_SIZE;
     /** 图标与右侧文案的间距。 */
     private static final int ICON_TEXT_GAP = 2;

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Immutable output of one CPU geometry pass over a frozen {@code FxFrameSnapshot}. Batches are
+ * Immutable output of one CPU geometry pass over a {@code FxFrameSnapshot}. Batches are
  * already ordered for drawing: opaque batches first in stable first-seen order, then transparent
  * (ALPHA / ADDITIVE kept as distinct materials) sorted back-to-front by their farthest vertex
  * distance from the camera. The geometry pass never stores anything back into simulation state.

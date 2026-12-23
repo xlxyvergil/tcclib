@@ -7,8 +7,8 @@ import java.util.Objects;
 
 /**
  * Named global post-process channel. {@code parameters} carries only values established by the
- * per-version oracle (threshold, exposure, radius, weights, formats, pass order, etc.); no numeric
- * key or default is fabricated by the API skeleton.
+ * per-version profile (threshold, exposure, radius, weights, formats, pass order, etc.); no numeric
+ * key or default is fabricated by the API contract.
  */
 public record FxBloomChannel(String id, boolean enabled, FxColor tint, Map<String, FxNumber> parameters) {
 

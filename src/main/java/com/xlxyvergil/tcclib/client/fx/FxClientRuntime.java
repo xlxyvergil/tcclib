@@ -367,7 +367,7 @@ public final class FxClientRuntime {
         @Override public FxRuntimeStats stats() { return delegate.stats(); }
     }
 
-    /** World->view from real Camera look/up/left + eye (C2-GPU verified scheme, column-major). */
+    /** World-to-view matrix from the Camera look/up/left vectors and eye position (column-major). */
     private static float[] cameraViewMatrix(Camera camera) {
         Vector3f l = camera.getLeftVector();
         Vector3f u = camera.getUpVector();

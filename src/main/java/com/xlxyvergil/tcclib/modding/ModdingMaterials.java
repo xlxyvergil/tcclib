@@ -7,7 +7,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * TCC 改装材料的统一统计/扣除口径（PLAN 4 / 6.3；服务端权威，客户端可复用同一统计做按钮可用态）。
+ * TCC 改装材料的统一统计/扣除口径（服务端权威，客户端可复用同一统计做按钮可用态）。
  *
  * <p>只认玩家主背包 + 快捷栏的 {@code Inventory.items}（固定 36 格：0..8 快捷栏、9..35 主背包），
  * 即使传入的列表更长也只检查前 {@value #MAIN_INVENTORY_SLOTS} 格；不数盔甲、副手数组、光标携带物、

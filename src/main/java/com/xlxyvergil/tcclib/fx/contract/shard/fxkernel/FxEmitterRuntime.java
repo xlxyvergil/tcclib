@@ -16,12 +16,12 @@ import java.util.ArrayList;
  * Emitter component runtime: bounded per-emitter emission according to the registered timing
  * profile, particle spawning and residual ownership.
  *
- * <p>Legacy (Photon 1.1.17) rules verified against real EmissionSetting samples (kernel-emission-legacy.tsv):
+ * <p>Emission rules of the 1.20.1 legacy profile:
  * count = (int)rate plus one when frac&gt;0 and age % (int)(1/frac) == 0 (Exacting); Random mode adds
  * one when nextFloat() &lt; frac. Bursts fire at age = startDelay + k*interval while
  * (cycles == 0 unlimited or k &lt; cycles); cycles=0 is unbounded, not zero repetitions. The
  * emitter clamps requested spawns to free slots (maxParticles minus live particles and trails) and
- * only then advances age/t (Emitter.update semantics verified from the real jar bytecode).</p>
+ * only then advances age/t.</p>
  */
 final class FxEmitterRuntime extends FxComponentBase {
 
@@ -218,7 +218,7 @@ final class FxEmitterRuntime extends FxComponentBase {
      * then burst triggers append offsetInSlice/totalDt fractions. Returns total particle count and
      * fills out in emission order (time-rate first, then bursts in authored order).
      */
-    /** Package-private for the real-jar fraction fixture; production callers use the dt=1 emitter tick. */
+    /** Package-private entry used by runtime-fraction checks; production callers use the dt=1 emitter tick. */
     int modernCollectBirthFractions(float dt, ArrayList<Float> out) {
         FxEmission em = spec.emission();
         if (!(dt > 0f)) return 0;
@@ -297,7 +297,7 @@ final class FxEmitterRuntime extends FxComponentBase {
     }
 
     private int modernEmitBurstTrigger(FxBurst burst, int duration, float fallbackT, float triggerAge, float offsetInSlice, float totalDt, ArrayList<Float> out) {
-        // FxBurst carries no probability field: every archived candidate has probability 1 (real draw still consumed).
+        // FxBurst carries no probability field: every legacy definition has probability 1 (real draw still consumed).
         if (emitterRandom.nextFloat() >= 1f) return 0;
         float triggerT = duration > 0 ? Math.max(0f, Math.min(1f, triggerAge / (float) duration)) : fallbackT;
         float u = randomKind(burst.count()) ? emitterRandom.nextFloat() : 0f;

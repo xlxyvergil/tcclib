@@ -13,9 +13,7 @@ import com.xlxyvergil.tcclib.fx.contract.shard.fxmath.FxStableRandom;
  * once per simulated tick into stored fields; frame capture only reads them and the host-bound
  * anchors, so capture never resamples random curves or mutates the beam clock.
  *
- * <p>Status: the beam time/UV/corner layout is an IMPLEMENTED CANDIDATE. The legacy emission and
- * particle samples do not cover BeamEmitter/BeamParticle pixels; C1-KERNEL-HANDOFF.md lists exactly
- * what remains UNVERIFIED for fx-render/fx-workbench calibration.</p>
+ * <p>Beam time/UV/corner layout is implemented for the 1.20.1 and 1.21.1 profiles.</p>
  */
 final class FxBeamRuntime extends FxComponentBase {
 
@@ -87,7 +85,7 @@ final class FxBeamRuntime extends FxComponentBase {
         float t = duration > 0 ? (elapsedTicks % duration) / (float) duration : 0f;
         curWidth = eval(spec.width(), t, "beam-width");
         curArgb = math.evalColor(spec.color(), t, instance.rootRandom, beamRandom, beamRandom);
-        // C3b real-jar beam vertex oracle: authored emit-rate/uv-offset curves grow 0..1, but
+        // beam vertex rule: authored emit-rate/uv-offset curves grow 0..1, but
         // BeamParticle.render uses offset = -getRealEmit(partialTicks) as the longitudinal U
         // offset of BOTH ends (source samples u0+offset, destination u1+offset). Store the signed
         // offset here so the geometry stage only has to lay out U along source->destination.

@@ -364,7 +364,7 @@ final class SceneImpl implements FxScene {
                     float[] prev = p.previousWorldPosition();
                     // Real legacy TileParticle.getRealSize(partial)/getRealColor(partial) interpolate the
                     // stored origin (previous state) to the current state. partial=0 is the origin, 0.5 the
-                    // midpoint and 1 the current state (C3b trail-phase oracle TILE_PARTIAL rows). Modern
+                    // midpoint and 1 the current state (trail-phase profile TILE_PARTIAL rows). Modern
                     // frame exposure is intentionally unchanged.
                     float shownSize = p.sizeX;
                     float shownR = p.r, shownG = p.g, shownB = p.b, shownA = p.a;

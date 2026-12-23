@@ -20,17 +20,16 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import org.joml.Matrix4f;
 
 /**
- * 方块上方悬浮自旋的核心立方体 + 环绕能量卫星（光柱/能量流改由 Photon 承担）。
+ * 方块上方悬浮自旋的核心立方体 + 环绕能量卫星（光柱/能量流由自有效果运行时承担）。
  *
  * <p>核心本体：两个对角顶点分别朝上、朝下，绕竖直对角轴自转，并随时间轻微上下浮动。
  * 泰辛台用淡蓝动画贴图，裂罅台用淡红动画贴图（{@code .png.mcmeta} 逐帧脉动）。</p>
  *
  * <p>环绕卫星：三颗小立方体沿轨道绕核心公转，各自反向自转，颜色与主题一致。
- * 轨道公式抽到 {@link WorkbenchCoreMath}。旧的手绘光柱 {@code drawPillarQuad} 已删除。
- * 立方体层用 {@code entityTranslucent}（写深度、背面不剔除），避免加色混合闪白 /
+ * 轨道公式抽到 {@link WorkbenchCoreMath}。 * 立方体层用 {@code entityTranslucent}（写深度、背面不剔除），避免加色混合闪白 /
  * 多层 alpha 遮挡错乱的老问题。</p>
  *
- * <p>几何细线环（取代旧粒子光刃环 / 卫星拖尾）：泰辛主环（半径 0.52）+ 两台的
+ * <p>几何细线环：泰辛主环（半径 0.52）+ 两台的
  * 卫星轨道路线环（半径 {@link WorkbenchCoreMath#ORBIT_RADIUS}），用
  * {@link RenderType#lines()} 画 ~1px 细线圆，高度 = coreY 随核心 bob 逐帧同步，
  * 卫星立方体骑在路线环上；alpha 缓慢呼吸 + 一段沿环滑动的高亮短弧（与卫星同角速度），
@@ -112,7 +111,7 @@ public class SpinningCoreRenderer<T extends BlockEntity> implements BlockEntityR
         int themeG = riven ? 110 : 200;
         int themeB = riven ? 90 : 255;
 
-        // 光柱已改由 Photon 承担（client.fx.WorkbenchPhotonEffects），手绘 drawPillarQuad 删除。
+        // 光柱由自有效果运行时承担（client.fx.WorkbenchFxEffects）。
 
         // ── 核心本体 ──
         pose.pushPose();

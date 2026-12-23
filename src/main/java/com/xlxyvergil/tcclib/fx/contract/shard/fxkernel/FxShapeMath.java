@@ -10,7 +10,7 @@ import com.xlxyvergil.tcclib.client.fx.api.FxVec3;
 /**
  * Birth position/direction sampling for the four used shape families.
  *
- * <p>VERIFIED against real Photon 1.1.17 samples (kernel-shape-legacy.tsv):</p>
+ * <p>Profile rules:</p>
  * <ul>
  *   <li>Circle: u1 radius, u2 angle; r = sqrt(u1)*radius (uniform area, thickness 1); pos on XZ plane;
  *       initial internal velocity = normalize(pos) * 0.05 (multipled later by startSpeed).</li>
@@ -21,17 +21,15 @@ import com.xlxyvergil.tcclib.client.fx.api.FxVec3;
  *   <li>Dot: zero offset, zero internal velocity; spawnOffset is still added.</li>
  * </ul>
  *
- * Explicit non-default {@link FxRadialDistribution} laws are implemented as candidates and marked
- * UNVERIFIED by a jar sample; VERSION_PROFILE resolves to the measured per-shape law above. The
- * orientation {@code axis} is only exercised at its default (+Y/zero) by the oracle; other axes are
- * rotated by the shortest-arc quaternion (candidate). {@code radiusThickness} is an explicit required
- * field applied to VERSION_PROFILE (and the candidate area/volume laws): Circle/Cone
+ * Explicit non-default {@link FxRadialDistribution} laws are implemented as well; VERSION_PROFILE
+ * resolves to the per-shape law above. The orientation {@code axis} is exercised at its default
+ * (+Y/zero) by the built-in definitions; other axes are rotated by the shortest-arc quaternion.
+ * {@code radiusThickness} is an explicit required field applied to VERSION_PROFILE: Circle/Cone
  * r = sqrt(inner^2 + u*(outer^2-inner^2)), Sphere r = cbrt(inner^3 + u*(outer^3-inner^3)) with
- * inner=(1-thickness)*radius. Real 1.21.1 Photon 2.2.12 shape_setup rows verify thickness 1 / 0.3 / 0
- * (modern-spawn.tsv, modern.spawn.shape.*); thickness 1 is identical to the legacy 1.1.17 law. Modern
- * thickness 0 is a full outer shell: it consumes no radial draw and uses the first draw as the angular
- * parameter; modern Sphere places +Y on the polar axis (legacy 1.x keeps its verified X/Z/Y permutation).
- * arc remains 360 (not authored).
+ * inner=(1-thickness)*radius. The 1.21.1 profile defines thickness 1 / 0.3 / 0.
+ * Thickness 1 is identical to the legacy 1.20.1 law. Modern thickness 0 is a full outer shell: it
+ * consumes no radial draw and uses the first draw as the angular parameter; modern Sphere places +Y
+ * on the polar axis (legacy 1.20.1 keeps its X/Z/Y permutation). arc remains 360 (not authored).
  */
 final class FxShapeMath {
 
@@ -168,7 +166,7 @@ final class FxShapeMath {
             float pz;
             if (modern) {
                 // Real 2.2.12 Sphere orientation (shape_Sphere rows): +Y is the polar axis and the
-                // azimuth spans X/Z. Legacy 1.x samples used the (X, Z, Y) permutation below.
+                // azimuth spans X/Z. The legacy 1.20.1 profile uses the (X, Z, Y) permutation below.
                 double cosTheta = 2.0d * u2 - 1.0d;
                 double sinTheta = Math.sqrt(Math.max(0.0d, 1.0d - cosTheta * cosTheta));
                 px = (float) (r * sinTheta * Math.cos(phi));

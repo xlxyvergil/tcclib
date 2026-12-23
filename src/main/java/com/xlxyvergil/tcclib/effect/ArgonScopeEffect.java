@@ -16,7 +16,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
  * 实际数值在施加时从 {@link LibEffectValues#value(String)} 读（两端同源：客户端登录后配置会被服务端整份覆盖），
  * 因此改配置后新施加的效果立即生效，不必重启。</p>
  *
- * <p>修饰符 UUID 沿用旧工程 tcc 的取值，保证已存档实体上的叠加结果不变——改了它，存档里的旧修饰符
+ * <p>修饰符 UUID 使用固定的兼容取值，保证已存档实体上的叠加结果不变——改了它，存档里的旧修饰符
  * 就不会被替换，而是和新修饰符叠加成双份。属性常量统一走本库 {@link AttributeHelper}，
  * 不再直接引用外部模组的属性注册表类。</p>
  */
@@ -25,7 +25,7 @@ public class ArgonScopeEffect extends MobEffect {
     /** 每级数值的编译期默认值（存档与平衡基线）；配置缺失或客户端未同步时回落到它。 */
     public static final double DEFAULT_VALUE_PER_LEVEL = 0.15D;
 
-    /** 修饰符 UUID：必须与旧工程一致，否则存档里的旧修饰符会叠加而不是被替换。 */
+    /** 修饰符 UUID：保持固定不变，否则存档里已存在的同名修饰符会叠加而不是被替换。 */
     public static final String MODIFIER_UUID = "a46002d7-028e-4b39-b90c-c7f949aee441";
 
     public ArgonScopeEffect() {
