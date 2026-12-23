@@ -152,7 +152,7 @@ dependencies {
         exclude group: 'org.joml', module: 'joml'
     }
 
-    // 0.4.0：工作台/祭坛 VFX 与两张工作台界面的绘制均由本库自有 fx/gui 实现提供，
+    // 0.3.1：工作台/祭坛 VFX 与两张工作台界面的绘制均由本库自有 fx/gui 实现提供，
     // 不再声明、内嵌或读取任何第三方 VFX/GUI 库。
 }
 
