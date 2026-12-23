@@ -65,9 +65,9 @@ import javax.annotation.Nullable;
 public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
     /**
-     * 固定大面板：所有页签共用 512×320，不随窗口缩放。该尺寸下改装页每页只显示一个生效模块：
-     * TCC（order 1）单模块盒 265×96，XLVB（order 2）62×18，均完整落在模块视口 265×158 内，
-     * 不需要缩小或纵向滚动。常见 640×360 及以上的 GUI 画布（1280×720@2、1920×1080@3）可原尺寸居中放下；
+     * 固定大面板：所有页签共用 512×320，不随窗口缩放。改装页按可用高度把生效模块依次装入同一页，
+     * 只有当前页放不下时才分页并显示上一页/下一页按钮；任何单模块都必须完整落在模块视口内，
+     * 不缩小、不纵向滚动。常见 640×360 及以上的 GUI 画布（1280×720@2、1920×1080@3）可原尺寸居中放下；
      * 画布更小时由 {@link #renderCanvasTooSmallNotice} 给出不裁切、不断连的明确提示。
      */
     private static final int FIXED_PANEL_W = 512;
@@ -1218,13 +1218,31 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         }
     }
 
-    /** 改装页右上角「<」按钮的 X（面板相对）；「>」在其右侧。 */
+    /** 库内置改装模块上方、与武器栏平行时的分页按钮 Y（面板相对）。 */
+    private int modPageButtonY() {
+        return WeaponModPanelFrame.CONTENT_TOP + WeaponModPanelFrame.WEAPON_SLOT_SIZE - MOD_PAGE_BTN_H;
+    }
+
+    /** 分页按钮锚定到第一页的库内置模块（order 最小者）右上缘；找不到时退回面板右上内边距。 */
+    private int modPageAnchorRight() {
+        WeaponModPanelPages pages = this.modPanelPages;
+        if (pages != null && !pages.isEmpty()) {
+            WeaponModPanelResolution firstPage = pages.page(0);
+            if (firstPage != null && !firstPage.moduleBoxes().isEmpty()) {
+                WeaponModPanelModuleBox box = firstPage.moduleBoxes().values().iterator().next();
+                return box.x() + box.width();
+            }
+        }
+        return this.panelW - PAD;
+    }
+
+    /** 内置模块上方「<」按钮的 X（面板相对）；「>」在其右侧。 */
     private int modPagePrevX() {
-        return this.panelW - PAD - MOD_PAGE_BTN_W * 2 - MOD_PAGE_BTN_GAP;
+        return this.modPageNextX() - MOD_PAGE_BTN_W - MOD_PAGE_BTN_GAP;
     }
 
     private int modPageNextX() {
-        return this.panelW - PAD - MOD_PAGE_BTN_W;
+        return this.modPageAnchorRight() - MOD_PAGE_BTN_W;
     }
 
     /** 按模块 order 循环切页：delta<0 上一页（首页→末页），delta>0 下一页（末页→首页）；单模块保持不动。 */
@@ -1245,44 +1263,43 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         }
     }
 
-    /** 命中右上角 < / >：左键切页并返回 true（单模块时消费点击但不动作）；未命中返回 false。 */
+    /** 仅多页时命中内置模块上方的 < / >：左键切页并返回 true；单页隐藏且不拦截点击。 */
     private boolean handleModPageArrowClick(double mouseX, double mouseY, int button) {
         if (button != 0 || this.tab != TeshinShopMenu.TAB_MOD
-                || this.modPanelPages == null || this.modPanelPages.isEmpty()) {
+                || this.modPanelPages == null || this.modPanelPages.pageCount() <= 1) {
             return false;
         }
-        if (this.inside(mouseX, mouseY, this.modPagePrevX(), TAB_TOP, MOD_PAGE_BTN_W, MOD_PAGE_BTN_H)) {
+        if (this.inside(mouseX, mouseY, this.modPagePrevX(), this.modPageButtonY(), MOD_PAGE_BTN_W, MOD_PAGE_BTN_H)) {
             this.cycleModModulePage(-1);
             return true;
         }
-        if (this.inside(mouseX, mouseY, this.modPageNextX(), TAB_TOP, MOD_PAGE_BTN_W, MOD_PAGE_BTN_H)) {
+        if (this.inside(mouseX, mouseY, this.modPageNextX(), this.modPageButtonY(), MOD_PAGE_BTN_W, MOD_PAGE_BTN_H)) {
             this.cycleModModulePage(1);
             return true;
         }
         return false;
     }
 
-    /** 在改装页右上角画 < / > 按钮：多模块时可见、可点、有悬停辉光/金色描边；单模块时灰显不动作。 */
+    /** 仅在模块装不进一页（pageCount > 1）时，于内置模块上方画可点的 < / > 按钮。 */
     private void renderModPageArrows(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         WeaponModPanelPages pages = this.modPanelPages;
-        if (this.tab != TeshinShopMenu.TAB_MOD || pages == null || pages.isEmpty()) {
+        if (this.tab != TeshinShopMenu.TAB_MOD || pages == null || pages.pageCount() <= 1) {
             this.modPagePrevHoverAnim = 0f;
             this.modPageNextHoverAnim = 0f;
             return;
         }
-        boolean multi = pages.pageCount() > 1;
         this.modPagePrevHoverAnim = this.renderModPageArrow(guiGraphics, mouseX, mouseY,
-                this.modPagePrevX(), "<", multi, this.modPagePrevHoverAnim);
+                this.modPagePrevX(), "<", true, this.modPagePrevHoverAnim);
         this.modPageNextHoverAnim = this.renderModPageArrow(guiGraphics, mouseX, mouseY,
-                this.modPageNextX(), ">", multi, this.modPageNextHoverAnim);
+                this.modPageNextX(), ">", true, this.modPageNextHoverAnim);
     }
 
     private float renderModPageArrow(GuiGraphics guiGraphics, int mouseX, int mouseY, int x, String symbol,
                                      boolean enabled, float anim) {
-        boolean hovered = enabled && this.inside(mouseX, mouseY, x, TAB_TOP, MOD_PAGE_BTN_W, MOD_PAGE_BTN_H);
+        boolean hovered = enabled && this.inside(mouseX, mouseY, x, this.modPageButtonY(), MOD_PAGE_BTN_W, MOD_PAGE_BTN_H);
         anim = approach(anim, hovered ? 1f : 0f);
         int ax = this.leftPos + x;
-        int ay = this.topPos + TAB_TOP;
+        int ay = this.topPos + this.modPageButtonY();
         if (enabled) {
             this.drawGlow(guiGraphics, ax, ay, MOD_PAGE_BTN_W, MOD_PAGE_BTN_H, COLOR_ENERGY_BLUE, anim);
         }
@@ -2514,28 +2531,20 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         }
     }
 
-    /**
-     * 改装页右上角 < / > 的悬停提示（TOOLTIP_Z）。多模块时说明上一页/下一页与边界循环；
-     * 单模块时说明只有一页（按钮仍可见但灰显不动作）。命中箭头返回 true。
-     */
+    /** 仅在多页且命中内置模块上方的 < / > 时显示上一页/下一页与边界循环提示。 */
     private boolean renderModPageArrowTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         WeaponModPanelPages pages = this.modPanelPages;
-        if (this.tab != TeshinShopMenu.TAB_MOD || pages == null || pages.isEmpty()) {
+        if (this.tab != TeshinShopMenu.TAB_MOD || pages == null || pages.pageCount() <= 1) {
             return false;
         }
-        boolean prev = this.inside(mouseX, mouseY, this.modPagePrevX(), TAB_TOP, MOD_PAGE_BTN_W, MOD_PAGE_BTN_H);
-        boolean next = this.inside(mouseX, mouseY, this.modPageNextX(), TAB_TOP, MOD_PAGE_BTN_W, MOD_PAGE_BTN_H);
+        boolean prev = this.inside(mouseX, mouseY, this.modPagePrevX(), this.modPageButtonY(), MOD_PAGE_BTN_W, MOD_PAGE_BTN_H);
+        boolean next = this.inside(mouseX, mouseY, this.modPageNextX(), this.modPageButtonY(), MOD_PAGE_BTN_W, MOD_PAGE_BTN_H);
         if (!prev && !next) {
             return false;
         }
-        List<Component> tips;
-        if (pages.pageCount() <= 1) {
-            tips = List.of(Component.translatable("tcclib.shop.mod.page_single"));
-        } else {
-            String key = prev ? "tcclib.shop.mod.page_prev" : "tcclib.shop.mod.page_next";
-            tips = List.of(Component.translatable(key),
-                    Component.translatable(key + ".tip").withStyle(ChatFormatting.GRAY));
-        }
+        String key = prev ? "tcclib.shop.mod.page_prev" : "tcclib.shop.mod.page_next";
+        List<Component> tips = List.of(Component.translatable(key),
+                Component.translatable(key + ".tip").withStyle(ChatFormatting.GRAY));
         guiGraphics.flush();
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(0.0D, 0.0D, TOOLTIP_Z);

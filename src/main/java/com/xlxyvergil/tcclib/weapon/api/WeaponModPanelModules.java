@@ -379,7 +379,7 @@ public final class WeaponModPanelModules {
     }
 
     /**
-     * 按模块序号解析「每个生效模块独占一页」的分页结果。每页只含当前页模块的盒子、布局与槽位；
+     * 按模块序号将生效模块自上而下装入可用高度，只有当前页放不下时才分页。每页只含当前页模块的盒子、布局与槽位；
      * 其它模块在该页既不生效也不占坐标。与 {@link #resolve(WeaponModPanelFrame)} 一样严格校验尺寸/布局/
      * 越权/托盘；分页模式额外要求<b>每个单模块完整落在固定视口内</b>——高度超出时立即抛出带模块 id、
      * 声明尺寸、视口与框架诊断的 {@link IllegalStateException}，绝不缩小、不滚动。
@@ -414,6 +414,8 @@ public final class WeaponModPanelModules {
             throw new IllegalStateException("[TCCLib] 面板过小，右侧模块区为 " + regionW + "x" + regionH);
         }
         List<PagedModule> paged = new ArrayList<>();
+        List<List<PagedModule>> pageModules = new ArrayList<>();
+        List<PagedModule> currentPage = null;
         List<PagedTray> trays = new ArrayList<>();
         for (WeaponModPanelModule module : registered) {
             if (!ownsAny(module, owners)) {
@@ -452,10 +454,24 @@ public final class WeaponModPanelModules {
                         + "请增大固定面板或减小模块声明尺寸");
             }
             int boxX = frame.inventoryCenterX() - size.width() / 2;
+            // 模块在页内自上而下紧密排布；当前页剩余高度不足时才另起一页。
+            // 这样只有模块确实放不下时才产生分页，而不是每个模块都占一整页。
             int boxY = regionY;
+            if (currentPage != null && !currentPage.isEmpty()) {
+                PagedModule last = currentPage.get(currentPage.size() - 1);
+                boxY = last.box().y() + last.box().height() + MODULE_GAP;
+                if (boxY + size.height() > regionY + regionH) {
+                    currentPage = null;
+                    boxY = regionY;
+                }
+            }
             if (boxX < 0 || boxX + size.width() > frame.panelW()) {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 的模块盒 " + boxX + ".."
                         + (boxX + size.width()) + " 超出面板左右边界 0.." + frame.panelW());
+            }
+            if (currentPage == null) {
+                currentPage = new ArrayList<>();
+                pageModules.add(currentPage);
             }
             WeaponModPanelModuleBox box = new WeaponModPanelModuleBox(boxX, boxY, size.width(), size.height());
 
@@ -487,7 +503,9 @@ public final class WeaponModPanelModules {
                 requireTrayInside(who, box, tray);
                 trays.add(new PagedTray(tray, new Origin(boxX, boxY), id));
             }
-            paged.add(new PagedModule(module, id, layout, box));
+            PagedModule pagedModule = new PagedModule(module, id, layout, box);
+            currentPage.add(pagedModule);
+            paged.add(pagedModule);
         }
         if (paged.isEmpty()) {
             throw new IllegalStateException("[TCCLib] 没有任何面板模块认领当前已注册槽组");
@@ -522,12 +540,12 @@ public final class WeaponModPanelModules {
             }
         }
 
-        // ④ 构造每页的独立解析：只填本页模块认领的槽位与本页托盘里的未认领槽位，其余保持 HIDDEN。
+        // ④ 构造每页的解析：同页可同时激活多个模块，只填本页模块认领的槽位与本页托盘里的未认领槽位，其余保持 HIDDEN。
         int weaponX = frame.weaponX();
         int weaponY = frame.weaponY();
-        List<ResourceLocation> pageIds = new ArrayList<>(paged.size());
+        List<ResourceLocation> pageIds = new ArrayList<>(pageModules.size());
         Map<ResourceLocation, WeaponModPanelResolution> pages = new LinkedHashMap<>();
-        for (PagedModule pm : paged) {
+        for (List<PagedModule> modulesOnPage : pageModules) {
             int[] slotX = new int[total];
             int[] slotY = new int[total];
             java.util.Arrays.fill(slotX, WeaponModPanelResolution.HIDDEN_COORD);
@@ -535,40 +553,44 @@ public final class WeaponModPanelModules {
             boolean[] moduleOwned = new boolean[total];
             WeaponModPanelModule[] ordinalOwners = new WeaponModPanelModule[total];
             Set<ResourceLocation> ownedGroups = new LinkedHashSet<>();
-            for (WeaponModSlotGroup group : groups) {
-                if (owners.get(group.id()) != pm.module()) {
-                    continue;
+            Map<ResourceLocation, WeaponModPanelLayout> applied = new LinkedHashMap<>();
+            Map<ResourceLocation, WeaponModPanelModuleBox> boxes = new LinkedHashMap<>();
+            int contentHeight = 0;
+            for (PagedModule pm : modulesOnPage) {
+                applied.put(pm.id(), pm.layout());
+                boxes.put(pm.id(), pm.box());
+                contentHeight = Math.max(contentHeight, pm.box().y() + pm.box().height() - regionY);
+                for (WeaponModSlotGroup group : groups) {
+                    if (owners.get(group.id()) != pm.module()) {
+                        continue;
+                    }
+                    int[] xs = pm.layout().slotX(group.id());
+                    int[] ys = pm.layout().slotY(group.id());
+                    for (int index = 0; index < group.count(); index++) {
+                        int ordinal = WeaponModSlots.ordinalOf(group.id(), index);
+                        if (ordinal >= 0 && ordinal < total) {
+                            slotX[ordinal] = pm.box().x() + xs[index];
+                            slotY[ordinal] = pm.box().y() + ys[index];
+                            moduleOwned[ordinal] = true;
+                            ordinalOwners[ordinal] = pm.module();
+                        }
+                    }
+                    ownedGroups.add(group.id());
                 }
-                int[] xs = pm.layout().slotX(group.id());
-                int[] ys = pm.layout().slotY(group.id());
-                for (int index = 0; index < group.count(); index++) {
-                    int ordinal = WeaponModSlots.ordinalOf(group.id(), index);
-                    if (ordinal >= 0 && ordinal < total) {
-                        slotX[ordinal] = pm.box().x() + xs[index];
-                        slotY[ordinal] = pm.box().y() + ys[index];
-                        moduleOwned[ordinal] = true;
-                        ordinalOwners[ordinal] = pm.module();
+                for (int ordinal = 0; ordinal < total; ordinal++) {
+                    if (pm.id().equals(unclaimedPage[ordinal])) {
+                        slotX[ordinal] = unclaimedX[ordinal];
+                        slotY[ordinal] = unclaimedY[ordinal];
                     }
                 }
-                ownedGroups.add(group.id());
             }
-            for (int ordinal = 0; ordinal < total; ordinal++) {
-                if (pm.id().equals(unclaimedPage[ordinal])) {
-                    slotX[ordinal] = unclaimedX[ordinal];
-                    slotY[ordinal] = unclaimedY[ordinal];
-                }
-            }
-            Map<ResourceLocation, WeaponModPanelLayout> applied = new LinkedHashMap<>();
-            applied.put(pm.id(), pm.layout());
-            Map<ResourceLocation, WeaponModPanelModuleBox> boxes = new LinkedHashMap<>();
-            boxes.put(pm.id(), pm.box());
-            int contentHeight = pm.box().y() + pm.box().height() - regionY;
             WeaponModPanelResolution page = new WeaponModPanelResolution(frame, weaponX, weaponY,
                     frame.statsX(), frame.statsY(), frame.statsW(), frame.statsH(),
                     slotX, slotY, true, moduleOwned, ordinalOwners, ownedGroups, applied, boxes,
                     contentHeight, 0, 0);
-            pageIds.add(pm.id());
-            pages.put(pm.id(), page);
+            ResourceLocation pageKey = modulesOnPage.get(0).id();
+            pageIds.add(pageKey);
+            pages.put(pageKey, page);
         }
         return new WeaponModPanelPages(frame, pageIds, pages);
     }

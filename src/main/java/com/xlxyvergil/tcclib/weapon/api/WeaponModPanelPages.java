@@ -10,10 +10,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 改装页「每个生效模块独占一页」的只读分页结果（由 {@link WeaponModPanelModules#resolvePages(WeaponModPanelFrame)} 生成）。
+ * 改装页按可用高度装填模块后的只读分页结果（由 {@link WeaponModPanelModules#resolvePages(WeaponModPanelFrame)} 生成）。
  *
- * <p>页序与 {@link WeaponModPanelModules#registered()} 的唯一序号升序一致。每一页是一个独立的
- * {@link WeaponModPanelResolution}：只包含该页模块的盒子、布局与槽位；其它模块在该页里既未生效也不占坐标，
+ * <p>页序与 {@link WeaponModPanelModules#registered()} 的唯一序号升序一致；同页按高度可同时放多个模块，
+ * 只有当前页剩余空间不足时才开新页。每一页是一个独立的 {@link WeaponModPanelResolution}：
+ * 只包含该页模块的盒子、布局与槽位；其它页模块在该页里既不生效也不占坐标，
  * 因此库的绘制与输入派发天然只命中当前页模块。单模块超出固定视口时解析直接抛
  * {@link IllegalStateException}，不会偷偷缩小或暴露滚动。</p>
  *
@@ -39,7 +40,7 @@ public final class WeaponModPanelPages {
         return this.frame;
     }
 
-    /** 生效模块页数（至少 1；没有生效模块时解析已抛异常）。 */
+    /** 页数（至少 1；全部模块能放进一页时为 1，此时界面不显示分页按钮）。 */
     public int pageCount() {
         return this.moduleIds.size();
     }
@@ -49,7 +50,7 @@ public final class WeaponModPanelPages {
         return this.moduleIds.isEmpty();
     }
 
-    /** 各页模块 id，按唯一序号升序（不可变）。 */
+    /** 每页首个生效模块 id（按页序；不可变），用于稳定标识一页。 */
     public List<ResourceLocation> moduleIds() {
         return this.moduleIds;
     }
@@ -57,6 +58,11 @@ public final class WeaponModPanelPages {
     /** 第 {@code page} 页的模块 id；越界抛 {@link IndexOutOfBoundsException}。 */
     public ResourceLocation moduleId(int page) {
         return this.moduleIds.get(page);
+    }
+
+    /** 指定页同时生效的全部模块 id（按唯一序号升序、不可变）。 */
+    public List<ResourceLocation> modulesOnPage(int page) {
+        return List.copyOf(this.page(page).moduleBoxes().keySet());
     }
 
     /** 把任意页码夹进 {@code [0, pageCount - 1]}。 */
@@ -84,7 +90,15 @@ public final class WeaponModPanelPages {
     /** 指定模块独占的页面解析结果；未生效返回 {@code null}。 */
     @Nullable
     public WeaponModPanelResolution pageOf(@Nullable ResourceLocation moduleId) {
-        return moduleId == null ? null : this.pages.get(moduleId);
+        if (moduleId == null) {
+            return null;
+        }
+        for (WeaponModPanelResolution resolution : this.pages.values()) {
+            if (resolution.isModuleActive(moduleId)) {
+                return resolution;
+            }
+        }
+        return null;
     }
 
     /** 所有页面的解析结果（按页序，不可变）。 */
