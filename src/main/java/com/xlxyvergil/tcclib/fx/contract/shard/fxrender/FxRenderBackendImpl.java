@@ -905,11 +905,11 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
 
         @Override public void getFloatv(int pname, float[] params) { GL11.glGetFloatv(pname, params); }
 
-        @Override public void activeTexture(int texture) { GL13.glActiveTexture(texture); }
+        @Override public void activeTexture(int texture) { RenderSystem.activeTexture(texture); }
 
         @Override public void bindTexture(int texture) { GlStateManager._bindTexture(texture); }
 
-        @Override public void viewport(int x, int y, int width, int height) { GL11.glViewport(x, y, width, height); }
+        @Override public void viewport(int x, int y, int width, int height) { RenderSystem.viewport(x, y, width, height); }
 
         @Override public void enableScissor(int x, int y, int width, int height) { RenderSystem.enableScissor(x, y, width, height); }
 
@@ -931,7 +931,13 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
             RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
         }
 
-        @Override public void blendEquationSeparate(int rgb, int alpha) { GL20.glBlendEquationSeparate(rgb, alpha); }
+        @Override public void blendEquationSeparate(int rgb, int alpha) {
+            if (rgb == alpha) {
+                RenderSystem.blendEquation(rgb);
+            } else {
+                GL20.glBlendEquationSeparate(rgb, alpha);
+            }
+        }
 
         @Override public void depthTest(boolean enabled) {
             if (enabled) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
