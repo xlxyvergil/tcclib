@@ -4,6 +4,8 @@ import com.mojang.logging.LogUtils;
 import com.xlxyvergil.tcclib.attribute.LibAttributes;
 import com.xlxyvergil.tcclib.config.LibConfig;
 import com.xlxyvergil.tcclib.event.HeavenFireBleedingHandler;
+import com.xlxyvergil.tcclib.modding.ModdingInstallValidator;
+import com.xlxyvergil.tcclib.modding.net.ModdingNet;
 import com.xlxyvergil.tcclib.net.LibNet;
 import com.xlxyvergil.tcclib.net.LibNetSync;
 import com.xlxyvergil.tcclib.net.VariantSyncHandler;
@@ -16,15 +18,20 @@ import com.xlxyvergil.tcclib.util.LibEffectGuard;
 import com.xlxyvergil.tcclib.util.TabFillingRegistry;
 import com.xlxyvergil.tcclib.variant.plain.ItemVariantDatapackSource;
 import com.xlxyvergil.tcclib.weapon.EquipmentRefreshHandler;
+import com.xlxyvergil.tcclib.weapon.OwnerEffectHandler;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModInstallRules;
 import com.xlxyvergil.tcclib.weapon.WeaponModAttributeHandler;
 import com.xlxyvergil.tcclib.weapon.WeaponModDefinitions;
 import com.xlxyvergil.tcclib.weapon.WeaponModEffectHandler;
+import com.xlxyvergil.tcclib.weapon.WeaponModSlotDefaults;
+import com.xlxyvergil.tcclib.weapon.WeaponModSlots;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
@@ -60,17 +67,31 @@ public class Tcclib {
 
         // 改装件变体定义数据源 data/<ns>/weapon_mods/*.json（通用，跨所有命名空间扫描）
         WeaponModDefinitions.init();
+        // 槽组改为 common 代码注册：TCCLib 内置普通/特殊/赋能三组固定 8/1/1（不再从数据包读取）。
+        // 第三方模组（如 XLVB）在自己的 common 构造期注册自有槽组；所有模组构造完成后冻结注册表。
+        WeaponModSlotDefaults.registerBuiltins();
+        modEventBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(WeaponModSlots::freeze));
 
         // 0.3.0 公共内容：融合容器 / 未识别裂罅 / 通用裂罅宿主 / 两个工作台方块、方块实体、菜单、
         // 配方类型与序列化器、set_fusion_count 战利品函数。全部注册在 tcclib: 命名空间。
         LibContent.register(modEventBus);
+        // 库自有应计费卡（tcclib:riven_general 等）必须携带 tcclib_modding 元数据，漏字段 fail-closed 而非静默免费
+        com.xlxyvergil.tcclib.modding.ModdingMetadataResolver.requireMetadataFor(MODID);
+        // 通用卡槽框架：默认容量校验器（30/60、极性匹配、空槽 Forma）+ 卡槽网络 tcclib:modding（协议 "1"）。
+        // 内容模组通过 ModdingRules / ModdingMetadataResolver 声明自己的元数据命名空间与实例极性钩子。
+        WeaponModInstallRules.register(ModdingInstallValidator.PRIORITY, ModdingInstallValidator::canInstall);
         // 库提供基础未揭秘裂罅（优先级 0）；扩展可注册自己的自定义未揭秘卡，工作台接受所有已登记版本
         RivenContent.registerUnidentified(Tcclib.id("riven_unidentified"), 0, LibContent.RIVEN_UNIDENTIFIED);
 
         // 武器改装引擎：属性输出、特效分派、主手切换刷新 TACZ 缓存（game bus）
         NeoForge.EVENT_BUS.register(WeaponModAttributeHandler.class);
-        NeoForge.EVENT_BUS.register(WeaponModEffectHandler.class);
-        NeoForge.EVENT_BUS.register(EquipmentRefreshHandler.class);
+        // 通用持有者效果分派（onHurt / onLivingDeath）：不依赖任何枪械模组，始终注册。
+        NeoForge.EVENT_BUS.register(OwnerEffectHandler.class);
+        // TaCZ 可选接入：仅在检测到 tacz 时注册枪械事件分派与主手缓存刷新，未安装时核心卡槽/属性和谐运行。
+        if (net.neoforged.fml.ModList.get().isLoaded("tacz")) {
+            NeoForge.EVENT_BUS.register(WeaponModEffectHandler.class);
+            NeoForge.EVENT_BUS.register(EquipmentRefreshHandler.class);
+        }
         // 裂罅词条池数据包（data/<ns>/riven_pools/*.json，跨所有命名空间）
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RivenPoolManager.INSTANCE));
 
@@ -85,6 +106,8 @@ public class Tcclib {
 
         // 网络：1.21.1 用 RegisterPayloadHandlersEvent（mod 总线）声明包与方向
         modEventBus.addListener(LibNet::register);
+        // 通用卡槽网络载荷：催化 / 设置极性（C2S）与终态结果（S2C）
+        modEventBus.addListener(ModdingNet::register);
         // 配置重载（mod 总线事件）
         modEventBus.addListener(LibNetSync::onConfigReload);
         // 玩家登录（game 总线事件）
@@ -95,9 +118,7 @@ public class Tcclib {
 
         // 通用普通物品变体定义数据包加载：AddReloadListenerEvent 必须挂 game bus
         NeoForge.EVENT_BUS.addListener(ItemVariantDatapackSource::onAddReloadListener);
-        // 武器改装槽组数据包：data/<ns>/weapon_mod_slots/*.json
-        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
-                event.addListener(com.xlxyvergil.tcclib.weapon.WeaponModSlotData.INSTANCE));
+        // 槽组不再有数据包重载监听器：旧 data/<ns>/weapon_mod_slots/*.json 不会被读取，/reload 不改变槽组注册表。
         // 数据包重载完成 / 玩家登录时，把服务端的变体定义表下发给客户端
         NeoForge.EVENT_BUS.addListener(VariantSyncHandler::onDatapackSync);
 

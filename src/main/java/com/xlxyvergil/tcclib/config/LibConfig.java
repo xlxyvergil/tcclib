@@ -54,6 +54,20 @@ public final class LibConfig {
     /** 默认值单独抽出来，避免「配置未载入」兜底值与 defineInRange 默认值漂移。 */
     private static final double HEAVEN_FIRE_BLEEDING_DAMAGE_PER_LEVEL_DEFAULT = -0.1D;
 
+    // ---- 改装材料战利品配置（自 TCC 迁入，默认值与旧配置一致） ----
+    private static final ModConfigSpec.IntValue OROKIN_CATALYST_LOOT_NETHER_MIN;
+    private static final ModConfigSpec.IntValue OROKIN_CATALYST_LOOT_NETHER_MAX;
+    private static final ModConfigSpec.IntValue OROKIN_CATALYST_LOOT_END_MIN;
+    private static final ModConfigSpec.IntValue OROKIN_CATALYST_LOOT_END_MAX;
+    private static final ModConfigSpec.DoubleValue OROKIN_CATALYST_LOOT_NETHER_CHANCE;
+    private static final ModConfigSpec.DoubleValue OROKIN_CATALYST_LOOT_END_CHANCE;
+    private static final ModConfigSpec.IntValue FORMA_LOOT_NETHER_MIN;
+    private static final ModConfigSpec.IntValue FORMA_LOOT_NETHER_MAX;
+    private static final ModConfigSpec.IntValue FORMA_LOOT_END_MIN;
+    private static final ModConfigSpec.IntValue FORMA_LOOT_END_MAX;
+    private static final ModConfigSpec.DoubleValue FORMA_LOOT_NETHER_CHANCE;
+    private static final ModConfigSpec.DoubleValue FORMA_LOOT_END_CHANCE;
+
     /** 效果每级数值配置段名。 */
     private static final String EFFECT_VALUE = "effect_value";
 
@@ -220,6 +234,25 @@ public final class LibConfig {
                 "边框只用于查看模块范围和调试布局，不参与槽位摆放、命中或业务结算。",
                 "默认 false；需要检查各模组模块占位时再改为 true 并重载/重启。")
             .define("show_module_frame", false);
+        builder.pop();
+
+        // ---------------------------------------------------------- 改装材料战利品（催化剂 / Forma，自 TCC 迁入，默认值保持一致）
+        builder.comment("OrokinCatalystLoot：奥罗金催化剂战利品（下界要塞/堡垒遗迹与末地城宝箱；由 TCCLib 注入）。").push("orokin_catalyst_loot");
+        OROKIN_CATALYST_LOOT_NETHER_MIN = builder.comment("下界要塞/堡垒遗迹宝箱中每次掉落的奥罗金催化剂最小数量（默认: 1）").defineInRange("netherMin", 1, 1, 64);
+        OROKIN_CATALYST_LOOT_NETHER_MAX = builder.comment("下界要塞/堡垒遗迹宝箱中每次掉落的奥罗金催化剂最大数量（默认: 1）").defineInRange("netherMax", 1, 1, 64);
+        OROKIN_CATALYST_LOOT_END_MIN = builder.comment("末地城宝箱中每次掉落的奥罗金催化剂最小数量（默认: 1）").defineInRange("endMin", 1, 1, 64);
+        OROKIN_CATALYST_LOOT_END_MAX = builder.comment("末地城宝箱中每次掉落的奥罗金催化剂最大数量（默认: 1）").defineInRange("endMax", 1, 1, 64);
+        OROKIN_CATALYST_LOOT_NETHER_CHANCE = builder.comment("下界要塞/堡垒遗迹宝箱中出现奥罗金催化剂的几率（0~1，默认: 0.05 = 5%）").defineInRange("netherChance", 0.05D, 0.0D, 1.0D);
+        OROKIN_CATALYST_LOOT_END_CHANCE = builder.comment("末地城宝箱中出现奥罗金催化剂的几率（0~1，默认: 0.05 = 5%）").defineInRange("endChance", 0.05D, 0.0D, 1.0D);
+        builder.pop();
+
+        builder.comment("FormaLoot：福马战利品（下界要塞/堡垒遗迹与末地城宝箱；由 TCCLib 注入）。").push("forma_loot");
+        FORMA_LOOT_NETHER_MIN = builder.comment("下界要塞/堡垒遗迹宝箱中每次掉落的福马最小数量（默认: 1）").defineInRange("netherMin", 1, 1, 64);
+        FORMA_LOOT_NETHER_MAX = builder.comment("下界要塞/堡垒遗迹宝箱中每次掉落的福马最大数量（默认: 1）").defineInRange("netherMax", 1, 1, 64);
+        FORMA_LOOT_END_MIN = builder.comment("末地城宝箱中每次掉落的福马最小数量（默认: 1）").defineInRange("endMin", 1, 1, 64);
+        FORMA_LOOT_END_MAX = builder.comment("末地城宝箱中每次掉落的福马最大数量（默认: 1）").defineInRange("endMax", 1, 1, 64);
+        FORMA_LOOT_NETHER_CHANCE = builder.comment("下界要塞/堡垒遗迹宝箱中出现福马的几率（0~1，默认: 0.05 = 5%）").defineInRange("netherChance", 0.05D, 0.0D, 1.0D);
+        FORMA_LOOT_END_CHANCE = builder.comment("末地城宝箱中出现福马的几率（0~1，默认: 0.05 = 5%）").defineInRange("endChance", 0.05D, 0.0D, 1.0D);
         builder.pop();
 
         COMMON_SPEC = builder.build();
@@ -558,4 +591,19 @@ public final class LibConfig {
         }
         return null;
     }
+
+    // ---------------------------------------------------------- 改装材料战利品读取口径（未加载配置时回落旧默认值）
+
+    public static float orokinCatalystLootNetherChance() { return COMMON_SPEC.isLoaded() ? OROKIN_CATALYST_LOOT_NETHER_CHANCE.get().floatValue() : 0.05F; }
+    public static float orokinCatalystLootEndChance() { return COMMON_SPEC.isLoaded() ? OROKIN_CATALYST_LOOT_END_CHANCE.get().floatValue() : 0.05F; }
+    public static int orokinCatalystLootNetherMin() { return COMMON_SPEC.isLoaded() ? OROKIN_CATALYST_LOOT_NETHER_MIN.get() : 1; }
+    public static int orokinCatalystLootNetherMax() { return COMMON_SPEC.isLoaded() ? OROKIN_CATALYST_LOOT_NETHER_MAX.get() : 1; }
+    public static int orokinCatalystLootEndMin() { return COMMON_SPEC.isLoaded() ? OROKIN_CATALYST_LOOT_END_MIN.get() : 1; }
+    public static int orokinCatalystLootEndMax() { return COMMON_SPEC.isLoaded() ? OROKIN_CATALYST_LOOT_END_MAX.get() : 1; }
+    public static float formaLootNetherChance() { return COMMON_SPEC.isLoaded() ? FORMA_LOOT_NETHER_CHANCE.get().floatValue() : 0.05F; }
+    public static float formaLootEndChance() { return COMMON_SPEC.isLoaded() ? FORMA_LOOT_END_CHANCE.get().floatValue() : 0.05F; }
+    public static int formaLootNetherMin() { return COMMON_SPEC.isLoaded() ? FORMA_LOOT_NETHER_MIN.get() : 1; }
+    public static int formaLootNetherMax() { return COMMON_SPEC.isLoaded() ? FORMA_LOOT_NETHER_MAX.get() : 1; }
+    public static int formaLootEndMin() { return COMMON_SPEC.isLoaded() ? FORMA_LOOT_END_MIN.get() : 1; }
+    public static int formaLootEndMax() { return COMMON_SPEC.isLoaded() ? FORMA_LOOT_END_MAX.get() : 1; }
 }

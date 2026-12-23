@@ -85,10 +85,10 @@ repositories {
 // NeoForge 1.21.1 运行期就是官方映射（mojmap），mod jar 不需要 fg.deobf。
 dependencies {
     // TACZ（modId 仍为 tacz）：AmmoRegenHelper / GunTypeChecker 等公共签名涉及它的类型 → api
-    api "curse.maven:timeless-and-classics-zero-1028108:${tacz_curse_version}"
+    compileOnly "curse.maven:timeless-and-classics-zero-1028108:${tacz_curse_version}"
 
     // TAA（TaczAttributeAdd）：只在实现内部使用 → implementation。官方 1.4.10。
-    implementation "curse.maven:taczattributeadd-1393583:${taa_cf}"
+    compileOnly "curse.maven:taczattributeadd-1393583:${taa_cf}"
 
     // Fused Critical Core（modId: fusedcritical）：硬依赖，0.2.0 起与 1.20.1 线一致改为
     // jarJar 内嵌进本库产物（fileId 见 gradle.properties 的 fusedcrit_file），玩家/下游不需要
@@ -130,6 +130,21 @@ dependencies {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// Dev-only source set: real-container self-test harness. It is compiled for the isolated self-test run only and is
+// NOT part of sourceSets.main, so jar / jarJar never contain the test class or its event listener.
+sourceSets {
+    containerSelfTest {
+        java.srcDir 'src/selftest/java'
+        compileClasspath += sourceSets.main.output + configurations.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.resources + configurations.runtimeClasspath
+    }
+}
+configurations {
+    containerSelfTestImplementation.extendsFrom implementation
+    containerSelfTestCompileOnly.extendsFrom compileOnly
+    containerSelfTestRuntimeOnly.extendsFrom runtimeOnly
+}
+
 neoForge {
     version = project.neo_version
     runs {
@@ -143,10 +158,20 @@ neoForge {
         data {
             data()
         }
+        // Dev-only isolated server for the real-container install transaction self-test.
+        // Fresh flat world under run-selftest; never touches the existing run world.
+        containerSelfTestServer {
+            server()
+            sourceSet.set(sourceSets.containerSelfTest)
+            gameDirectory.set(project.layout.projectDirectory.dir('run-selftest'))
+            programArgument '--nogui'
+            systemProperty 'tcclib.selftest', 'true'
+        }
     }
     mods {
         "${mod_id}" {
             sourceSet sourceSets.main
+            sourceSet sourceSets.containerSelfTest
         }
     }
 }
@@ -449,3 +474,88 @@ tasks.named('check').configure {
 // FxClientLifecycleTest uses the real NeoForge event classes and ReloadableResourceManager, so the
 // test source set also needs the project's modding dependencies on its compile/runtime classpath.
 neoForge.addModdingDependenciesTo(sourceSets.test)
+
+// TAA optional ammo-capacity guard regression (pure-JVM): version gate, unavailable latch, disabled/enabled predicate table.
+// compileClasspath 提供 TaCZ 的 FeedType 枚举类型；TAA 仅作为未被加载的库存在，闸门因无 ModList/TAA 运行时而关闭。
+tasks.register('taaCapacityGuardTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs optional TAA ammo-capacity adapter guard regression.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + configurations.compileClasspath
+    mainClass = 'com.xlxyvergil.tcclib.gun.TaaCapacityGuardTest'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+// Card-slot NBT regression: empty NBT, unknown groups, shrink->modify->restore preservation, damaged refusal, refund exactly once.
+tasks.register('moddingStateNbtRegressionTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs ModdingStateNbt preservation and ModdingTransaction refund regression.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + configurations.compileClasspath
+    mainClass = 'com.xlxyvergil.tcclib.modding.ModdingStateNbtRegressionTest'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+// Migrated catalyst/forma loot destination + default config values regression (pure JVM).
+tasks.register('moddingLootTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs migrated catalyst/forma loot destination and default config regression.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + configurations.compileClasspath
+    mainClass = 'com.xlxyvergil.tcclib.loot.ModdingLootDestinationTest'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+// Restriction resolver namespace isolation regression (pure JVM): same-path cards across namespaces are not hijacked.
+tasks.register('restrictionNamespaceTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs namespace-isolated restriction resolver regression.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + configurations.compileClasspath
+    mainClass = 'com.xlxyvergil.tcclib.weapon.api.RestrictionNamespaceIsolationTest'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+// Lossless tcclib_mods merge regression (pure JVM): unknown groups, overflow indices, extension fields, no duplication.
+tasks.register('weaponModsPreservationTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs WeaponMods lossless preservation merge regression.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + configurations.compileClasspath
+    mainClass = 'com.xlxyvergil.tcclib.weapon.WeaponModsPreservationTest'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+// Open-menu slot layout snapshot regression (pure JVM): fixed ordinal mapping and reload-change detection.
+tasks.register('modSlotLayoutSnapshotTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs open-menu slot layout snapshot detection regression.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + configurations.compileClasspath
+    mainClass = 'com.xlxyvergil.tcclib.workbench.menu.ModSlotLayoutSnapshotTest'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+// Low-coupling regressions (pure JVM): tcclib polarity icons, riven_general metadata billing, context defensiveness, gunOnly.
+tasks.register('lowCouplingRegressionTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs low-coupling resource/metadata/context/gunOnly regressions.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + configurations.compileClasspath
+    mainClass = 'com.xlxyvergil.tcclib.LowCouplingRegressionTest'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}

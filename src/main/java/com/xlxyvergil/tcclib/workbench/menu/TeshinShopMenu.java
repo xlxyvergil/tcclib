@@ -12,6 +12,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -303,8 +304,17 @@ public class TeshinShopMenu extends AbstractContainerMenu {
             }
 
             @Override
+            public void set(ItemStack stack) {
+                // 原版 PICKUP/SWAP/QUICK_CRAFT/THROW 经 setByPlayer 最终虚派发到这里。
+                // 这里只执行原版写入并给本次点击事务记名；不改物品、不写 NBT、不钩子、不回滚（事务边界在 clicked）。
+                super.set(stack);
+                TeshinShopMenu.this.modSession.onAuthoritativeSlotSet(i);
+            }
+
+            @Override
             public boolean mayPickup(Player player) {
-                return true;
+                // 打开期间 reload 改变槽组布局后禁止从旧视图取走卡牌（避免复制/错配）；其他槽位与商店功能不受影响
+                return TeshinShopMenu.this.modSession.isInteractionAllowed();
             }
 
             @Override
@@ -507,6 +517,26 @@ public class TeshinShopMenu extends AbstractContainerMenu {
     public ItemStack quickMoveStack(Player player, int index) {
         // 保持原实现：商店不做 shift 快捷转移（购买页与出售页都只靠鼠标点击）
         return ItemStack.EMPTY;
+    }
+
+    /**
+     * 真实点击的事务边界：原版 {@code doClick} 完整结束（光标/槽位/背包全部落定）之后，才让会话提交安装或整体回滚。
+     * 绝不在 {@code Slot.set} 回调中途改光标/退还物品。
+     */
+    @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (this.clientSide) {
+            super.clicked(slotId, button, clickType, player);
+            return;
+        }
+        boolean outer = this.modSession.beginClick(player, this);
+        try {
+            super.clicked(slotId, button, clickType, player);
+        } catch (RuntimeException | Error failure) {
+            this.modSession.abortClick(outer);
+            throw failure;
+        }
+        this.modSession.endClick(outer);
     }
 
     /**

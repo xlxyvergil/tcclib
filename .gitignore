@@ -10,6 +10,8 @@ run-client/
 run-server/
 run-data/
 run-gametest/
+# Dev-only isolated container self-test run (generated flat world/logs/report)
+run-selftest/
 
 # IDE
 .idea/

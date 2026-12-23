@@ -101,6 +101,14 @@ public final class LibContent {
     public static final DeferredHolder<Item, Item> RIVEN = ITEMS.register("riven",
             () -> new RivenItem(RivenItem.defaultProperties()));
 
+    /** 奥罗金催化剂（tcclib:orokin_catalyst）：可堆叠 64 的改装材料，用于永久催化装备（容量 30 → 60）。 */
+    public static final DeferredHolder<Item, Item> OROKIN_CATALYST = ITEMS.register("orokin_catalyst",
+            () -> new Item(new Item.Properties().stacksTo(64)));
+
+    /** Forma（tcclib:forma）：可堆叠 64 的改装材料，用于把空改装槽设置为指定极性。 */
+    public static final DeferredHolder<Item, Item> FORMA = ITEMS.register("forma",
+            () -> new Item(new Item.Properties().stacksTo(64)));
+
     // ---------------- 方块实体 ----------------
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RivenWorkbenchBlockEntity>> RIVEN_WORKBENCH_BE =

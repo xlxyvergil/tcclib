@@ -3,7 +3,6 @@ package com.xlxyvergil.tcclib.util;
 import com.google.common.collect.LinkedHashMultimap;
 import com.google.common.collect.Multimap;
 import com.xlxyvergil.fusedcritcore.attribute.CoreAttributes;
-import com.xlxyvergil.taa.attribute.EntityAttributeRegistry;
 import com.xlxyvergil.tcclib.Tcclib;
 import com.xlxyvergil.tcclib.attribute.LibAttributes;
 import net.minecraft.core.Holder;
@@ -104,83 +103,83 @@ public class AttributeHelper {
 
     public static final Holder<Attribute> OVERHEAL = LibAttributes.OVERHEAL;
 
-    public static final Holder<Attribute> BULLET_GUNDAMAGE = EntityAttributeRegistry.BULLET_GUNDAMAGE;
+    public static final Holder<Attribute> BULLET_GUNDAMAGE = TaaAttributeCompat.get("BULLET_GUNDAMAGE");
 
-    public static final Holder<Attribute> ADS_TIME = EntityAttributeRegistry.ADS_TIME;
+    public static final Holder<Attribute> ADS_TIME = TaaAttributeCompat.get("ADS_TIME");
 
-    public static final Holder<Attribute> AMMO_SPEED = EntityAttributeRegistry.AMMO_SPEED;
+    public static final Holder<Attribute> AMMO_SPEED = TaaAttributeCompat.get("AMMO_SPEED");
 
-    public static final Holder<Attribute> ARMOR_IGNORE = EntityAttributeRegistry.ARMOR_IGNORE;
+    public static final Holder<Attribute> ARMOR_IGNORE = TaaAttributeCompat.get("ARMOR_IGNORE");
 
-    public static final Holder<Attribute> EFFECTIVE_RANGE = EntityAttributeRegistry.EFFECTIVE_RANGE;
+    public static final Holder<Attribute> EFFECTIVE_RANGE = TaaAttributeCompat.get("EFFECTIVE_RANGE");
 
-    public static final Holder<Attribute> EXPLOSION_RADIUS = EntityAttributeRegistry.EXPLOSION_RADIUS;
+    public static final Holder<Attribute> EXPLOSION_RADIUS = TaaAttributeCompat.get("EXPLOSION_RADIUS");
 
-    public static final Holder<Attribute> EXPLOSION_DAMAGE = EntityAttributeRegistry.EXPLOSION_DAMAGE;
+    public static final Holder<Attribute> EXPLOSION_DAMAGE = TaaAttributeCompat.get("EXPLOSION_DAMAGE");
 
-    public static final Holder<Attribute> EXPLOSION_KNOCKBACK = EntityAttributeRegistry.EXPLOSION_KNOCKBACK;
+    public static final Holder<Attribute> EXPLOSION_KNOCKBACK = TaaAttributeCompat.get("EXPLOSION_KNOCKBACK");
 
-    public static final Holder<Attribute> EXPLOSION_DESTROY_BLOCK = EntityAttributeRegistry.EXPLOSION_DESTROY_BLOCK;
+    public static final Holder<Attribute> EXPLOSION_DESTROY_BLOCK = TaaAttributeCompat.get("EXPLOSION_DESTROY_BLOCK");
 
-    public static final Holder<Attribute> EXPLOSION_DELAY = EntityAttributeRegistry.EXPLOSION_DELAY;
+    public static final Holder<Attribute> EXPLOSION_DELAY = TaaAttributeCompat.get("EXPLOSION_DELAY");
 
-    public static final Holder<Attribute> EXPLOSION_ENABLED = EntityAttributeRegistry.EXPLOSION_ENABLED;
+    public static final Holder<Attribute> EXPLOSION_ENABLED = TaaAttributeCompat.get("EXPLOSION_ENABLED");
 
-    public static final Holder<Attribute> MOVE_SPEED = EntityAttributeRegistry.MOVE_SPEED;
+    public static final Holder<Attribute> MOVE_SPEED = TaaAttributeCompat.get("MOVE_SPEED");
 
-    public static final Holder<Attribute> HEADSHOT_MULTIPLIER = EntityAttributeRegistry.HEADSHOT_MULTIPLIER;
+    public static final Holder<Attribute> HEADSHOT_MULTIPLIER = TaaAttributeCompat.get("HEADSHOT_MULTIPLIER");
 
-    public static final Holder<Attribute> IGNITE = EntityAttributeRegistry.IGNITE;
+    public static final Holder<Attribute> IGNITE = TaaAttributeCompat.get("IGNITE");
 
-    public static final Holder<Attribute> INACCURACY = EntityAttributeRegistry.INACCURACY;
+    public static final Holder<Attribute> INACCURACY = TaaAttributeCompat.get("INACCURACY");
 
-    public static final Holder<Attribute> INACCURACY_STAND = EntityAttributeRegistry.INACCURACY_STAND;
+    public static final Holder<Attribute> INACCURACY_STAND = TaaAttributeCompat.get("INACCURACY_STAND");
 
-    public static final Holder<Attribute> INACCURACY_MOVE = EntityAttributeRegistry.INACCURACY_MOVE;
+    public static final Holder<Attribute> INACCURACY_MOVE = TaaAttributeCompat.get("INACCURACY_MOVE");
 
-    public static final Holder<Attribute> INACCURACY_SNEAK = EntityAttributeRegistry.INACCURACY_SNEAK;
+    public static final Holder<Attribute> INACCURACY_SNEAK = TaaAttributeCompat.get("INACCURACY_SNEAK");
 
-    public static final Holder<Attribute> INACCURACY_LIE = EntityAttributeRegistry.INACCURACY_LIE;
+    public static final Holder<Attribute> INACCURACY_LIE = TaaAttributeCompat.get("INACCURACY_LIE");
 
-    public static final Holder<Attribute> INACCURACY_AIM = EntityAttributeRegistry.INACCURACY_AIM;
+    public static final Holder<Attribute> INACCURACY_AIM = TaaAttributeCompat.get("INACCURACY_AIM");
 
-    public static final Holder<Attribute> KNOCKBACK = EntityAttributeRegistry.KNOCKBACK;
+    public static final Holder<Attribute> KNOCKBACK = TaaAttributeCompat.get("KNOCKBACK");
 
-    public static final Holder<Attribute> PIERCE = EntityAttributeRegistry.PIERCE;
+    public static final Holder<Attribute> PIERCE = TaaAttributeCompat.get("PIERCE");
 
-    public static final Holder<Attribute> RECOIL = EntityAttributeRegistry.RECOIL;
+    public static final Holder<Attribute> RECOIL = TaaAttributeCompat.get("RECOIL");
 
-    public static final Holder<Attribute> RECOIL_PITCH = EntityAttributeRegistry.RECOIL_PITCH;
+    public static final Holder<Attribute> RECOIL_PITCH = TaaAttributeCompat.get("RECOIL_PITCH");
 
-    public static final Holder<Attribute> RECOIL_YAW = EntityAttributeRegistry.RECOIL_YAW;
+    public static final Holder<Attribute> RECOIL_YAW = TaaAttributeCompat.get("RECOIL_YAW");
 
-    public static final Holder<Attribute> ROUNDS_PER_MINUTE = EntityAttributeRegistry.ROUNDS_PER_MINUTE;
+    public static final Holder<Attribute> ROUNDS_PER_MINUTE = TaaAttributeCompat.get("ROUNDS_PER_MINUTE");
 
-    public static final Holder<Attribute> SILENCE = EntityAttributeRegistry.SILENCE;
+    public static final Holder<Attribute> SILENCE = TaaAttributeCompat.get("SILENCE");
 
-    public static final Holder<Attribute> WEIGHT = EntityAttributeRegistry.WEIGHT;
+    public static final Holder<Attribute> WEIGHT = TaaAttributeCompat.get("WEIGHT");
 
-    public static final Holder<Attribute> BULLET_COUNT = EntityAttributeRegistry.BULLET_COUNT;
+    public static final Holder<Attribute> BULLET_COUNT = TaaAttributeCompat.get("BULLET_COUNT");
 
-    public static final Holder<Attribute> MAGAZINE_CAPACITY = EntityAttributeRegistry.MAGAZINE_CAPACITY;
+    public static final Holder<Attribute> MAGAZINE_CAPACITY = TaaAttributeCompat.get("MAGAZINE_CAPACITY");
 
-    public static final Holder<Attribute> RELOAD_TIME = EntityAttributeRegistry.RELOAD_TIME;
+    public static final Holder<Attribute> RELOAD_TIME = TaaAttributeCompat.get("RELOAD_TIME");
 
-    public static final Holder<Attribute> MELEE_DAMAGE = EntityAttributeRegistry.MELEE_DAMAGE;
+    public static final Holder<Attribute> MELEE_DAMAGE = TaaAttributeCompat.get("MELEE_DAMAGE");
 
-    public static final Holder<Attribute> MELEE_DISTANCE = EntityAttributeRegistry.MELEE_DISTANCE;
+    public static final Holder<Attribute> MELEE_DISTANCE = TaaAttributeCompat.get("MELEE_DISTANCE");
 
-    public static final Holder<Attribute> HEAT_MAX = EntityAttributeRegistry.HEAT_MAX;
+    public static final Holder<Attribute> HEAT_MAX = TaaAttributeCompat.get("HEAT_MAX");
 
-    public static final Holder<Attribute> HEAT_COOLING = EntityAttributeRegistry.HEAT_COOLING;
+    public static final Holder<Attribute> HEAT_COOLING = TaaAttributeCompat.get("HEAT_COOLING");
 
-    public static final Holder<Attribute> BULLET_GUNDAMAGE_PISTOL = EntityAttributeRegistry.BULLET_GUNDAMAGE_PISTOL;
-    public static final Holder<Attribute> BULLET_GUNDAMAGE_RIFLE = EntityAttributeRegistry.BULLET_GUNDAMAGE_RIFLE;
-    public static final Holder<Attribute> BULLET_GUNDAMAGE_SHOTGUN = EntityAttributeRegistry.BULLET_GUNDAMAGE_SHOTGUN;
-    public static final Holder<Attribute> BULLET_GUNDAMAGE_SNIPER = EntityAttributeRegistry.BULLET_GUNDAMAGE_SNIPER;
-    public static final Holder<Attribute> BULLET_GUNDAMAGE_SMG = EntityAttributeRegistry.BULLET_GUNDAMAGE_SMG;
-    public static final Holder<Attribute> BULLET_GUNDAMAGE_LMG = EntityAttributeRegistry.BULLET_GUNDAMAGE_LMG;
-    public static final Holder<Attribute> BULLET_GUNDAMAGE_LAUNCHER = EntityAttributeRegistry.BULLET_GUNDAMAGE_LAUNCHER;
+    public static final Holder<Attribute> BULLET_GUNDAMAGE_PISTOL = TaaAttributeCompat.get("BULLET_GUNDAMAGE_PISTOL");
+    public static final Holder<Attribute> BULLET_GUNDAMAGE_RIFLE = TaaAttributeCompat.get("BULLET_GUNDAMAGE_RIFLE");
+    public static final Holder<Attribute> BULLET_GUNDAMAGE_SHOTGUN = TaaAttributeCompat.get("BULLET_GUNDAMAGE_SHOTGUN");
+    public static final Holder<Attribute> BULLET_GUNDAMAGE_SNIPER = TaaAttributeCompat.get("BULLET_GUNDAMAGE_SNIPER");
+    public static final Holder<Attribute> BULLET_GUNDAMAGE_SMG = TaaAttributeCompat.get("BULLET_GUNDAMAGE_SMG");
+    public static final Holder<Attribute> BULLET_GUNDAMAGE_LMG = TaaAttributeCompat.get("BULLET_GUNDAMAGE_LMG");
+    public static final Holder<Attribute> BULLET_GUNDAMAGE_LAUNCHER = TaaAttributeCompat.get("BULLET_GUNDAMAGE_LAUNCHER");
 
     public static Holder<Attribute> resolveAttribute(String attributeId) {
         if (attributeId == null || attributeId.isBlank()) {
@@ -192,6 +191,9 @@ public class AttributeHelper {
     }
 
     public static AttributeInstance getInstance(LivingEntity entity, Holder<Attribute> attribute) {
+        if (entity == null || attribute == null) {
+            return null;
+        }
         return entity.getAttributes().getInstance(attribute);
     }
 

@@ -7,15 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.tacz.guns.api.GunProperties;
-import com.tacz.guns.api.TimelessAPI;
-import com.tacz.guns.api.entity.IGunOperator;
-import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.resource.index.CommonGunIndex;
-import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
-import com.tacz.guns.resource.pojo.data.gun.ExtraDamage;
-import com.xlxyvergil.taa.util.AmmoCapacityHelper;
-import com.xlxyvergil.tcclib.gun.MagazineState;
 import com.xlxyvergil.tcclib.weapon.WeaponModCompatibility;
 import com.xlxyvergil.tcclib.weapon.api.WeaponKind;
 
@@ -105,18 +96,11 @@ public class GunTypeChecker {
      * 拆出来供"主手或副手"判定复用，避免两处逻辑漂移。
      */
     private static boolean matchesHeldGunType(ItemStack heldItem, Set<String> validTypes) {
-        IGun iGun = IGun.getIGunOrNull(heldItem);
-
-        if (iGun != null) {
-            ResourceLocation gunId = iGun.getGunId(heldItem);
-            return TimelessAPI.getCommonGunIndex(gunId)
-                .map(CommonGunIndex::getType)
-                .map(GunTypeChecker::normalizeGunType)
-                .map(validTypes::contains)
-                .orElse(false);
+        // 可选 TaCZ 接入：未安装时后端类不会被加载
+        if (!net.neoforged.fml.ModList.get().isLoaded("tacz")) {
+            return false;
         }
-
-        return false;
+        return com.xlxyvergil.tcclib.compat.tacz.TaczGunBackend.matchesHeldGunType(heldItem, validTypes);
     }
 
     /** 主手或副手任一持有指定类型的 TACZ 枪械。 */
@@ -188,32 +172,10 @@ public class GunTypeChecker {
         if (livingEntity == null || gunTypes == null || gunTypes.isEmpty()) {
             return 0;
         }
-        ItemStack gunStack = livingEntity.getMainHandItem();
-        IGun iGun = IGun.getIGunOrNull(gunStack);
-        if (iGun == null) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("tacz")) {
             return 0;
         }
-        ResourceLocation gunId = iGun.getGunId(gunStack);
-        boolean typeMatched = TimelessAPI.getCommonGunIndex(gunId)
-                .filter(index -> gunTypes.contains(normalizeGunType(index.getType())))
-                .isPresent();
-        if (!typeMatched) {
-            return 0;
-        }
-        // 读取 TAA 计算后的伤害缓存（与枪械面板读取的 DamageModifier.ID 同一键：GunProperties.DAMAGE）
-        IGunOperator operator = IGunOperator.fromLivingEntity(livingEntity);
-        if (operator == null) {
-            return 0;
-        }
-        AttachmentCacheProperty cache = operator.getCacheProperty();
-        if (cache == null) {
-            return 0;
-        }
-        LinkedList<ExtraDamage.DistanceDamagePair> damagePairs = cache.getCache(GunProperties.DAMAGE);
-        if (damagePairs == null || damagePairs.isEmpty()) {
-            return 0;
-        }
-        return damagePairs.getFirst().getDamage();
+        return com.xlxyvergil.tcclib.compat.tacz.TaczGunBackend.mainHandGunDamage(livingEntity, gunTypes);
     }
 
     /** 主手是否为近战武器：按 {@link WeaponModCompatibility#classify(ItemStack)} 的总口径，仅合格近战武器为 true。 */
@@ -240,7 +202,10 @@ public class GunTypeChecker {
      * 容量为 0 或弹药为负恒为 false、且**不含膛内那一发**。本方法仅为兼容旧调用点保留。</p>
      */
     public static boolean isHoldingGunWithFullMagazine(LivingEntity livingEntity) {
-        return MagazineState.of(livingEntity, livingEntity.getMainHandItem()).isMagazineFull();
+        if (livingEntity == null || !net.neoforged.fml.ModList.get().isLoaded("tacz")) {
+            return false;
+        }
+        return com.xlxyvergil.tcclib.compat.tacz.TaczGunBackend.magazineFull(livingEntity);
     }
 
     public static boolean isHoldingConfiguredGunTypes(LivingEntity livingEntity, List<? extends String> gunTypes) {
@@ -259,12 +224,10 @@ public class GunTypeChecker {
         if (gunTypes == null || gunTypes.isEmpty()) {
             return true;
         }
-        Set<String> validTypes = new HashSet<>(gunTypes);
-        return TimelessAPI.getCommonGunIndex(gunId)
-            .map(CommonGunIndex::getType)
-            .map(GunTypeChecker::normalizeGunType)
-            .map(validTypes::contains)
-            .orElse(false);
+        if (!net.neoforged.fml.ModList.get().isLoaded("tacz")) {
+            return false;
+        }
+        return com.xlxyvergil.tcclib.compat.tacz.TaczGunBackend.matchesGunTypes(gunId, gunTypes);
     }
 
     /**
@@ -287,6 +250,7 @@ public class GunTypeChecker {
                 case "rpg" -> attributes.add(AttributeHelper.BULLET_GUNDAMAGE_LAUNCHER);
             }
         }
+        attributes.removeIf(java.util.Objects::isNull);
         return attributes;
     }
 }

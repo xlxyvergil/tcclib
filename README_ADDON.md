@@ -276,59 +276,55 @@ List<ItemStack> all = ItemVariantStacks.build(MyCards.MY_CARD.get(), "my_card");
 
 效果可读取安装的 `ItemStack`（含融合等级、你的自定义 NBT）与 `WeaponModProfile`（当前变体）。修改属性、施加 Buff、触发粒子/音效都由宿主自己决定。
 
-## 5. 自定义槽位：数据包定义与归属
+## 5. 自定义槽位：代码注册与归属
 
-槽位体系完全数据驱动，**没有代码注册 API，也不回退旧版代码解析器或默认槽**。核心库 `tcclib:normal`（8 格，4 列 × 2 行）本身也由随库内置的 `data/tcclib/weapon_mod_slots/normal.json` 定义。
+槽组（数量、布局位置、配色/贴图/文案键）改为**双端 common 代码注册**：`WeaponModSlots.register(WeaponModSlotGroup)`。TCCLib **不再读取** `data/<ns>/weapon_mod_slots/*.json`；旧数据包/资源包里的这类文件不会生效，`/reload` 也不会改变槽组或已打开界面的布局。
 
-### 5.1 槽位定义
+核心库内置三组由 `WeaponModSlotDefaults` 在 `Tcclib` 构造期注册，数量固定为 `tcclib:normal` 8 格 / `tcclib:special` 1 格 / `tcclib:arcane` 1 格，全部视觉与文案字段按原定义保留。第三方模组（示例：XLVB 的 `XlvbWeaponSlots.registerGroups()`）在自己的 **common 构造期**注册自有槽组；所有模组构造完成后注册表在 `FMLCommonSetupEvent` 冻结。
 
-每个槽组一个 JSON：`data/<命名空间>/weapon_mod_slots/<path>.json`，文件路径就是槽组 id（如 `mycards:special`）。示例 `data/mycards/weapon_mod_slots/special.json`：
+### 5.1 槽组定义（代码注册）
 
-```json
-{
-  "count": 2,
-  "columns": 2,
-  "offsetX": 0,
-  "offsetY": 44,
-  "order": 200,
-  "borderColor": "#FFB08D45",
-  "fillColor": "#FFF1E9D6",
-  "hoverBorderColor": "#FFB8860B",
-  "hoverFillColor": "#FFEAE0C4",
-  "texture": "mycards:textures/slot/special.png",
-  "nameKey": "gui.mycards.slot.special",
-  "descriptionKey": "gui.mycards.slot.special.desc"
-}
+在模组 common 构造器里构造并注册，字段与原 JSON 定义一一对应：
+
+```java
+WeaponModSlots.register(WeaponModSlotGroup.builder(new ResourceLocation("mycards", "special"), 2)
+        .columns(2)
+        .offset(0, 44)
+        .order(200)
+        .colors(0xFFB08D45, 0xFFF1E9D6, 0xFFB8860B, 0xFFEAE0C4)
+        .texture(new ResourceLocation("mycards", "textures/slot/special.png"))
+        .tooltip("gui.mycards.slot.special", "gui.mycards.slot.special.desc")
+        .build());
 ```
 
-| 字段 | 必填 | 说明 |
+| 字段 / Builder | 必填 | 说明 |
 |---|---|---|
-| `count` | 是 | 槽位格数，`1..64` |
-| `columns` | 否 | 网格列数，默认 `1`，范围 `1..64` |
-| `offsetX` / `offsetY` | 否 | 相对普通槽网格左上角的像素偏移，默认 `0` |
-| `order` | 否 | 排序权，默认 `1000`；小的在前，同权按 id 字典序 |
-| `borderColor` / `fillColor` / `hoverBorderColor` / `hoverFillColor` | 否 | `#RRGGBB` 或 `#AARRGGBB`，缺省沿用内置金白配色 |
-| `texture` | 否 | 槽内底图完整资源 id，如 `mycards:textures/slot/special.png` |
-| `nameKey` / `descriptionKey` | 否 | 空槽提示与改装件 tooltip 的槽位显示名语言键；缺翻译时跳过该行，不显示原始键名 |
+| `count`（`builder(id, count)`） | 是 | 槽位格数，`1..64` |
+| `columns(int)` | 否 | 网格列数，默认 `1`，范围 `1..64` |
+| `offset(x, y)` | 否 | 相对普通槽网格左上角的像素偏移，默认 `0` |
+| `order(int)` | 否 | 排序权，默认 `1000`；小的在前，同权按 id 字典序稳定排序（不同 id 允许相同 order） |
+| `colors(border, fill, hoverBorder, hoverFill)` | 否 | ARGB 整数，缺省沿用内置金白配色 |
+| `texture(ResourceLocation)` | 否 | 槽内底图完整资源 id，如 `mycards:textures/slot/special.png` |
+| `tooltip(nameKey, descriptionKey)` | 否 | 空槽提示与改装件 tooltip 的槽位显示名语言键 |
 
-未知字段忽略；已提供字段非法则整条槽组被拒绝，不影响其它槽组。槽位按 `group + index` 存 NBT，全局序号按排序后的槽组动态计算。
+**注册规则**：同一 id 注册完全相同的定义是幂等的；同 id 但任一字段不同会记录错误并抛 `IllegalArgumentException`（消息含 id 与逐字段差异），已注册定义保持不变；注册表冻结后（common setup 完成后）任何 `register` 都会记录错误并抛 `IllegalStateException`。槽位按 `group + index` 存 NBT，全局序号按「order 升序 + id 字典序」动态计算。
 
 ### 5.2 改装件归属
 
-在变体 JSON 中用 `slotGroups` 声明归属，可填一个或多个已定义槽组：
+在变体 JSON（`data/<ns>/weapon_mods/*.json`，仍由数据包加载）中用 `slotGroups` 声明可安装的槽组类型 id，可填一个或多个已注册槽组：
 
 ```json
 "slotGroups": ["mycards:special"]
 ```
 
-必须是**非空合法 id 数组**；缺省时该 `WeaponModItem` 的 `allowedSlotGroups` 为空，任何槽都放不进去。若引用了未加载的槽组，同样不满足该槽的安装准入。普通件填 `["tcclib:normal"]`；TCC 的 `tcc:special` / `tcc:arcane` 与对应归属全部在自己的数据包中。
+必须是**非空合法 id 数组**；缺省时该 `WeaponModItem` 的 `allowedSlotGroups` 为空，任何槽都放不进去。若引用了未注册的槽组，同样不满足该槽的安装准入。普通件填 `["tcclib:normal"]`，特殊/赋能件填 `["tcclib:special"]` / `["tcclib:arcane"]`；卡牌只声明槽组 id，不声明几何位置或格数。
 
-### 5.3 加载、同步与显示
+### 5.3 同步与显示
 
-- 槽位定义由服务端数据包重载，登录与 `/reload` 时下发给客户端；客户端资源包不直接读取 `data/`。改完数据包后重开已打开的改装界面，确保按新槽数重建。
-- `WeaponModSlots.groups()` / `totalSlots()` / `ordinalOf(...)` 等全部读取当前同步后的数据包结果，不要写死槽组数量或全局下标。
-- `WeaponModSlotTooltip.lines(stack)` 根据变体归属与已加载槽组生成「槽位：…」tooltip 行；槽名取槽位定义的 `nameKey`。
-- 网络协议版本已升到 `8`。新增或修改槽位只需改数据包，不再需要任何 common/client 初始化注册代码。
+- 槽组注册在两端 common 代码中完成；登录与 `/reload` 时服务端把冻结后的完整注册表快照（内置三组 + 各模组注册组）下发给客户端做**严格一致性校验**：与本机代码注册表逐 id 全字段一致时确认成功且不改动注册表；不一致、空表或非法条目整包拒绝并记录诊断，永不覆盖本地已冻结注册表。支持范围仅限同整合包/同槽组注册集。数据包不再参与槽组定义。
+- `WeaponModSlots.groups()` / `totalSlots()` / `ordinalOf(...)` 等全部读取当前（同步后）的代码注册表；不要写死槽组数量或全局下标。
+- `WeaponModSlotTooltip.lines(stack)` 根据变体归属与已注册槽组生成「槽位：…」tooltip 行；槽名取槽位定义的 `nameKey`。
+- 网络协议版本保持现状；新增或修改槽组需要更新模组代码并在 common 构造期注册，不能通过数据包配置。
 - 想为自己的槽组提供独立坐标、槽框/附加图标/弹层绘制与输入处理（而不是交给库默认网格）？见
   [README_PANEL_API.md](README_PANEL_API.md)：`WeaponModPanelModule`（common）与 `ClientWeaponModPanelModule`（client）
   采用严格模块契约——全页唯一正整数 `order`、模块自身声明的 `size`、相对本模块盒的局部 `layout` 与 `canInstall`；
@@ -412,7 +408,7 @@ RivenContent.registerUnidentified(
 | 名称显示 `item.xxx.yyy` | 缺少对应语言键或语言文件未打进 jar |
 | 等级上限不对 | 唯一来源是该变体定义 JSON 顶层的可选整数 `maxLevel`（>=0）；缺省/非法按 0（没有等级系统），与稀有度和 TOML 无关。改完执行 `/reload`，并确认该字段在顶层且是严格整数 |
 | 卡不能卖 | 出售只支持变体 `maxLevel > 0` 的可升级改装件或融合容器；未配置 `maxLevel` 的卡没有等级系统，不可出售 |
-| 需要完整内容示例 | 查看 TCC 的 `TccWeaponModItem`、`ArgonScope`、`WeaponModRestrictions`、`TccRivenItem`，以及 `data/tcc/weapon_mods`、`data/tcc/weapon_mod_slots`、`data/tcc/riven_pools` |
+| 需要完整内容示例 | 查看 TCC 的 `TccWeaponModItem`、`ArgonScope`、`WeaponModRestrictions`、`TccRivenItem`，以及 `data/tcc/weapon_mods`、`data/tcc/riven_pools`；槽组代码注册示例见 `WeaponModSlotDefaults`（TCCLib）与 `XlvbWeaponSlots.registerGroups()`（XLVB） |
 
 ## 9. 发布前检查清单
 
@@ -420,7 +416,7 @@ RivenContent.registerUnidentified(
 - [ ] 物品继承 `WeaponModItem` 且 `stacksTo(1)`
 - [ ] 变体 id（构造函数）、JSON 文件名、`ItemVariantStacks` 查询 id 三者一致，命名空间等于物品命名空间
 - [ ] `data/<modid>/weapon_mods/*.json`、`assets/<modid>/models/item/*.json`、贴图、中英文语言键齐全
-- [ ] 每个武器改装件 JSON 都显式声明非空 `slotGroups`；使用的自定义槽组已在 `data/<modid>/weapon_mod_slots/*.json` 定义并随 jar 打包
+- [ ] 每个武器改装件 JSON 都显式声明非空 `slotGroups`；使用的自定义槽组已在 common 构造期通过 `WeaponModSlots.register(...)` 代码注册，且无 id/定义冲突
 - [ ] 客户端注册了变体模型谓词
 - [ ] 发放物品的地方用 `ItemVariantStacks` 生成带 NBT 的栈
 - [ ] 需要等级系统时在对应变体 JSON 顶层显式写 `"maxLevel": N`（>=0 的严格整数）；不需要等级系统则不写。无需也无法通过稀有度、TOML 或注册表覆盖
@@ -702,59 +698,55 @@ Override the `protected` methods on `WeaponModItem` (never the final `*For` brid
 
 Effect callbacks receive the installed `ItemStack` (fusion level and your own NBT) and `WeaponModProfile` (current variant).
 
-## 5. Custom slots: datapack definitions and assignments
+## 5. Custom slots: code registration and assignments
 
-The slot system is fully datapack-driven. **There is no code registration API and no fallback to legacy code resolvers or a default slot.** Even the built-in `tcclib:normal` group (8 slots, 4 columns × 2 rows) is defined by the bundled `data/tcclib/weapon_mod_slots/normal.json`.
+Slot groups (count, layout position, colors/texture/tooltip keys) are now **registered in common code on both sides** via `WeaponModSlots.register(WeaponModSlotGroup)`. TCCLib **no longer reads** `data/<ns>/weapon_mod_slots/*.json`; leftover datapack/resource-pack files of that kind have no effect, and `/reload` never changes slot groups or the layout of an open screen.
 
-### 5.1 Slot definition
+TCCLib registers its three built-in groups from `WeaponModSlotDefaults` in the `Tcclib` constructor with fixed counts `tcclib:normal` 8 / `tcclib:special` 1 / `tcclib:arcane` 1 and all original visual/tooltip fields preserved. Third-party mods (for example XLVB's `XlvbWeaponSlots.registerGroups()`) register their own groups in their **common constructor**; the registry is frozen in `FMLCommonSetupEvent` after all mods have been constructed.
 
-One JSON per group under `data/<namespace>/weapon_mod_slots/<path>.json`; the file path is the group id (for example `mycards:special`). Example `data/mycards/weapon_mod_slots/special.json`:
+### 5.1 Slot group definition (code registration)
 
-```json
-{
-  "count": 2,
-  "columns": 2,
-  "offsetX": 0,
-  "offsetY": 44,
-  "order": 200,
-  "borderColor": "#FFB08D45",
-  "fillColor": "#FFF1E9D6",
-  "hoverBorderColor": "#FFB8860B",
-  "hoverFillColor": "#FFEAE0C4",
-  "texture": "mycards:textures/slot/special.png",
-  "nameKey": "gui.mycards.slot.special",
-  "descriptionKey": "gui.mycards.slot.special.desc"
-}
+Build and register in your common constructor; fields map one-to-one to the former JSON definition:
+
+```java
+WeaponModSlots.register(WeaponModSlotGroup.builder(new ResourceLocation("mycards", "special"), 2)
+        .columns(2)
+        .offset(0, 44)
+        .order(200)
+        .colors(0xFFB08D45, 0xFFF1E9D6, 0xFFB8860B, 0xFFEAE0C4)
+        .texture(new ResourceLocation("mycards", "textures/slot/special.png"))
+        .tooltip("gui.mycards.slot.special", "gui.mycards.slot.special.desc")
+        .build());
 ```
 
-| Field | Required | Meaning |
+| Field / builder | Required | Meaning |
 |---|---|---|
-| `count` | yes | Number of slots, `1..64` |
-| `columns` | no | Grid columns, default `1`, range `1..64` |
-| `offsetX` / `offsetY` | no | Pixel offset from the normal grid's top-left, default `0` |
-| `order` | no | Sort weight, default `1000`; lower first, ties broken lexicographically by id |
-| `borderColor` / `fillColor` / `hoverBorderColor` / `hoverFillColor` | no | `#RRGGBB` or `#AARRGGBB`; built-in gold/ivory colors when omitted |
-| `texture` | no | Full resource id for the inner slot texture, e.g. `mycards:textures/slot/special.png` |
-| `nameKey` / `descriptionKey` | no | Translation keys for empty-slot hints and the modifier tooltip slot name; missing translations skip the line instead of showing a raw key |
+| `count` (`builder(id, count)`) | yes | Number of slots, `1..64` |
+| `columns(int)` | no | Grid columns, default `1`, range `1..64` |
+| `offset(x, y)` | no | Pixel offset from the normal grid's top-left, default `0` |
+| `order(int)` | no | Sort weight, default `1000`; lower first, ties broken lexicographically by id, so different ids may share an order |
+| `colors(border, fill, hoverBorder, hoverFill)` | no | ARGB ints; built-in gold/ivory colors when omitted |
+| `texture(ResourceLocation)` | no | Full resource id for the inner slot texture, e.g. `mycards:textures/slot/special.png` |
+| `tooltip(nameKey, descriptionKey)` | no | Translation keys for empty-slot hints and the modifier tooltip slot name |
 
-Unknown fields are ignored; an invalid provided field rejects that group only. Slots persist as `group + index` in NBT; global ordinals are recomputed from the sorted definitions.
+**Registration rules**: registering the exact same definition for an existing id is idempotent; the same id with any differing field logs an error and throws `IllegalArgumentException` (message contains the id and per-field differences) while the registered definition stays unchanged; any `register` after the registry is frozen (after common setup) logs an error and throws `IllegalStateException`. Slots persist as `group + index` in NBT; global ordinals follow `order` ascending then id lexicographic.
 
 ### 5.2 Assigning modifiers
 
-Declare one or more defined groups in the variant JSON:
+Declare one or more registered group type ids in the variant JSON (`data/<ns>/weapon_mods/*.json`, still datapack-loaded):
 
 ```json
 "slotGroups": ["mycards:special"]
 ```
 
-The value must be a **non-empty array of valid ids**. When omitted, that `WeaponModItem` has empty `allowedSlotGroups` and can enter no slot. Referencing a group that has not loaded also fails installation for that group. Ordinary cards use `["tcclib:normal"]`; TCC's `tcc:special` / `tcc:arcane` and every assignment live in its own datapacks.
+The value must be a **non-empty array of valid ids**. When omitted, that `WeaponModItem` has empty `allowedSlotGroups` and can enter no slot. Referencing an unregistered group also fails installation for that group. Ordinary cards use `["tcclib:normal"]`; special/arcane cards use `["tcclib:special"]` / `["tcclib:arcane"]`. Cards declare only group ids, never geometry or counts.
 
 ### 5.3 Loading, sync and display
 
-- The server loads definitions from datapacks and sends them to clients on login and `/reload`; client resource packs cannot read `data/` directly. Reopen an already-open modify screen after changing datapacks so the slot count is rebuilt.
-- `WeaponModSlots.groups()` / `totalSlots()` / `ordinalOf(...)` all read the currently synced datapack registry; never hardcode group counts or global ordinals.
+- Groups are registered by common code on both sides. On login and `/reload` the server sends a snapshot of the frozen complete registry (three built-ins + all mod-registered groups) and the client performs a **strict consistency check**: an exact per-id, per-field match is confirmed as a no-op; a mismatch, empty or invalid snapshot is rejected as a whole with diagnostics and never overwrites the frozen local registry. Supported scope is the same modpack / same slot-group registration set. Datapacks no longer participate in slot group definitions.
+- `WeaponModSlots.groups()` / `totalSlots()` / `ordinalOf(...)` all read the current (synced) code registry; never hardcode group counts or global ordinals.
 - `WeaponModSlotTooltip.lines(stack)` builds the localized "Slot: …" tooltip line from the variant assignment and loaded definitions, using each group's `nameKey`.
-- The network protocol version is now `8`. Adding or changing slots requires only datapacks and no common/client registration code.
+- Adding or changing slot groups requires a mod code update registered in the common constructor; datapacks cannot configure them.
 - Want dedicated coordinates, slot frames/icons/overlays and input handling for your own slot groups instead of the library's default grid? See
   [README_PANEL_API.md](README_PANEL_API.md) for `WeaponModPanelModule` / `ClientWeaponModPanelModule` and the strict module contract:
   a page-unique positive `order`, each module's own declared `size`, a module-local `layout` relative to its own box, and `canInstall`.
@@ -780,12 +772,12 @@ Selling is not per-card datapack data; it is computed from **rarity + fusion lev
 | Symptom | Check |
 |---|---|
 | Purple/black missing model | Model/texture paths, override predicate namespace, and client predicate registration inside `FMLClientSetupEvent#enqueueWork` |
-| Cannot install into a slot | Must be created by `ItemVariantStacks.of/build` with `tcc_variant`; count must be 1; item must be a `WeaponModItem`; JSON namespace must equal item namespace; `restrictionFor` must accept the weapon type; confirm the variant JSON explicitly declares the right `slotGroups`, and the referenced slot JSON is loaded on the server and synced to the client |
-| Variant/slot edits do nothing | Run `/reload` or re-enter the world and reopen the modify screen. Variant and slot definitions are synced by TCCLib; dedicated servers need the datapack and clients receive it from the server |
+| Cannot install into a slot | Must be created by `ItemVariantStacks.of/build` with `tcc_variant`; count must be 1; item must be a `WeaponModItem`; JSON namespace must equal item namespace; `restrictionFor` must accept the weapon type; confirm the variant JSON explicitly declares the right `slotGroups`, and the referenced slot group is registered in common code on both sides (check for conflict/frozen registration diagnostics in the log) |
+| Variant/slot edits do nothing | Card variant JSON still reloads via `/reload` (reopen the modify screen). Slot groups are code-registered: datapack `weapon_mod_slots/*.json` files are ignored and `/reload` does not change slot counts/layout |
 | Raw `item.xxx.yyy` name | Missing language key or language file not bundled in the jar |
 | Wrong max level | The only source is the optional top-level integer `maxLevel` (>=0) in the variant JSON. Missing/invalid means 0 (no level system); rarity and TOML are irrelevant. Run `/reload` and make sure the field is top-level and a strict integer |
 | Card cannot be sold | Selling only supports upgradeable modifiers with variant `maxLevel > 0` or fusion vessels. Cards without `maxLevel` have no level system and cannot be sold |
-| Need complete sample content | See TCC's `TccWeaponModItem`, `ArgonScope`, `WeaponModRestrictions`, `TccRivenItem`, plus `data/tcc/weapon_mods`, `data/tcc/weapon_mod_slots` and `data/tcc/riven_pools` |
+| Need complete sample content | See TCC's `TccWeaponModItem`, `ArgonScope`, `WeaponModRestrictions`, `TccRivenItem`, plus `data/tcc/weapon_mods` and `data/tcc/riven_pools`; slot group code registration samples are `WeaponModSlotDefaults` (TCCLib) and `XlvbWeaponSlots.registerGroups()` (XLVB) |
 
 ## 9. Pre-release checklist
 
@@ -793,7 +785,7 @@ Selling is not per-card datapack data; it is computed from **rarity + fusion lev
 - [ ] Item extends `WeaponModItem` with `stacksTo(1)`
 - [ ] Constructor variant ids, JSON file names and `ItemVariantStacks` ids match; namespace equals item namespace
 - [ ] `data/<modid>/weapon_mods/*.json`, item/variant models, textures and en_us/zh_cn language keys are bundled
-- [ ] Every weapon modifier JSON explicitly declares non-empty `slotGroups`; any custom groups are defined under `data/<modid>/weapon_mod_slots/*.json` and bundled in the jar
+- [ ] Every weapon modifier JSON explicitly declares non-empty `slotGroups`; any custom groups are registered from code in the common constructor (`WeaponModSlots.register(...)`) with no id/definition conflict
 - [ ] Client registers the variant model predicate
 - [ ] Every stack giver uses `ItemVariantStacks`
 - [ ] For a level system, write `"maxLevel": N` (a strict integer >= 0) at the top level of the variant JSON; omit it for no level system. Rarity, TOML and registries cannot override it

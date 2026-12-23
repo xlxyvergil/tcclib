@@ -14,19 +14,24 @@ public final class WeaponKind {
     public enum Category {
         GUN,
         BOW,
-        MELEE
+        MELEE,
+        /** 由 {@link com.xlxyvergil.tcclib.weapon.EquipmentAdapter} 接管的任意其他装备。 */
+        EQUIPMENT
     }
 
-    private static final WeaponKind BOW = new WeaponKind(Category.BOW, null);
-    private static final WeaponKind MELEE = new WeaponKind(Category.MELEE, null);
+    private static final WeaponKind BOW = new WeaponKind(Category.BOW, null, null);
+    private static final WeaponKind MELEE = new WeaponKind(Category.MELEE, null, null);
 
     private final Category category;
     @Nullable
     private final String gunType;
+    @Nullable
+    private final String equipmentType;
 
-    private WeaponKind(Category category, @Nullable String gunType) {
+    private WeaponKind(Category category, @Nullable String gunType, @Nullable String equipmentType) {
         this.category = category;
         this.gunType = gunType;
+        this.equipmentType = equipmentType;
     }
 
     /**
@@ -35,7 +40,13 @@ public final class WeaponKind {
      * @param normalizedGunType 规范化后的七类之一；{@code null} 表示未知枪型（只接受不设限的限制）
      */
     public static WeaponKind gun(@Nullable String normalizedGunType) {
-        return new WeaponKind(Category.GUN, normalizedGunType);
+        return new WeaponKind(Category.GUN, normalizedGunType, null);
+    }
+
+    /** 任意其他装备（由适配器声明）；{@code equipmentType} 一般是适配器 id，空值归为 {@code generic}。 */
+    public static WeaponKind equipment(@Nullable String equipmentType) {
+        String normalized = equipmentType == null || equipmentType.isBlank() ? "generic" : equipmentType;
+        return new WeaponKind(Category.EQUIPMENT, null, normalized);
     }
 
     /** 近战类武器。 */
@@ -64,7 +75,18 @@ public final class WeaponKind {
         return this.category == Category.BOW;
     }
 
-    /** 仅 GUN 且已规范化时非空；未知枪型、弓弩与近战返回 {@code null}。 */
+    /** 是否为适配器接管的任意装备。 */
+    public boolean isEquipment() {
+        return this.category == Category.EQUIPMENT;
+    }
+
+    /** 仅 EQUIPMENT 时非空：适配器声明的装备类型标识。 */
+    @Nullable
+    public String equipmentType() {
+        return this.equipmentType;
+    }
+
+    /** 仅 GUN 且已规范化时非空；未知枪型、弓弩、近战与通用装备返回 {@code null}。 */
     @Nullable
     public String gunType() {
         return this.gunType;
@@ -78,12 +100,13 @@ public final class WeaponKind {
         if (!(other instanceof WeaponKind kind)) {
             return false;
         }
-        return this.category == kind.category && Objects.equals(this.gunType, kind.gunType);
+        return this.category == kind.category && Objects.equals(this.gunType, kind.gunType)
+                && Objects.equals(this.equipmentType, kind.equipmentType);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.category, this.gunType);
+        return Objects.hash(this.category, this.gunType, this.equipmentType);
     }
 
     @Override
@@ -91,6 +114,10 @@ public final class WeaponKind {
         if (this.category == Category.BOW) {
             return "WeaponKind[BOW]";
         }
-        return this.category == Category.MELEE ? "WeaponKind[MELEE]" : "WeaponKind[GUN:" + this.gunType + "]";
+        if (this.category == Category.MELEE) {
+            return "WeaponKind[MELEE]";
+        }
+        return this.category == Category.EQUIPMENT ? "WeaponKind[EQUIPMENT:" + this.equipmentType + "]"
+                : "WeaponKind[GUN:" + this.gunType + "]";
     }
 }

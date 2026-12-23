@@ -104,7 +104,7 @@ public final class WeaponModEffectHandler {
         }
         for (InstalledWeaponMod inst : installed) {
             ItemStack modStack = inst.stack();
-            if (!(modStack.getItem() instanceof WeaponModItem item)) {
+            if (!(modStack.getItem() instanceof com.xlxyvergil.tcclib.compat.tacz.TaczWeaponModItem item)) {
                 continue;
             }
             WeaponModProfile profile = item.profileOf(modStack);
@@ -141,7 +141,7 @@ public final class WeaponModEffectHandler {
         LivingEntity victim = event.getHurtEntity() instanceof LivingEntity living ? living : null;
         for (InstalledWeaponMod inst : installed) {
             ItemStack modStack = inst.stack();
-            if (!(modStack.getItem() instanceof WeaponModItem item)) {
+            if (!(modStack.getItem() instanceof com.xlxyvergil.tcclib.compat.tacz.TaczWeaponModItem item)) {
                 continue;
             }
             WeaponModProfile profile = item.profileOf(modStack);
@@ -176,7 +176,7 @@ public final class WeaponModEffectHandler {
         LivingEntity victim = event.getKilledEntity();
         for (InstalledWeaponMod inst : installed) {
             ItemStack modStack = inst.stack();
-            if (!(modStack.getItem() instanceof WeaponModItem item)) {
+            if (!(modStack.getItem() instanceof com.xlxyvergil.tcclib.compat.tacz.TaczWeaponModItem item)) {
                 continue;
             }
             WeaponModProfile profile = item.profileOf(modStack);
@@ -225,7 +225,7 @@ public final class WeaponModEffectHandler {
         LivingEntity victim = event.getHurtEntity() instanceof LivingEntity living ? living : null;
         for (InstalledWeaponMod inst : snapshot.installed()) {
             ItemStack modStack = inst.stack();
-            if (!(modStack.getItem() instanceof WeaponModItem item)) {
+            if (!(modStack.getItem() instanceof com.xlxyvergil.tcclib.compat.tacz.TaczWeaponModItem item)) {
                 continue;
             }
             WeaponModProfile profile = item.profileOf(modStack);
@@ -237,72 +237,6 @@ public final class WeaponModEffectHandler {
                         headshot, gunId, event));
             } catch (RuntimeException exception) {
                 logHookError("onGunHurtPre", item, inst.group() + ":" + inst.index(), exception);
-            }
-        }
-    }
-
-    /** 持有者击杀目标（LivingDeathEvent）：触发武器为 {@code source.getEntity()} 为 Player 时的主手栈。 */
-    @SubscribeEvent
-    public static void onLivingDeath(LivingDeathEvent event) {
-        Entity sourceEntity = event.getSource().getEntity();
-        if (!(sourceEntity instanceof Player attacker) || attacker.level().isClientSide) {
-            return;
-        }
-        LivingEntity victim = event.getEntity();
-        if (victim.level().isClientSide) {
-            return;
-        }
-        ItemStack weapon = attacker.getMainHandItem();
-        List<InstalledWeaponMod> installed = WeaponMods.readInstalled(weapon);
-        if (installed.isEmpty()) {
-            return;
-        }
-        for (InstalledWeaponMod inst : installed) {
-            ItemStack modStack = inst.stack();
-            if (!(modStack.getItem() instanceof WeaponModItem item)) {
-                continue;
-            }
-            WeaponModProfile profile = item.profileOf(modStack);
-            if (profile == null) {
-                continue;
-            }
-            try {
-                item.onLivingDeathFor(new OwnerKillContext(weapon, inst, profile, attacker, victim, event));
-            } catch (RuntimeException exception) {
-                logHookError("onLivingDeath", item, inst.group() + ":" + inst.index(), exception);
-            }
-        }
-    }
-
-    /** 持有者造成近战/通用伤害（LivingIncomingDamageEvent，LOW）：解析攻击方后分派 {@code onHurt}。 */
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public static void onLivingHurt(LivingIncomingDamageEvent event) {
-        LivingEntity victim = event.getEntity();
-        if (victim.level().isClientSide) {
-            return;
-        }
-        LivingEntity attacker = resolveAttacker(event.getSource());
-        if (attacker == null || attacker.level().isClientSide) {
-            return;
-        }
-        ItemStack weapon = attacker.getMainHandItem();
-        List<InstalledWeaponMod> installed = WeaponMods.readInstalled(weapon);
-        if (installed.isEmpty()) {
-            return;
-        }
-        for (InstalledWeaponMod inst : installed) {
-            ItemStack modStack = inst.stack();
-            if (!(modStack.getItem() instanceof WeaponModItem item)) {
-                continue;
-            }
-            WeaponModProfile profile = item.profileOf(modStack);
-            if (profile == null) {
-                continue;
-            }
-            try {
-                item.onHurtFor(new OwnerHurtContext(weapon, inst, profile, attacker, victim, event));
-            } catch (RuntimeException exception) {
-                logHookError("onHurt", item, inst.group() + ":" + inst.index(), exception);
             }
         }
     }

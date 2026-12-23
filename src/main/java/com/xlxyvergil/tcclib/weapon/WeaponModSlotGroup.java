@@ -123,6 +123,68 @@ public final class WeaponModSlotGroup {
         return this.descriptionKey;
     }
 
+    /** 定义全等（id、数量、布局、视觉、文案全部字段一致）；用于重复注册的幂等判定。 */
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof WeaponModSlotGroup that)) {
+            return false;
+        }
+        return this.count == that.count
+                && this.columns == that.columns
+                && this.offsetX == that.offsetX
+                && this.offsetY == that.offsetY
+                && this.order == that.order
+                && this.borderColor == that.borderColor
+                && this.fillColor == that.fillColor
+                && this.hoverBorderColor == that.hoverBorderColor
+                && this.hoverFillColor == that.hoverFillColor
+                && this.nameKey.equals(that.nameKey)
+                && this.descriptionKey.equals(that.descriptionKey)
+                && Objects.equals(this.id, that.id)
+                && Objects.equals(this.texture, that.texture);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.id, this.count, this.columns, this.offsetX, this.offsetY, this.order,
+                this.borderColor, this.fillColor, this.hoverBorderColor, this.hoverFillColor,
+                this.texture, this.nameKey, this.descriptionKey);
+    }
+
+    /**
+     * 两份定义逐字段差异摘要（用于重复 id 冲突诊断）；完全一致时返回空串。
+     * 格式如 {@code count(已注册=8, 本次=7), borderColor(已注册=#FFB08D45, 本次=#FF000000)}。
+     */
+    public static String describeDifferences(WeaponModSlotGroup registered, WeaponModSlotGroup incoming) {
+        StringBuilder out = new StringBuilder();
+        appendDiff(out, "count", registered.count, incoming.count);
+        appendDiff(out, "columns", registered.columns, incoming.columns);
+        appendDiff(out, "offsetX", registered.offsetX, incoming.offsetX);
+        appendDiff(out, "offsetY", registered.offsetY, incoming.offsetY);
+        appendDiff(out, "order", registered.order, incoming.order);
+        appendDiff(out, "borderColor", colorHex(registered.borderColor), colorHex(incoming.borderColor));
+        appendDiff(out, "fillColor", colorHex(registered.fillColor), colorHex(incoming.fillColor));
+        appendDiff(out, "hoverBorderColor", colorHex(registered.hoverBorderColor), colorHex(incoming.hoverBorderColor));
+        appendDiff(out, "hoverFillColor", colorHex(registered.hoverFillColor), colorHex(incoming.hoverFillColor));
+        appendDiff(out, "texture", String.valueOf(registered.texture), String.valueOf(incoming.texture));
+        appendDiff(out, "nameKey", registered.nameKey, incoming.nameKey);
+        appendDiff(out, "descriptionKey", registered.descriptionKey, incoming.descriptionKey);
+        return out.toString();
+    }
+
+    private static void appendDiff(StringBuilder out, String field, Object registered, Object incoming) {
+        if (Objects.equals(registered, incoming)) {
+            return;
+        }
+        if (out.length() > 0) {
+            out.append(", ");
+        }
+        out.append(field).append("(已注册=").append(registered).append(", 本次=").append(incoming).append(')');
+    }
+
     /** 组内第 {@code index} 格相对普通槽网格原点的 X 偏移。 */
     public int xOf(int index) {
         return this.offsetX + (index % this.columns) * SLOT_PITCH_X;

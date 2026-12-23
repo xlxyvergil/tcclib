@@ -30,18 +30,18 @@ versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
 
-# TACZ（modId 仍为 tacz）：GunTypeChecker / AmmoRegenHelper 等公共签名来自它的 API，硬依赖
+# TACZ（modId 仍为 tacz）：可选接入。安装时由 Tcclib 通过 ModList 注册枪械事件/缓存刷新与类型适配；未安装时通用卡槽与通用效果仍可用。
 [[dependencies.${mod_id}]]
 modId="tacz"
-type="required"
+type="optional"
 versionRange="[1.2.0,)"
 ordering="AFTER"
 side="BOTH"
 
-# TAA（TaczAttributeAdd）：属性创建等实现细节依赖它，硬依赖
+# TAA（TaczAttributeAdd）：可选接入（属性格式/扩展属性由内容模组在运行时按需使用）。
 [[dependencies.${mod_id}]]
 modId="taa"
-type="required"
+type="optional"
 versionRange="[1.4.10,)"
 ordering="AFTER"
 side="BOTH"

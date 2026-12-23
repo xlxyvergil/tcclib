@@ -33,6 +33,16 @@ public interface WeaponRestriction {
         return false;
     }
 
+    /** 是否仅接受已注册类型的枪械（不接受弓弩/近战/其他装备/未知枪型）。 */
+    default boolean isGunOnly() {
+        return false;
+    }
+
+    /** 是否仅接受适配器接管的通用装备。 */
+    default boolean isEquipmentOnly() {
+        return false;
+    }
+
     /** 允许的枪型列表（保序不可变）；不设限或仅近战时为空表。 */
     default List<String> gunTypes() {
         return List.of();
@@ -91,6 +101,16 @@ public interface WeaponRestriction {
         return BowRestriction.INSTANCE;
     }
 
+    /** 仅接受已归类为枪械且枪型已规范化的武器（不接受弓弩/近战/其他装备/未知枪型，与 isHoldingAnyGun 同口径）。 */
+    static WeaponRestriction gunOnly() {
+        return GunOnlyRestriction.INSTANCE;
+    }
+
+    /** 仅适配器接管的任意装备（不含枪械/弓弩/近战）。 */
+    static WeaponRestriction equipmentOnly() {
+        return EquipmentRestriction.INSTANCE;
+    }
+
     /** 不设限。 */
     final class AnyRestriction implements WeaponRestriction {
         static final AnyRestriction INSTANCE = new AnyRestriction();
@@ -111,6 +131,52 @@ public interface WeaponRestriction {
         @Override
         public String toString() {
             return "WeaponRestriction[any]";
+        }
+    }
+
+    /** 仅枪械（未知枪型不接受）。 */
+    final class GunOnlyRestriction implements WeaponRestriction {
+        static final GunOnlyRestriction INSTANCE = new GunOnlyRestriction();
+
+        private GunOnlyRestriction() {
+        }
+
+        @Override
+        public boolean accepts(@Nullable WeaponKind kind) {
+            return kind != null && kind.isGun() && kind.gunType() != null;
+        }
+
+        @Override
+        public boolean isGunOnly() {
+            return true;
+        }
+
+        @Override
+        public String toString() {
+            return "WeaponRestriction[gunOnly]";
+        }
+    }
+
+    /** 仅适配器通用装备。 */
+    final class EquipmentRestriction implements WeaponRestriction {
+        static final EquipmentRestriction INSTANCE = new EquipmentRestriction();
+
+        private EquipmentRestriction() {
+        }
+
+        @Override
+        public boolean accepts(@Nullable WeaponKind kind) {
+            return kind != null && kind.isEquipment();
+        }
+
+        @Override
+        public boolean isEquipmentOnly() {
+            return true;
+        }
+
+        @Override
+        public String toString() {
+            return "WeaponRestriction[equipment]";
         }
     }
 
