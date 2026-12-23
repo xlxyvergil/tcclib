@@ -4,5 +4,10 @@
   "rarity": "tcclib:rift",
   "icon": "tcclib:item/riven_base",
   "modelPredicateValue": 8,
-  "slotGroups": ["tcclib:normal"]
+  "slotGroups": ["tcclib:normal"],
+  "tcclib_modding": {
+    "polarity": "madurai",
+    "capacityCost": 10,
+    "capacityPerLevel": 1
+  }
 }

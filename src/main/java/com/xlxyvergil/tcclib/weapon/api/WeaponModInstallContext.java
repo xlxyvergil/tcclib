@@ -48,6 +48,28 @@ public record WeaponModInstallContext(
         currentSlots = Collections.unmodifiableList(snapshot);
     }
 
+    /** 防御性副本：返回内部武器栈的独立拷贝，扩展校验器修改它不会污染后续校验器或真实物品。 */
+    @Override
+    public ItemStack weapon() {
+        return this.weapon.isEmpty() ? ItemStack.EMPTY : this.weapon.copy();
+    }
+
+    /** 防御性副本：返回候选件的独立拷贝，扩展校验器修改它不会污染后续校验器或真实物品。 */
+    @Override
+    public ItemStack candidate() {
+        return this.candidate.isEmpty() ? ItemStack.EMPTY : this.candidate.copy();
+    }
+
+    /** 防御性副本：逐格拷贝为不可变列表，扩展校验器修改栈/列表不会污染后续校验器或真实物品。 */
+    @Override
+    public List<ItemStack> currentSlots() {
+        List<ItemStack> copy = new ArrayList<>(this.currentSlots.size());
+        for (ItemStack stack : this.currentSlots) {
+            copy.add(stack == null || stack.isEmpty() ? ItemStack.EMPTY : stack.copy());
+        }
+        return Collections.unmodifiableList(copy);
+    }
+
     /** 当前改装位总数（{@code currentSlots} 的长度）。 */
     public int slotCount() {
         return this.currentSlots.size();

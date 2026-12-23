@@ -21,7 +21,7 @@ import net.minecraftforge.registries.RegisterEvent;
 public final class LibCreativeTab {
 
     /** 工作台 2 + 融合容器 1。 */
-    public static final int ENTRY_COUNT = 3;
+    public static final int ENTRY_COUNT = 5;
     public static final ResourceLocation TAB_ID = new ResourceLocation(Tcclib.MODID, "main");
     public static final ResourceKey<CreativeModeTab> TAB_KEY =
             ResourceKey.create(Registries.CREATIVE_MODE_TAB, TAB_ID);
@@ -33,12 +33,15 @@ public final class LibCreativeTab {
         return CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.tcclib.main"))
                 .icon(() -> new ItemStack(LibContent.FUSION_VESSEL.get()))
-                .withTabsBefore(CreativeModeTabs.COMBAT)
-                .withTabsAfter(CreativeModeTabs.FOOD_AND_DRINKS)
+                // 不声明与其它创造页的相对顺序：原 withTabsBefore(COMBAT)+withTabsAfter(FOOD_AND_DRINKS)
+                // 让 Forge 20.1 在独立服务端启动时直接报 CyclePresentException，去掉约束后按注册顺序排到最后。
                 .displayItems((parameters, output) -> {
                     output.accept(LibContent.TESHIN_WORKBENCH_ITEM.get());
                     output.accept(LibContent.RIVEN_WORKBENCH_ITEM.get());
                     output.accept(LibContent.FUSION_VESSEL.get());
+                    // 改装材料（原 TCC 创造页入口迁入，独立 TCCLib / 其他扩展均可获得）
+                    output.accept(LibContent.OROKIN_CATALYST.get());
+                    output.accept(LibContent.FORMA.get());
                 })
                 .build();
     }

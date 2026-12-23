@@ -1,6 +1,5 @@
 package com.xlxyvergil.tcclib.net;
 
-import com.xlxyvergil.tcclib.weapon.WeaponModSlotData;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -15,8 +14,9 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * 服务端 → 客户端：下发当前有效的数据包槽组定义层（id → 规范 JSON 文本）。空表也发送，用于
- * {@code /reload} 移除全部自定义槽组时清空客户端旧定义。客户端只替换数据包层，内置普通槽仍保留。
+ * 服务端 → 客户端：下发服务端代码注册表的槽组完整快照（id → 规范 JSON 文本）。
+ * 客户端只做严格一致性校验（逐 id 全字段一致即确认且不改动注册表；不一致/空表/非法条目整包拒绝），
+ * 永不覆盖本地已冻结的代码注册表。槽组不再从数据包加载。
  */
 public final class WeaponModSlotSyncS2CPacket {
 
@@ -69,7 +69,7 @@ public final class WeaponModSlotSyncS2CPacket {
         }
 
         private static void apply(Map<ResourceLocation, String> rawById) {
-            WeaponModSlotData.applySynced(rawById);
+            com.xlxyvergil.tcclib.weapon.WeaponModSlotSync.applySynced(rawById);
         }
     }
 }

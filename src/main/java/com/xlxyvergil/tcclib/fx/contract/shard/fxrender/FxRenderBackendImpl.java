@@ -66,6 +66,8 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
     private static final String[] FULLSCREEN_ATTRIBS = {"aPos"};
     /** GLOBAL_POST shares one post-process: layer bindings gate emission, channel tint is applied once at composite. */
     private static final FxBloomBinding GLOBAL_MASK_NEUTRAL = new FxBloomBinding(true, new FxColor(1f, 1f, 1f, 1f), "global_mask_neutral");
+    /** Real LWJGL-backed state access; tests substitute a pure-Java state model through the same seam. */
+    private static final GlAccess REAL_GL = new RealGlAccess();
 
     private final FxRenderDefinitionResolver resolver;
     private final LinkedHashSet<String> diagnostics = new LinkedHashSet<>();
@@ -112,11 +114,37 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
             return;
         }
         for (String d : geometry.diagnostics()) diag(d);
-        // Save the REAL caller GL state before any state change (including lazy init below).
-        GlSnapshot saved = GlSnapshot.capture();
+        // Capture the REAL caller GL state before ANY state change (including lazy init) and restore
+        // it on every exit: normal completion, early return (failed init, unusable target, zero
+        // viewport) and exceptions. No GL call is made when no context is current, so capture cannot
+        // crash on a thread without a context and never leaves partially switched state behind.
+        if (!runFrameWithGlStateRestore(REAL_GL, () -> renderFrame(geometry, snapshot, context))) {
+            diag("no current OpenGL context; fx not drawn and caller GL state left untouched");
+        }
+    }
+
+    /**
+     * Production capture/restore guard. The frame body may return early or throw; the caller's GL
+     * state is restored in {@code finally} in every case. Package-private so the zero-GPU regression
+     * test can drive this exact guard with a pure-Java GL state model.
+     */
+    static boolean runFrameWithGlStateRestore(GlAccess gl, Runnable frame) {
+        GlSnapshot saved = GlSnapshot.capture(gl);
+        if (saved == null) return false;
+        try {
+            frame.run();
+            return true;
+        } finally {
+            saved.restore();
+        }
+    }
+
+    /** Frame body after caller state has been captured; every return/throw passes the outer finally. */
+    private void renderFrame(FxFrameGeometry geometry, FxFrameSnapshot snapshot, FxRenderContext context) {
         ensureInitialized();
         if (!initialized || programs.size() < 7) return;
-        RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
+        Minecraft minecraft = Minecraft.getInstance();
+        RenderTarget target = minecraft == null ? null : minecraft.getMainRenderTarget();
         if (target == null || target.frameBufferId < 0) {
             state = FxBackendState.UNSUPPORTED_ENVIRONMENT;
             diag("main render target unavailable; fx not drawn");
@@ -143,8 +171,6 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
             diag(f.getMessage());
         } catch (RuntimeException ex) {
             diag("render failed: " + ex);
-        } finally {
-            saved.restore(target);
         }
     }
 
@@ -159,11 +185,15 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
     public void onResourceReload(FxReloadKind kind) {
         Objects.requireNonNull(kind, "kind");
         if (closed) return;
-        GlSnapshot saved = GlSnapshot.capture();
+        GlSnapshot saved = GlSnapshot.capture(REAL_GL);
+        if (saved == null) {
+            diag("resource reload without a current OpenGL context; GPU resources left untouched");
+            return;
+        }
         try {
             disposeGl();
         } finally {
-            saved.restore(Minecraft.getInstance() == null ? null : Minecraft.getInstance().getMainRenderTarget());
+            saved.restore();
         }
         initialized = false;
         bloomBroken = false;
@@ -186,11 +216,15 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
     @Override
     public void close() {
         if (closed) return;
-        GlSnapshot saved = GlSnapshot.capture();
-        try {
-            disposeGl();
-        } finally {
-            saved.restore(Minecraft.getInstance() == null ? null : Minecraft.getInstance().getMainRenderTarget());
+        GlSnapshot saved = GlSnapshot.capture(REAL_GL);
+        if (saved != null) {
+            try {
+                disposeGl();
+            } finally {
+                saved.restore();
+            }
+        } else {
+            diag("close without a current OpenGL context; GPU resources were not deleted");
         }
         closed = true;
         initialized = false;
@@ -814,99 +848,244 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
 
 
     /**
-     * Exact GL state captured from the caller BEFORE any fx-render state change and restored in
-     * reverse after the frame (including lazy GPU init, texture/shader/FBO creation and failure
-     * paths). All queries and restores go through the verified GlStateManager/RenderSystem
-     * wrappers that both MC lines expose; no reflection GL. Viewport and scissor boxes cannot be
-     * queried through those wrappers (GL_VIEWPORT/GL_SCISSOR_BOX need four ints), so the backend
-     * never changes scissor at all (frames are skipped with a diagnostic if caller scissor is on)
-     * and viewport is restored to the main target size; a caller-modified viewport is a documented
-     * remaining gap pending verified LWJGL GL11 FQN authorization.
+     * Narrow seam between the state snapshot and real OpenGL. Production uses {@link RealGlAccess},
+     * whose methods delegate to the exact LWJGL / GlStateManager / RenderSystem entry points used
+     * before; the zero-GPU regression test supplies a pure-Java state model on the same seam.
+     */
+    interface GlAccess {
+        int getInteger(int pname);
+
+        void getIntegerv(int pname, int[] params);
+
+        void getFloatv(int pname, float[] params);
+
+        void activeTexture(int texture);
+
+        void bindTexture(int texture);
+
+        void viewport(int x, int y, int width, int height);
+
+        void enableScissor(int x, int y, int width, int height);
+
+        void disableScissor();
+
+        void bindFramebuffer(int target, int framebuffer);
+
+        void useProgram(int program);
+
+        void bindVertexArray(int vao);
+
+        void bindBuffer(int target, int buffer);
+
+        void blend(boolean enabled);
+
+        void blendFuncSeparate(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha);
+
+        void blendEquationSeparate(int rgb, int alpha);
+
+        void depthTest(boolean enabled);
+
+        void depthFunc(int func);
+
+        void depthMask(boolean mask);
+
+        void cull(boolean enabled);
+
+        void colorMask(boolean red, boolean green, boolean blue, boolean alpha);
+
+        void pixelStore(int pname, int value);
+
+        void clearColor(float red, float green, float blue, float alpha);
+    }
+
+    /** Real GL state access for the render thread; no new wrapper or GL function is introduced. */
+    private static final class RealGlAccess implements GlAccess {
+        @Override public int getInteger(int pname) { return GlStateManager._getInteger(pname); }
+
+        @Override public void getIntegerv(int pname, int[] params) { GL11.glGetIntegerv(pname, params); }
+
+        @Override public void getFloatv(int pname, float[] params) { GL11.glGetFloatv(pname, params); }
+
+        @Override public void activeTexture(int texture) { GL13.glActiveTexture(texture); }
+
+        @Override public void bindTexture(int texture) { GlStateManager._bindTexture(texture); }
+
+        @Override public void viewport(int x, int y, int width, int height) { GL11.glViewport(x, y, width, height); }
+
+        @Override public void enableScissor(int x, int y, int width, int height) { RenderSystem.enableScissor(x, y, width, height); }
+
+        @Override public void disableScissor() { RenderSystem.disableScissor(); }
+
+        @Override public void bindFramebuffer(int target, int framebuffer) { GlStateManager._glBindFramebuffer(target, framebuffer); }
+
+        @Override public void useProgram(int program) { GlStateManager._glUseProgram(program); }
+
+        @Override public void bindVertexArray(int vao) { GlStateManager._glBindVertexArray(vao); }
+
+        @Override public void bindBuffer(int target, int buffer) { GlStateManager._glBindBuffer(target, buffer); }
+
+        @Override public void blend(boolean enabled) {
+            if (enabled) RenderSystem.enableBlend(); else RenderSystem.disableBlend();
+        }
+
+        @Override public void blendFuncSeparate(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha) {
+            RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
+        }
+
+        @Override public void blendEquationSeparate(int rgb, int alpha) { GL20.glBlendEquationSeparate(rgb, alpha); }
+
+        @Override public void depthTest(boolean enabled) {
+            if (enabled) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
+        }
+
+        @Override public void depthFunc(int func) { RenderSystem.depthFunc(func); }
+
+        @Override public void depthMask(boolean mask) { RenderSystem.depthMask(mask); }
+
+        @Override public void cull(boolean enabled) {
+            if (enabled) RenderSystem.enableCull(); else RenderSystem.disableCull();
+        }
+
+        @Override public void colorMask(boolean red, boolean green, boolean blue, boolean alpha) {
+            RenderSystem.colorMask(red, green, blue, alpha);
+        }
+
+        @Override public void pixelStore(int pname, int value) { GlStateManager._pixelStore(pname, value); }
+
+        @Override public void clearColor(float red, float green, float blue, float alpha) {
+            RenderSystem.clearColor(red, green, blue, alpha);
+        }
+    }
+
+    /**
+     * Exact GL state captured from the caller BEFORE any fx-render state change and restored after
+     * the frame (including lazy GPU init, texture/shader/FBO creation and every failure path).
+     * Queries use the verified GlStateManager wrappers plus the LWJGL calls already used by this
+     * backend; viewport, scissor box and colour mask are read as four ints and the clear colour as
+     * four floats (GL_COLOR_CLEAR_VALUE is a float query). Besides bindings and pipeline switches
+     * the snapshot includes UNPACK_ALIGNMENT (changed by own texture uploads), the clear colour
+     * (changed by emission-mask clears) and the texture binding of the caller's active unit (which
+     * lazy texture creation may overwrite on any unit, not only 0..2).
      */
     private static final class GlSnapshot {
-        final int readFbo, drawFbo, program, vao, arrayBuffer, elementBuffer, activeTexture, tex0, tex1, tex2;
+        final GlAccess gl;
+        final int readFbo, drawFbo, program, vao, arrayBuffer, elementBuffer, activeTexture, tex0, tex1, tex2, activeTex;
         final boolean blend, depthTest, cull, scissorEnabled;
         final int blendSrcRgb, blendDstRgb, blendSrcA, blendDstA, blendEqRgb, blendEqA;
-        final int depthFunc, depthMask;
+        final int depthFunc, depthMask, unpackAlignment;
         final int[] colorMask, viewport, scissorBox;
+        final float[] clearColor;
 
-        private GlSnapshot(int readFbo, int drawFbo, int program, int vao, int arrayBuffer, int elementBuffer, int activeTexture, int tex0, int tex1, int tex2,
+        private GlSnapshot(GlAccess gl, int readFbo, int drawFbo, int program, int vao, int arrayBuffer, int elementBuffer,
+                           int activeTexture, int tex0, int tex1, int tex2, int activeTex,
                            boolean blend, boolean depthTest, boolean cull, boolean scissorEnabled,
                            int blendSrcRgb, int blendDstRgb, int blendSrcA, int blendDstA, int blendEqRgb, int blendEqA,
-                           int depthFunc, int depthMask, int[] colorMask, int[] viewport, int[] scissorBox) {
+                           int depthFunc, int depthMask, int unpackAlignment,
+                           int[] colorMask, int[] viewport, int[] scissorBox, float[] clearColor) {
+            this.gl = gl;
             this.readFbo = readFbo; this.drawFbo = drawFbo; this.program = program; this.vao = vao; this.arrayBuffer = arrayBuffer;
             this.elementBuffer = elementBuffer; this.activeTexture = activeTexture; this.tex0 = tex0; this.blend = blend; this.depthTest = depthTest;
-            this.tex1 = tex1; this.tex2 = tex2;
+            this.tex1 = tex1; this.tex2 = tex2; this.activeTex = activeTex;
             this.cull = cull; this.scissorEnabled = scissorEnabled; this.blendSrcRgb = blendSrcRgb; this.blendDstRgb = blendDstRgb;
             this.blendSrcA = blendSrcA; this.blendDstA = blendDstA; this.blendEqRgb = blendEqRgb; this.blendEqA = blendEqA;
-            this.depthFunc = depthFunc; this.depthMask = depthMask; this.colorMask = colorMask; this.viewport = viewport; this.scissorBox = scissorBox;
+            this.depthFunc = depthFunc; this.depthMask = depthMask; this.unpackAlignment = unpackAlignment;
+            this.colorMask = colorMask; this.viewport = viewport; this.scissorBox = scissorBox; this.clearColor = clearColor;
         }
 
-        static GlSnapshot capture() {
-            int[] active = new int[1], viewport = new int[4], scissor = new int[4], colorMask = new int[4];
-            GL11.glGetIntegerv(FxGl.ACTIVE_TEXTURE, active);
-            int read = q(FxGl.READ_FRAMEBUFFER_BINDING);
-            int draw = q(FxGl.DRAW_FRAMEBUFFER_BINDING);
-            int program = q(FxGl.CURRENT_PROGRAM);
-            int vao = q(FxGl.VERTEX_ARRAY_BINDING);
-            int array = q(FxGl.ARRAY_BUFFER_BINDING);
-            int element = q(FxGl.ELEMENT_ARRAY_BUFFER_BINDING);
-            int blend = q(FxGl.BLEND), depth = q(FxGl.DEPTH_TEST), cull = q(FxGl.CULL_FACE);
-            int sc = q(FxGl.SCISSOR_TEST);
-            int srcRgb = q(FxGl.BLEND_SRC_RGB), dstRgb = q(FxGl.BLEND_DST_RGB), srcA = q(FxGl.BLEND_SRC_ALPHA), dstA = q(FxGl.BLEND_DST_ALPHA);
-            int eqRgb = q(FxGl.BLEND_EQUATION_RGB), eqA = q(FxGl.BLEND_EQUATION_ALPHA);
-            int dfunc = q(FxGl.DEPTH_FUNC), dmask = q(FxGl.DEPTH_WRITEMASK);
-            GL11.glGetIntegerv(FxGl.VIEWPORT, viewport);
-            GL11.glGetIntegerv(FxGl.SCISSOR_BOX, scissor);
-            GL11.glGetIntegerv(FxGl.COLOR_WRITEMASK, colorMask);
-            // Save texture bindings on the units fx-render may use (0 for main/mask/blur/modern, 1 and 2
-            // additionally for the legacy per-emitter resolve); caller's active unit is restored in restore().
-            GL13.glActiveTexture(FxGl.TEXTURE0);
-            int t0 = q(FxGl.TEXTURE_BINDING_2D);
-            GL13.glActiveTexture(FxGl.TEXTURE1);
-            int t1 = q(FxGl.TEXTURE_BINDING_2D);
-            GL13.glActiveTexture(FxGl.TEXTURE2);
-            int t2 = q(FxGl.TEXTURE_BINDING_2D);
-            GL13.glActiveTexture(active[0]);
-            return new GlSnapshot(read, draw, program, vao, array, element, active[0], t0, t1, t2, blend != 0, depth != 0, cull != 0, sc != 0,
-                    srcRgb, dstRgb, srcA, dstA, eqRgb, eqA, dfunc, dmask, colorMask, viewport, scissor);
+        /**
+         * Reads all state before anything is changed. Returns {@code null} when no GL context can be
+         * queried (LWJGL IllegalStateException / missing GL library); any temporary texture-unit
+         * switch made while reading is undone in {@code finally}.
+         */
+        static GlSnapshot capture(GlAccess gl) {
+            if (gl == null) return null;
+            int[] active = new int[1];
+            try {
+                gl.getIntegerv(FxGl.ACTIVE_TEXTURE, active);
+            } catch (RuntimeException | LinkageError ex) {
+                return null;
+            }
+            boolean switched = false;
+            try {
+                int read = gl.getInteger(FxGl.READ_FRAMEBUFFER_BINDING);
+                int draw = gl.getInteger(FxGl.DRAW_FRAMEBUFFER_BINDING);
+                int program = gl.getInteger(FxGl.CURRENT_PROGRAM);
+                int vao = gl.getInteger(FxGl.VERTEX_ARRAY_BINDING);
+                int array = gl.getInteger(FxGl.ARRAY_BUFFER_BINDING);
+                int element = gl.getInteger(FxGl.ELEMENT_ARRAY_BUFFER_BINDING);
+                int blend = gl.getInteger(FxGl.BLEND), depth = gl.getInteger(FxGl.DEPTH_TEST), cull = gl.getInteger(FxGl.CULL_FACE);
+                int sc = gl.getInteger(FxGl.SCISSOR_TEST);
+                int srcRgb = gl.getInteger(FxGl.BLEND_SRC_RGB), dstRgb = gl.getInteger(FxGl.BLEND_DST_RGB);
+                int srcA = gl.getInteger(FxGl.BLEND_SRC_ALPHA), dstA = gl.getInteger(FxGl.BLEND_DST_ALPHA);
+                int eqRgb = gl.getInteger(FxGl.BLEND_EQUATION_RGB), eqA = gl.getInteger(FxGl.BLEND_EQUATION_ALPHA);
+                int dfunc = gl.getInteger(FxGl.DEPTH_FUNC), dmask = gl.getInteger(FxGl.DEPTH_WRITEMASK);
+                int unpack = gl.getInteger(FxGl.UNPACK_ALIGNMENT);
+                int[] viewport = new int[4], scissor = new int[4], colorMask = new int[4];
+                float[] clearColor = new float[4];
+                gl.getIntegerv(FxGl.VIEWPORT, viewport);
+                gl.getIntegerv(FxGl.SCISSOR_BOX, scissor);
+                gl.getIntegerv(FxGl.COLOR_WRITEMASK, colorMask);
+                gl.getFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor);
+                // Binding of the caller's active unit (texture uploads bind there) and of units 0..2
+                // (main/mask/blur and the legacy per-emitter resolve); the active unit is restored below.
+                int activeTex = gl.getInteger(FxGl.TEXTURE_BINDING_2D);
+                switched = true;
+                gl.activeTexture(FxGl.TEXTURE0);
+                int t0 = gl.getInteger(FxGl.TEXTURE_BINDING_2D);
+                gl.activeTexture(FxGl.TEXTURE1);
+                int t1 = gl.getInteger(FxGl.TEXTURE_BINDING_2D);
+                gl.activeTexture(FxGl.TEXTURE2);
+                int t2 = gl.getInteger(FxGl.TEXTURE_BINDING_2D);
+                return new GlSnapshot(gl, read, draw, program, vao, array, element, active[0], t0, t1, t2, activeTex,
+                        blend != 0, depth != 0, cull != 0, sc != 0, srcRgb, dstRgb, srcA, dstA, eqRgb, eqA,
+                        dfunc, dmask, unpack, colorMask, viewport, scissor, clearColor);
+            } catch (RuntimeException | LinkageError ex) {
+                return null;
+            } finally {
+                if (switched) {
+                    try {
+                        gl.activeTexture(active[0]);
+                    } catch (RuntimeException | LinkageError ignored) {
+                    }
+                }
+            }
         }
 
-        private static int q(int pname) {
-            return GlStateManager._getInteger(pname);
-        }
-
-        void restore(RenderTarget target) {
+        void restore() {
             try {
                 // viewport / scissor box: exact values read from GL before any change
-                GL11.glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
-                if (scissorEnabled) RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
-                else RenderSystem.disableScissor();
+                gl.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+                if (scissorEnabled) gl.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
+                else gl.disableScissor();
                 // render target / program / VAO / buffers
-                GlStateManager._glBindFramebuffer(FxGl.READ_FRAMEBUFFER, readFbo);
-                GlStateManager._glBindFramebuffer(FxGl.DRAW_FRAMEBUFFER, drawFbo);
-                GlStateManager._glUseProgram(program);
-                GlStateManager._glBindVertexArray(vao);
-                GlStateManager._glBindBuffer(FxGl.ARRAY_BUFFER, arrayBuffer);
-                GlStateManager._glBindBuffer(FxGl.ELEMENT_ARRAY_BUFFER, elementBuffer);
-                // texture unit bindings fx-render may touch, then the caller's active unit
-                GL13.glActiveTexture(FxGl.TEXTURE0);
-                GlStateManager._bindTexture(tex0);
-                GL13.glActiveTexture(FxGl.TEXTURE1);
-                GlStateManager._bindTexture(tex1);
-                GL13.glActiveTexture(FxGl.TEXTURE2);
-                GlStateManager._bindTexture(tex2);
-                GL13.glActiveTexture(activeTexture);
+                gl.bindFramebuffer(FxGl.READ_FRAMEBUFFER, readFbo);
+                gl.bindFramebuffer(FxGl.DRAW_FRAMEBUFFER, drawFbo);
+                gl.useProgram(program);
+                gl.bindVertexArray(vao);
+                gl.bindBuffer(FxGl.ARRAY_BUFFER, arrayBuffer);
+                gl.bindBuffer(FxGl.ELEMENT_ARRAY_BUFFER, elementBuffer);
+                // texture unit bindings fx-render may touch, then the caller's active unit and its binding
+                gl.activeTexture(FxGl.TEXTURE0);
+                gl.bindTexture(tex0);
+                gl.activeTexture(FxGl.TEXTURE1);
+                gl.bindTexture(tex1);
+                gl.activeTexture(FxGl.TEXTURE2);
+                gl.bindTexture(tex2);
+                gl.activeTexture(activeTexture);
+                gl.bindTexture(activeTex);
                 // pipeline switches restored from the snapshot
-                if (blend) RenderSystem.enableBlend(); else RenderSystem.disableBlend();
-                RenderSystem.blendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcA, blendDstA);
-                GL20.glBlendEquationSeparate(blendEqRgb, blendEqA);
-                if (depthTest) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
-                RenderSystem.depthFunc(depthFunc);
-                RenderSystem.depthMask(depthMask != 0);
-                if (cull) RenderSystem.enableCull(); else RenderSystem.disableCull();
-                RenderSystem.colorMask(colorMask[0] != 0, colorMask[1] != 0, colorMask[2] != 0, colorMask[3] != 0);
-            } catch (RuntimeException ex) {
+                gl.blend(blend);
+                gl.blendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcA, blendDstA);
+                gl.blendEquationSeparate(blendEqRgb, blendEqA);
+                gl.depthTest(depthTest);
+                gl.depthFunc(depthFunc);
+                gl.depthMask(depthMask != 0);
+                gl.cull(cull);
+                gl.colorMask(colorMask[0] != 0, colorMask[1] != 0, colorMask[2] != 0, colorMask[3] != 0);
+                // UNPACK_ALIGNMENT is changed by own texture uploads; clear colour by the bloom mask clear.
+                gl.pixelStore(FxGl.UNPACK_ALIGNMENT, unpackAlignment);
+                gl.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
+            } catch (RuntimeException | LinkageError ex) {
                 System.err.println("[fx-render] state restore failed: " + ex);
             }
         }

@@ -8,7 +8,7 @@ The library only registers shared facilities (workbenches, fusion vessel, the ba
 
 Want to add your own modification cards or Riven content? See the bilingual guides:
 
-- [README_ADDON.md](README_ADDON.md) - registering ordinary `WeaponModItem` cards, mandatory `slotGroups` in variant JSON, datapack slot definitions under `data/<ns>/weapon_mod_slots/`, models/predicates, optional per-variant `maxLevel` in the variant JSON, effects and troubleshooting.
+- [README_ADDON.md](README_ADDON.md) - registering ordinary `WeaponModItem` cards, mandatory `slotGroups` in variant JSON, code-registered slot groups (`WeaponModSlots.register` in the common constructor; datapack `weapon_mod_slots/*.json` is no longer read), models/predicates, optional per-variant `maxLevel` in the variant JSON, effects and troubleshooting.
 - [README_RIVEN.md](README_RIVEN.md) - Riven hosts, the eight typed Riven JSON variants and affix pools, priorities, limitations and troubleshooting.
 - [README_PANEL_API.md](README_PANEL_API.md) (1.20.1) - modular Modify-page slot panels: `WeaponModPanelModule` / `ClientWeaponModPanelModule`, claimed slot groups, custom positions and drawing, default fallback trays, display-rank offset and installation validators. Content mods can own an entire slot panel without Mixin or a private `MenuType`.
 

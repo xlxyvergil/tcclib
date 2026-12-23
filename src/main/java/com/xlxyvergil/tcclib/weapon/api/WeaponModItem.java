@@ -105,7 +105,11 @@ public class WeaponModItem extends Item {
         if (!this.variantIds.contains(path)) {
             return null;
         }
-        WeaponRestriction restriction = this.restrictionFor(path);
+        // 先按完整变体 id 做命名空间隔离解析；未命中才回退物品自己的 path 覆写（兼容既有自定义物品）
+        WeaponRestriction restriction = WeaponModRules.restrictionForId(definition.id());
+        if (restriction == null) {
+            restriction = this.restrictionFor(path);
+        }
         return new WeaponModProfile(path, restriction == null ? WeaponRestriction.any() : restriction,
                 definition.slotGroups());
     }
@@ -214,65 +218,12 @@ public class WeaponModItem extends Item {
     }
 
     // ------------------------------------------------------------------ 特效钩子
-
-    /** 开火（服务端、扣弹前）；触发武器为开火枪。 */
-    protected void onGunFire(GunFireContext ctx) {
-    }
-
-    /** 枪械爆头（非致死与致死共用一个钩子，用 {@link GunHeadshotContext#lethal()} 区分）。 */
-    protected void onGunHeadshot(GunHeadshotContext ctx) {
-    }
-
-    /** 枪械击杀（含爆头击杀）。 */
-    protected void onGunKill(GunKillContext ctx) {
-    }
-
-    /** 枪械命中结算 Pre（服务端），由开火快照分派到开火枪的安装项。 */
-    protected void onGunHurtPre(GunHurtContext ctx) {
-    }
-
     /** 持有者造成近战/通用伤害（LivingHurtEvent，LOW 优先级分派）。 */
     protected void onHurt(OwnerHurtContext ctx) {
     }
 
     /** 持有者击杀目标（LivingDeathEvent）。 */
     protected void onLivingDeath(OwnerKillContext ctx) {
-    }
-
-    /** 开火桥：校验 ctx 非空、安装项物品为 this 且画像非空。 */
-    public final void onGunFireFor(GunFireContext ctx) {
-        if (ctx == null || ctx.profile() == null || ctx.installed() == null
-                || ctx.installed().stack().getItem() != this) {
-            return;
-        }
-        this.onGunFire(ctx);
-    }
-
-    /** 爆头桥。 */
-    public final void onGunHeadshotFor(GunHeadshotContext ctx) {
-        if (ctx == null || ctx.profile() == null || ctx.installed() == null
-                || ctx.installed().stack().getItem() != this) {
-            return;
-        }
-        this.onGunHeadshot(ctx);
-    }
-
-    /** 击杀桥。 */
-    public final void onGunKillFor(GunKillContext ctx) {
-        if (ctx == null || ctx.profile() == null || ctx.installed() == null
-                || ctx.installed().stack().getItem() != this) {
-            return;
-        }
-        this.onGunKill(ctx);
-    }
-
-    /** 命中 Pre 桥。 */
-    public final void onGunHurtPreFor(GunHurtContext ctx) {
-        if (ctx == null || ctx.profile() == null || ctx.installed() == null
-                || ctx.installed().stack().getItem() != this) {
-            return;
-        }
-        this.onGunHurtPre(ctx);
     }
 
     /** 受伤/伤害桥。 */

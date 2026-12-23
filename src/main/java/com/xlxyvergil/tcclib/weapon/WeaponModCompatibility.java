@@ -1,8 +1,5 @@
 package com.xlxyvergil.tcclib.weapon;
 
-import com.tacz.guns.api.TimelessAPI;
-import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.resource.index.CommonGunIndex;
 import com.xlxyvergil.tcclib.weapon.api.WeaponKind;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModItem;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModProfile;
@@ -43,17 +40,17 @@ public final class WeaponModCompatibility {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
-        IGun gun = IGun.getIGunOrNull(stack);
-        if (gun != null) {
-            ResourceLocation gunId = gun.getGunId(stack);
-            String gunType = null;
-            if (gunId != null) {
-                gunType = TimelessAPI.getCommonGunIndex(gunId)
-                        .map(CommonGunIndex::getType)
-                        .map(GunTypeChecker::normalizeGunType)
-                        .orElse(null);
+        // 通用装备适配 SPI：扩展模组注册的适配器优先于内置分类（TaCZ / 弓弩 / 近战）
+        WeaponKind adapted = EquipmentAdapters.classify(stack);
+        if (adapted != null) {
+            return adapted;
+        }
+        // 可选 TaCZ 接入：仅安装 tacz 时加载后端类
+        if (net.minecraftforge.fml.ModList.get().isLoaded("tacz")) {
+            WeaponKind gunKind = com.xlxyvergil.tcclib.compat.tacz.TaczGunBackend.classifyGun(stack);
+            if (gunKind != null) {
+                return gunKind;
             }
-            return WeaponKind.gun(gunType);
         }
         if (GunTypeChecker.isBowOrCrossbow(stack)) {
             return WeaponKind.bow();
