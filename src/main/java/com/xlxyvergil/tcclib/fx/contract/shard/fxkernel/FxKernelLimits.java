@@ -6,6 +6,10 @@ package com.xlxyvergil.tcclib.fx.contract.shard.fxkernel;
  * counted in {@code rejectedSpawnPoolFull}). On top of that the kernel keeps bounded global pools
  * so a hostile/many-instance scene cannot grow without bound; overflow is always counted in
  * {@link com.xlxyvergil.tcclib.client.fx.api.FxRuntimeStats} and never silently hidden.
+ *
+ * <p>Particle capacity is a concurrency bound on the currently live set, not a lifetime emission
+ * quota: {@code emittedTotal} keeps growing as particles are born and die, while a slot freed by
+ * natural death or discard becomes available to later emissions of the same runtime.</p>
  */
 public final class FxKernelLimits {
 
@@ -13,7 +17,7 @@ public final class FxKernelLimits {
     public final int maxPointsPerRibbon;
     /** Maximum total raw history points across all ribbons of all open scenes. */
     public final int maxTotalRibbonPoints;
-    /** Maximum live particles across all open scenes. */
+    /** Maximum concurrently live particles across all open scenes of one runtime. */
     public final int maxTotalParticles;
 
     public FxKernelLimits(int maxPointsPerRibbon, int maxTotalRibbonPoints, int maxTotalParticles) {

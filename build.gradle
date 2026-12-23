@@ -22,21 +22,6 @@ def jarFileName = "${mod_id}-${mod_version}-${minecraft_version}.jar"
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
-// Dev-only source set: real-container self-test harness. It is compiled for the isolated self-test run only and is
-// NOT part of sourceSets.main, so jar / jarJar / devJar never contain the test class or its event listener.
-sourceSets {
-    containerSelfTest {
-        java.srcDir 'src/selftest/java'
-        compileClasspath += sourceSets.main.output + configurations.compileClasspath
-        runtimeClasspath += sourceSets.main.output + sourceSets.main.resources + configurations.runtimeClasspath
-    }
-}
-configurations {
-    containerSelfTestImplementation.extendsFrom implementation
-    containerSelfTestCompileOnly.extendsFrom compileOnly
-    containerSelfTestRuntimeOnly.extendsFrom runtimeOnly
-}
-
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
     copyIdeResources = true
@@ -57,24 +42,7 @@ minecraft {
             workingDirectory project.file('run')
             args '--mod', mod_id, '--all'
         }
-        // Dev-only isolated server for the real-container install transaction self-test.
-        // Fresh flat world under run-selftest; never touches the existing run/run-server/run-client saves.
-        containerSelfTestServer {
-            parent runs.server
-            workingDirectory project.file('run-selftest')
-            args '--nogui'
-            property 'tcclib.selftest', 'true'
-        }
     }
-}
-
-// ForgeGradle fills the built-in `server` run defaults after evaluation; merge them into the dev-only
-// self-test run then (deferred so main/args/jvmArgs/env/props are actually populated).
-afterEvaluate {
-    def selfTestRun = minecraft.runs.findByName('containerSelfTestServer')
-    selfTestRun?.mergeParents()
-    // main resources (mods.toml / mixin config) + main classes must stay first; append the dev-only harness.
-    selfTestRun?.setSources([sourceSets.main, sourceSets.containerSelfTest])
 }
 
 // TAA 1.4.10 官方 CurseForge 发布件（MC 1.20.1 Forge，fileId 10550785）。

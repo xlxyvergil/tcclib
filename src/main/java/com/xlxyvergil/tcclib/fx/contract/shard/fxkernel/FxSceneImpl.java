@@ -222,7 +222,10 @@ final class SceneImpl implements FxScene {
             FxParticle p = particles.get(i);
             if (p.discarded || p.removed) {
                 particles.remove(i);
-                if (!p.discarded) p.owner.onParticleGone(p);
+                if (!p.discarded) {
+                    p.owner.onParticleGone(p);
+                    runtime.releaseParticleSlot();
+                }
             }
         }
         // 5. reap dead ribbons
@@ -271,7 +274,10 @@ final class SceneImpl implements FxScene {
             FxParticle p = particles.get(i);
             if (p.discarded || p.removed) {
                 particles.remove(i);
-                if (!p.discarded) p.owner.onParticleGone(p);
+                if (!p.discarded) {
+                    p.owner.onParticleGone(p);
+                    runtime.releaseParticleSlot();
+                }
             }
         }
         for (int i = ribbons.size() - 1; i >= 0; i--) {
@@ -298,9 +304,11 @@ final class SceneImpl implements FxScene {
             FxParticle p = it.next();
             if (p.owner == owner) {
                 it.remove();
-                if (!p.removed) removedCount++;
-                p.discarded = true;
-                runtime.liveParticlesTracked--;
+                if (!p.discarded) {
+                    if (!p.removed) removedCount++;
+                    p.discarded = true;
+                    runtime.releaseParticleSlot();
+                }
             }
         }
         runtime.discardedResiduals += removedCount;
@@ -332,7 +340,7 @@ final class SceneImpl implements FxScene {
             if (!p.discarded) {
                 if (!p.removed) runtime.discardedResiduals++;
                 p.discarded = true;
-                runtime.liveParticlesTracked--;
+                runtime.releaseParticleSlot();
             }
         }
         particles.clear();

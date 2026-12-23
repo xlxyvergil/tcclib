@@ -312,14 +312,16 @@ final class FxEmitterRuntime extends FxComponentBase {
     private void spawnParticleModern(float birthFraction, float dt) {
         SceneImpl scene = instance.scene;
         FxKernelRuntime rt = scene.runtime;
-        if (rt.liveParticlesTracked >= scene.limits.maxTotalParticles) {
-            rt.rejectedSpawnPoolFull++;
-            return;
+        if (!rt.tryReserveParticleSlot()) return;
+        FxParticle p;
+        try {
+            p = FxParticle.birth(this, currentWorldTransform());
+            scene.particles.add(p);
+        } catch (RuntimeException | Error e) {
+            rt.releaseParticleSlot();
+            throw e;
         }
-        FxParticle p = FxParticle.birth(this, currentWorldTransform());
-        scene.particles.add(p);
         liveCount++;
-        rt.liveParticlesTracked++;
         rt.emittedTotal++;
         float remainingDt = (1f - birthFraction) * dt;
         if (remainingDt > 1.0e-6f) {
@@ -330,14 +332,16 @@ final class FxEmitterRuntime extends FxComponentBase {
     private void spawnParticle() {
         SceneImpl scene = instance.scene;
         FxKernelRuntime rt = scene.runtime;
-        if (rt.liveParticlesTracked >= scene.limits.maxTotalParticles) {
-            rt.rejectedSpawnPoolFull++;
-            return;
+        if (!rt.tryReserveParticleSlot()) return;
+        FxParticle p;
+        try {
+            p = FxParticle.birth(this, currentWorldTransform());
+            scene.particles.add(p);
+        } catch (RuntimeException | Error e) {
+            rt.releaseParticleSlot();
+            throw e;
         }
-        FxParticle p = FxParticle.birth(this, currentWorldTransform());
-        scene.particles.add(p);
         liveCount++;
-        rt.liveParticlesTracked++;
         rt.emittedTotal++;
     }
 
