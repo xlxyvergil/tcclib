@@ -13,6 +13,26 @@
 自 0.1.5 起两者都不再内嵌 Fused Critical Core——它是独立必需依赖。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.4.0-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+- 将通用改装系统、卡牌安装校验、槽位注册、容量与极性、奥罗金催化剂和 Forma 迁入 TCCLib。内容模组可以通过库 API 注册自己的改装件；TaCZ 和 TAA 集成可选。
+- 泰辛工作台改装面板仅在模块放不下时分页；安装事务由服务端确认后提交。
+- 自研粒子与泛光替代 Photon；修复粒子自然退出后未释放配额，以及特效恢复 GL 状态时引发的物品与 HUD 渲染异常。
+- 旧 `tcc:` 库级改装数据不自动迁移；更新已有世界前请备份。
+
+### English
+
+For Forge 1.20.1.
+
+- TCCLib now owns equipment modding, installation validation, slot registration, capacity and polarities, the Orokin Catalyst, and Forma. Add-ons can register their own mods; TaCZ and TAA integrations are optional.
+- The Teshin modding panel paginates only when modules overflow. Installations commit after server-side validation.
+- Replaced Photon with an internal particle and bloom renderer. Fixed particle capacity not being reclaimed on expiry and GL state restoration that could corrupt item and HUD rendering.
+- Legacy library-level `tcc:` modding data is not migrated automatically. Back up existing worlds before upgrading.
+
 ## v0.3.1-1.20.1
 
 ### 中文

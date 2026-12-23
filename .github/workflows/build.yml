@@ -308,19 +308,13 @@ jobs:
             echo "::error::could not resolve CurseForge game version ids for ${mc} / ${loader_name} / environment (client=${client_id:-?} server=${server_id:-?})"
             exit 1
           fi
-          # 未过审的项目（例如 tcclib 刚建时）暂时不能挂，等审核通过再补进这个列表。
-          # File-level relations for CurseForge: the launcher app installs these too.
+          # File-level relations for CurseForge must match the mod metadata and packaged jar.
           # 2026-12 CurseForge Upload API 校验要求 relations.projects[] 使用 slug + type
           # （旧 projectID / relationType 字段会被 400 拒绝：Required properties are missing: slug, type）。
-          # requiredDependency = must be installed; embeddedLibrary = bundled inside our jar.
-          # fused-critical（CurseForge 项目 id 1859610，slug=fused-critical）：Fused Critical Core。
-          # 自 0.1.5 起**不再 jarJar 内嵌**（build.gradle 里是 implementation，不是 jarJar），
-          # mods.toml 里 mandatory=true → 玩家必须自己装。不在这里列成 requiredDependency，
-          # 文件页就不显示这个前置，下载的人会以为装上 tcclib 就能跑。
           relations='[
-            {"slug": "timeless-and-classics-zero", "type": "requiredDependency"},
-            {"slug": "taczattributeadd", "type": "requiredDependency"},
-            {"slug": "fused-critical", "type": "requiredDependency"}
+            {"slug": "timeless-and-classics-zero", "type": "optionalDependency"},
+            {"slug": "taczattributeadd", "type": "optionalDependency"},
+            {"slug": "fused-critical", "type": "embeddedLibrary"}
           ]'
           meta=$(jq -n --arg cl "$changelog" --arg name "$name" --arg rt "$release_type" \
             --argjson rel "$relations" \
