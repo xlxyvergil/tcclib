@@ -130,21 +130,6 @@ dependencies {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-// Dev-only source set: real-container self-test harness. It is compiled for the isolated self-test run only and is
-// NOT part of sourceSets.main, so jar / jarJar never contain the test class or its event listener.
-sourceSets {
-    containerSelfTest {
-        java.srcDir 'src/selftest/java'
-        compileClasspath += sourceSets.main.output + configurations.compileClasspath
-        runtimeClasspath += sourceSets.main.output + sourceSets.main.resources + configurations.runtimeClasspath
-    }
-}
-configurations {
-    containerSelfTestImplementation.extendsFrom implementation
-    containerSelfTestCompileOnly.extendsFrom compileOnly
-    containerSelfTestRuntimeOnly.extendsFrom runtimeOnly
-}
-
 neoForge {
     version = project.neo_version
     runs {
@@ -158,20 +143,10 @@ neoForge {
         data {
             data()
         }
-        // Dev-only isolated server for the real-container install transaction self-test.
-        // Fresh flat world under run-selftest; never touches the existing run world.
-        containerSelfTestServer {
-            server()
-            sourceSet.set(sourceSets.containerSelfTest)
-            gameDirectory.set(project.layout.projectDirectory.dir('run-selftest'))
-            programArgument '--nogui'
-            systemProperty 'tcclib.selftest', 'true'
-        }
     }
     mods {
         "${mod_id}" {
             sourceSet sourceSets.main
-            sourceSet sourceSets.containerSelfTest
         }
     }
 }

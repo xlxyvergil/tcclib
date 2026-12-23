@@ -48,6 +48,7 @@ public final class FxKernelRuntime implements FxRuntime, FxKernelService {
     long rejectedRibbonCapacity;
     long discardedResiduals;
     long liveRibbonPoints;
+    /** Currently live particles across all open scenes; this is the only quantity charged against limits.maxTotalParticles. */
     long liveParticlesTracked;
     long lastClientTick;
     long snapshotRevision;
@@ -156,11 +157,30 @@ public final class FxKernelRuntime implements FxRuntime, FxKernelService {
     public void tick(long clientTick) {
         ticksAdvanced++;
         lastClientTick = clientTick;
-        long before = liveParticlesTracked;
         for (SceneImpl scene : new ArrayList<>(scenes.values())) scene.tick(clientTick);
-        if (liveParticlesTracked > before) {
-            // tracked increments happen on spawn; nothing to do (kept for clarity/diagnostics)
+    }
+
+    /**
+     * Reserves one slot in the runtime-wide pool of currently live particles. The budget is shared
+     * by every scene, instance and emitter of this runtime and is returned whenever a particle
+     * leaves the live set (natural death or hard discard). emittedTotal is a lifetime diagnostic
+     * counter and is never a capacity budget.
+     */
+    boolean tryReserveParticleSlot() {
+        if (liveParticlesTracked >= limits.maxTotalParticles) {
+            rejectedSpawnPoolFull++;
+            return false;
         }
+        liveParticlesTracked++;
+        return true;
+    }
+
+    /** Returns the slot of one particle that has just left its scene's live set. */
+    void releaseParticleSlot() {
+        if (liveParticlesTracked <= 0L) {
+            throw new IllegalStateException("particle pool accounting underflow: release without a live reservation");
+        }
+        liveParticlesTracked--;
     }
 
     @Override
