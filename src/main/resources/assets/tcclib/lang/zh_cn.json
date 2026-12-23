@@ -184,5 +184,13 @@
   "tooltip.tcclib.restricted_melee.line2": "近战武器",
   "tooltip.tcclib.restricted_bow.line1": "§7限定：",
   "tooltip.tcclib.restricted_bow.line2": "弓弩",
-  "tooltip.tcclib.riven.rolls": "§8循环次数：%s"
+  "tooltip.tcclib.riven.rolls": "§8循环次数：%s",
+  "tcclib.shop.mod.page_prev": "上一页",
+  "tcclib.shop.mod.page_prev.tip": "向前循环到最后一个模块",
+  "tcclib.shop.mod.page_next": "下一页",
+  "tcclib.shop.mod.page_next.tip": "向后循环到第一个模块",
+  "tcclib.shop.mod.page_single": "只有一个模块页",
+  "tcclib.shop.canvas_too_small.title": "泰辛商店：画布过小",
+  "tcclib.shop.canvas_too_small.need": "本商店固定需要 %s x %s GUI 像素，当前画布为 %s x %s。",
+  "tcclib.shop.canvas_too_small.hint": "请在视频设置中调低界面缩放（GUI Scale）或放大窗口后重新打开。"
 }

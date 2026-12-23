@@ -17,13 +17,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-
-import com.lowdragmc.lowdraglib.gui.texture.ColorRectAndBorderTexture;
-import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture;
-import com.lowdragmc.lowdraglib.gui.texture.ProgressTexture;
-import com.lowdragmc.lowdraglib.gui.util.DrawerHelper;
-import com.lowdragmc.lowdraglib.utils.interpolate.Eases;
 import net.minecraft.util.Mth;
+
+import com.xlxyvergil.tcclib.client.gui.paint.GuiEasing;
+import com.xlxyvergil.tcclib.client.gui.paint.GuiGradientDirection;
+import com.xlxyvergil.tcclib.client.gui.paint.GuiRect;
+import com.xlxyvergil.tcclib.fx.contract.shard.guipaint.VanillaGuiPaint;
 
 import java.util.List;
 import java.util.Locale;
@@ -160,24 +159,8 @@ public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbench
     /** 本帧鼠标悬停的词条行（-1 表示没有命中），由 {@link #render} 每帧重算。 */
     private int hoveredRow = -1;
 
-    // ── LDLib 视觉层：纹理 / 进度 / 缓动特效 ──
-    // 只用 ColorRectAndBorderTexture（radius=0 → 纯 fill+border，尊重 pose z）与 DrawerHelper 渐变，
-    // 不走 shader 圆角盒，避免 vanilla GuiGraphics 下深度层冲突。
-    private final IGuiTexture insetTex = new ColorRectAndBorderTexture(COLOR_LIST, COLOR_FRAME, 1f);
-    private final IGuiTexture slotContainerTex =
-            new ColorRectAndBorderTexture(COLOR_SLOT_CONTAINER_BG, COLOR_SLOT_BORDER, 1f);
-    private final IGuiTexture slotPlayerTex =
-            new ColorRectAndBorderTexture(COLOR_SLOT_PLAYER_BG, COLOR_SLOT_BORDER, 1f);
-    private final IGuiTexture slotInputTex =
-            new ColorRectAndBorderTexture(COLOR_SLOT_CONTAINER_BG, COLOR_ACCENT, 1f);
-    private final IGuiTexture slotHoverTex =
-            new ColorRectAndBorderTexture(COLOR_ROW_HOVER, COLOR_BRASS_BRIGHT, 1f);
-    private final IGuiTexture btnActiveTex =
-            new ColorRectAndBorderTexture(COLOR_BUTTON, COLOR_BUTTON_BORDER, 1f);
-    private final IGuiTexture btnOffTex =
-            new ColorRectAndBorderTexture(COLOR_BUTTON_OFF, COLOR_BUTTON_BORDER_OFF, 1f);
-    /** 9 条转换进度（LDLib ProgressTexture）：暗底槽 + 赤毒红→橙渐变填充。 */
-    private final ProgressTexture[] progressBars = new ProgressTexture[RivenWorkbenchBlockEntity.INPUT_COUNT];
+    // ── 自研绘制层：只用原版 GuiGraphics（fill/fillGradient）+ 自有数学，保留原装饰的坐标/颜色/z 序 ──
+    private final VanillaGuiPaint paint = new VanillaGuiPaint();
     private float buttonHoverAnim;
     private int frameMouseX;
     private int frameMouseY;
@@ -187,18 +170,6 @@ public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbench
         this.imageWidth = WIDTH;
         this.imageHeight = HEIGHT;
         this.inventoryLabelY = INVENTORY_LABEL_Y;
-        IGuiTexture track = new ColorRectAndBorderTexture(COLOR_BAR_TRACK, COLOR_BAR_TRACK, 0f);
-        IGuiTexture fill = new IGuiTexture() {
-            @Override
-            public void draw(GuiGraphics g, int mouseX, int mouseY, float x, float y, int width, int height) {
-                DrawerHelper.drawGradientRect(g, (int) x, (int) y, width, height,
-                        COLOR_BAR_FILL_TOP, COLOR_BAR_FILL_BOTTOM);
-            }
-        };
-        for (int i = 0; i < this.progressBars.length; i++) {
-            this.progressBars[i] = new ProgressTexture(track, fill)
-                    .setFillDirection(ProgressTexture.FillDirection.LEFT_TO_RIGHT);
-        }
     }
 
     // ── 视觉小工具（只服务绘制层，不碰逻辑 / 命中区） ──
@@ -206,8 +177,8 @@ public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbench
         return (Mth.clamp(alpha, 0, 255) << 24) | (color & 0xFFFFFF);
     }
 
-    private static float ease01(float t) {
-        return Eases.EaseQuadInOut.getInterpolation(Mth.clamp(t, 0f, 1f));
+    private float ease01(float t) {
+        return this.paint.ease(GuiEasing.QUAD_IN_OUT, Mth.clamp(t, 0f, 1f));
     }
 
     private static float approach(float cur, float target) {
@@ -222,8 +193,8 @@ public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbench
             return;
         }
         int a = (int) (ease01(strength) * 80);
-        DrawerHelper.drawSolidRect(g, x - 2, y - 2, w + 4, h + 4, withAlpha(color, a / 2));
-        DrawerHelper.drawSolidRect(g, x - 1, y - 1, w + 2, h + 2, withAlpha(color, a));
+        this.paint.outerGlow(new GuiRect(x, y, w, h),
+                withAlpha(color, a / 2), withAlpha(color, a));
     }
 
     /** 是否有任一转换正在进行（工作态）：用于面板边缘脉动。 */
@@ -264,22 +235,24 @@ public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbench
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        this.paint.bind(graphics);
         int x0 = this.leftPos;
         int y0 = this.topPos;
         int x1 = x0 + WIDTH;
         int y1 = y0 + HEIGHT;
-        // 氧化红铁渐变底板 + 黄铜外框（LDLib DrawerHelper）
-        DrawerHelper.drawGradientRect(graphics, x0, y0, WIDTH, HEIGHT, COLOR_PANEL_TOP, COLOR_PANEL_BOTTOM);
-        DrawerHelper.drawBorder(graphics, x0, y0, WIDTH, HEIGHT, COLOR_FRAME, 1);
+        // 氧化红铁渐变底板 + 黄铜外框（原版 fillGradient/fill）
+        this.paint.fillGradient(new GuiRect(x0, y0, WIDTH, HEIGHT),
+                COLOR_PANEL_TOP, COLOR_PANEL_BOTTOM, GuiGradientDirection.TOP_TO_BOTTOM);
+        this.paint.strokeRect(new GuiRect(x0, y0, WIDTH, HEIGHT), 1f, COLOR_FRAME);
         // 顶部一条赤毒强调线 + 四角 L 形铜饰角，点出 Kuva / Grineer 主题
         graphics.fill(x0 + 1, y0 + 1, x1 - 1, y0 + 2, COLOR_ACCENT);
         drawCornerAccents(graphics, x0, y0, x1, y1);
-        // 工作态（任一转换进行中）：面板边缘赤毒红脉动辉光，Eases 缓动呼吸，克制不抢戏
+        // 工作态（任一转换进行中）：面板边缘赤毒红脉动辉光，缓动曲线呼吸，克制不抢戏
         if (this.isWorking()) {
             float pulse = ease01((System.currentTimeMillis() % 1600L) / 1600f);
             int a = (int) (40 + pulse * 70);
-            DrawerHelper.drawBorder(graphics, x0 - 1, y0 - 1, WIDTH + 2, HEIGHT + 2,
-                    withAlpha(COLOR_ACCENT_BRIGHT, a), 1);
+            this.paint.strokeRect(new GuiRect(x0 - 1, y0 - 1, WIDTH + 2, HEIGHT + 2), 1f,
+                    withAlpha(COLOR_ACCENT_BRIGHT, a));
         }
         // 左侧词条面板（带边框）：外框 7..103 / 30..78，内区 8..102 / 31..77。
         drawInsetPanel(graphics, x0 + ROW_PANEL_LEFT, y0 + ROW_PANEL_TOP,
@@ -319,9 +292,9 @@ public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbench
         drawProgressBars(graphics);
     }
 
-    /** 内嵌面板：LDLib 纹理（1px 黄铜外框 + 氧化红暗底）+ 顶部一条赤毒强调细线。 */
+    /** 内嵌面板：1px 黄铜外框 + 氧化红暗底（原版 fill）+ 顶部一条赤毒强调细线。 */
     private void drawInsetPanel(GuiGraphics graphics, int left, int top, int right, int bottom) {
-        this.insetTex.draw(graphics, this.frameMouseX, this.frameMouseY, left, top, right - left, bottom - top);
+        this.paint.rectAndBorder(new GuiRect(left, top, right - left, bottom - top), COLOR_LIST, COLOR_FRAME);
         graphics.fill(left, top, right, top + 1, COLOR_ACCENT);
     }
 
@@ -365,13 +338,24 @@ public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbench
                     && relY >= slot.y - 1 && relY < slot.y + 17;
             // 悬停：外缘一圈黄铜辉光 + 亮边纹理；裂罅输入格常态即用赤毒红描边突出
             if (hovered) {
-                DrawerHelper.drawSolidRect(graphics, x - 2, y - 2, 20, 20,
-                        withAlpha(COLOR_BRASS_BRIGHT, 60));
+                this.paint.fillRect(new GuiRect(x - 2, y - 2, 20, 20), withAlpha(COLOR_BRASS_BRIGHT, 60));
             }
-            IGuiTexture tex = hovered ? this.slotHoverTex
-                    : slot.index == RivenWorkbenchMenu.INPUT_SLOT ? this.slotInputTex
-                    : container ? this.slotContainerTex : this.slotPlayerTex;
-            tex.draw(graphics, this.frameMouseX, this.frameMouseY, x, y, 16, 16);
+            int fill;
+            int border;
+            if (hovered) {
+                fill = COLOR_ROW_HOVER;
+                border = COLOR_BRASS_BRIGHT;
+            } else if (slot.index == RivenWorkbenchMenu.INPUT_SLOT) {
+                fill = COLOR_SLOT_CONTAINER_BG;
+                border = COLOR_ACCENT;
+            } else if (container) {
+                fill = COLOR_SLOT_CONTAINER_BG;
+                border = COLOR_SLOT_BORDER;
+            } else {
+                fill = COLOR_SLOT_PLAYER_BG;
+                border = COLOR_SLOT_BORDER;
+            }
+            this.paint.rectAndBorder(new GuiRect(x, y, 16, 16), fill, border);
             // 底缘一条更暗的内线，制造轻微内凹感
             graphics.fill(x, y + 15, x + 16, y + 16, 0xFF1C080C);
         }
@@ -384,11 +368,16 @@ public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbench
             int y = this.topPos + PROGRESS_Y;
             int total = this.menu.total(i);
             double p = total > 0 ? Mth.clamp(this.menu.progress(i), 0, total) / (double) total : 0.0;
-            ProgressTexture bar = this.progressBars[i];
-            bar.setProgress(p);
-            bar.draw(graphics, this.frameMouseX, this.frameMouseY, x, y, PROGRESS_WIDTH, PROGRESS_HEIGHT);
+            // 原进度纹理 LEFT_TO_RIGHT（smoothProgress=true，比例钳位到 0..1）：
+            // 先画整条暗底槽，再画 trunc(16*p) 宽的赤毒红→深赤竖直渐变；宽度 0 时不画填充。
+            this.paint.fillRect(new GuiRect(x, y, PROGRESS_WIDTH, PROGRESS_HEIGHT), COLOR_BAR_TRACK);
+            double clamped = Mth.clamp(p, 0.0, 1.0);
+            int filled = (int) (PROGRESS_WIDTH * (float) clamped);
+            if (total > 0 && filled > 0) {
+                this.paint.fillGradient(new GuiRect(x, y, filled, PROGRESS_HEIGHT),
+                        COLOR_BAR_FILL_TOP, COLOR_BAR_FILL_BOTTOM, GuiGradientDirection.TOP_TO_BOTTOM);
+            }
             // 进度前沿一条亮色，读起来像能量在往前推
-            int filled = (int) (PROGRESS_WIDTH * p);
             if (total > 0 && filled > 0) {
                 graphics.fill(x + filled - 1, y, x + filled, y + PROGRESS_HEIGHT, COLOR_BAR_TIP);
             }
@@ -421,10 +410,13 @@ public class RivenWorkbenchScreen extends AbstractContainerScreen<RivenWorkbench
         if (available) {
             this.drawGlow(graphics, x, y, BUTTON_WIDTH, BUTTON_HEIGHT, COLOR_ACCENT, this.buttonHoverAnim);
         }
-        IGuiTexture tex = available ? this.btnActiveTex : this.btnOffTex;
-        tex.draw(graphics, this.frameMouseX, this.frameMouseY, x, y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        if (available) {
+            this.paint.rectAndBorder(new GuiRect(x, y, BUTTON_WIDTH, BUTTON_HEIGHT), COLOR_BUTTON, COLOR_BUTTON_BORDER);
+        } else {
+            this.paint.rectAndBorder(new GuiRect(x, y, BUTTON_WIDTH, BUTTON_HEIGHT), COLOR_BUTTON_OFF, COLOR_BUTTON_BORDER_OFF);
+        }
         if (available && e > 0.02f) {
-            DrawerHelper.drawSolidRect(graphics, x + 1, y + 1, BUTTON_WIDTH - 2, BUTTON_HEIGHT - 2,
+            this.paint.fillRect(new GuiRect(x + 1, y + 1, BUTTON_WIDTH - 2, BUTTON_HEIGHT - 2),
                     withAlpha(COLOR_BUTTON_HOVER, (int) (e * 255)));
         }
         if (available) {

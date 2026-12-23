@@ -21,17 +21,17 @@ public final class LibFxTickers {
 
     /** 泰辛工作台客户端 ticker：常驻 ambient，无转换态。 */
     public static <T extends BlockEntity> BlockEntityTicker<T> teshin() {
-        return (level, pos, state, be) -> WorkbenchPhotonEffects.clientTick(level, pos, false, false, 1.0F);
+        return (level, pos, state, be) -> WorkbenchFxEffects.clientTick(level, pos, false, false, 1.0F);
     }
 
     /** 裂罅工作台客户端 ticker：ACTIVE 方块状态驱动 converting 叠加层。 */
     public static <T extends BlockEntity> BlockEntityTicker<T> riven() {
-        return (level, pos, state, be) -> WorkbenchPhotonEffects.clientTick(
+        return (level, pos, state, be) -> WorkbenchFxEffects.clientTick(
                 level, pos, true, state.getValue(RivenWorkbenchBlock.ACTIVE), -1.0F);
     }
 
     /** 方块拆除 / 区块卸载：清掉该坐标的全部活动效果，避免孤儿粒子。 */
     public static void stop(BlockPos pos) {
-        WorkbenchPhotonEffects.stopAll(pos);
+        WorkbenchFxEffects.stopAll(pos);
     }
 }

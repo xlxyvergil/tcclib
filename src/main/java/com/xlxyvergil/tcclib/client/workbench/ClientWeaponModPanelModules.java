@@ -43,7 +43,7 @@ public final class ClientWeaponModPanelModules {
     public static void renderForeground(GuiGraphics g, WeaponModPanelView view, int mouseX, int mouseY,
                                         float partialTick) {
         for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
-            if (module instanceof ClientWeaponModPanelModule client) {
+            if (module instanceof ClientWeaponModPanelModule client && isActiveOnPage(module, view)) {
                 try {
                     client.renderForeground(g, view, mouseX, mouseY, partialTick);
                 } catch (RuntimeException failure) {
@@ -69,7 +69,7 @@ public final class ClientWeaponModPanelModules {
     public static void renderOverlay(GuiGraphics g, WeaponModPanelView view, int mouseX, int mouseY,
                                      float partialTick) {
         for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
-            if (module instanceof ClientWeaponModPanelModule client) {
+            if (module instanceof ClientWeaponModPanelModule client && isActiveOnPage(module, view)) {
                 try {
                     client.renderOverlay(g, view, mouseX, mouseY, partialTick);
                 } catch (RuntimeException failure) {
@@ -133,7 +133,7 @@ public final class ClientWeaponModPanelModules {
      */
     private static boolean shouldDispatchPointer(WeaponModPanelModule module, ClientWeaponModPanelModule client,
                                                  WeaponModPanelView view, double mouseX, double mouseY) {
-        if (view == null) {
+        if (!isActiveOnPage(module, view)) {
             return false;
         }
         try {
@@ -148,7 +148,7 @@ public final class ClientWeaponModPanelModules {
 
     public static boolean keyPressed(int keyCode, int scanCode, int modifiers, WeaponModPanelView view) {
         for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
-            if (module instanceof ClientWeaponModPanelModule client) {
+            if (module instanceof ClientWeaponModPanelModule client && isActiveOnPage(module, view)) {
                 try {
                     if (client.keyPressed(keyCode, scanCode, modifiers, view)) {
                         return true;
@@ -183,6 +183,14 @@ public final class ClientWeaponModPanelModules {
                 }
             }
         }
+    }
+
+    /**
+     * 只有在该视图的解析里实际生效的模块才接收绘制/输入派发。分页解析每页只激活当前页模块，
+     * 其它模块既不绘制也不接收鼠标/键盘；旧的整体解析所有生效模块都激活，行为不变。
+     */
+    private static boolean isActiveOnPage(WeaponModPanelModule module, WeaponModPanelView view) {
+        return view != null && view.resolution() != null && view.resolution().isModuleActive(module.id());
     }
 
     private static void logFailure(WeaponModPanelModule module, String hook, RuntimeException failure) {

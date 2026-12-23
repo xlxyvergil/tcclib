@@ -98,6 +98,12 @@ public class Tcclib {
         // 创造页填充：BuildCreativeModeTabContentsEvent 在 mod 总线上触发（仅客户端）
         modBus.register(TabFillingRegistry.class);
 
+        // 客户端 FX 生命周期接线（仅客户端）：资源重载、退出与断开世界时清理共享 FX 运行时。
+        // 专用服不进入该分支，FMLEnvironment 判断在构造器内求值，客户端类不会被专用服加载。
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
+            com.xlxyvergil.tcclib.client.fx.FxClientLifecycle.install(modBus);
+        }
+
         LOGGER.info("tcclib: 基础设施已装载");
     }
 
