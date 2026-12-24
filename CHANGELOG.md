@@ -19,15 +19,15 @@
 
 适用于 Forge 1.20.1。
 
-- JEI「泰辛商店：可出售」页的每个槽位新增悬停售价提示「可换取 N 内融核心」：按槽内卡牌自身的稀有度与融合等级现算，与工作台出售区同口径；内融容器按内部核心数计价。
-- 可出售页仍只列每个变体的 Lv.0 基础栈，不按等级铺开条目；基础栈显示基础售价，带等级 NBT 的栈显示对应等级的实际售价。
+- 卡牌出售价现在也显示在普通物品 tooltip 中：在限定行之后追加「可换取 N 内融核心」，按该卡牌栈自身的稀有度与当前融合等级实时计算。Lv.0 显示基础售价，升级后的卡牌显示对应等级的实际售价，不可出售的卡牌不显示。
+- 出售价统一由 `FusionUpgradeUtil.sellValue` 现算、由普通物品 tooltip 输出；JEI「泰辛商店：可出售」页不单独注册售价回调，悬停直接复用同一个物品 tooltip。可出售页仍只列每个变体的 Lv.0 基础栈，不按等级铺开条目；内融容器示例按内部核心数计价，工作台出售区也使用同一份计算，三处口径一致且不会重复显示。
 
 ### English
 
 For Forge 1.20.1.
 
-- Each slot on the JEI "Teshin Shop: Sellable" page now shows a hover tooltip "Yields N Core Fusion". The value is calculated from the card's own rarity and fusion rank, matching the workbench sell area; a Fusion Vessel is valued by its stored core count.
-- The sellable page still lists each variant once as its Lv.0 base stack instead of expanding every rank. Base stacks show the base price; stacks carrying a fusion rank in their NBT show the actual price for that rank.
+- Card sell values now also appear in normal item tooltips: "Yields N Core Fusion" is appended after the restriction lines and calculated from the stack's own rarity and current fusion rank. Lv.0 shows the base price, upgraded cards show the actual price for their rank, and unsellable cards show nothing.
+- Sell values are calculated solely by `FusionUpgradeUtil.sellValue` and rendered by the normal item tooltip. The JEI "Teshin Shop: Sellable" page no longer registers its own price callback and reuses that same item tooltip. The sellable page still lists each variant once as its Lv.0 base stack instead of expanding every rank; the Fusion Vessel example is valued by its stored core count, and the workbench sell area uses the same calculation, so all three stay consistent and the line is never duplicated.
 
 ## v0.4.0-1.20.1
 

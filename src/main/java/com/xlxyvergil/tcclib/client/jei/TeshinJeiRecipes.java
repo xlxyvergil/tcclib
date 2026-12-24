@@ -29,13 +29,10 @@ import java.util.List;
  * 可出售 / 可强化按变体栈现算判定，裂罅揭示按 {@link RivenType#values()} 与变体定义拼出。
  * 购买页随数据包变化，其余三页仍与服务端口径一致。</p>
  *
- * <p><b>为什么判定不走 {@link FusionUpgradeUtil#isDecomposable}：</b>
- * 那个方法第一关是 {@code stack.is(tcc:weapon_mods)} 物品标签，而 JEI 在**客户端**跑，
- * 实测客户端物品的标签绑定是空的（{@code item.getTags()} 返回空表），
- * 标签判定会全盘 false，JEI 里就只剩一个容器示例。
- * 但枚举来源 {@link #allVariants()} 本身只遍历 {@link LibContent#ordered()}，
- * 而这 58 个宿主正好就是 {@code tcc:weapon_mods} 标签的内容 —— 标签在这一步是冗余的。
- * 所以这里用「{@code WeaponModItem} + 封顶等级 &gt; 0」直接判，与服务端口径等价。</p>
+ * <p><b>可出售判定与显示共用同一份实现：</b>售价与可出售性直接调用
+ * {@link FusionUpgradeUtil#sellValue(ItemStack)}。它只依赖 {@link WeaponModItem} 类型、已同步的变体定义
+ * 与物品栈自身的数据，不读取服务端专属状态，客户端同样可用；JEI 可出售列表与普通物品 tooltip
+ * （{@code ModdingItemTooltipHandler}）都走这一份实现，避免两处公式漂移。</p>
  *
  * <p><b>无变体数据时返回空表而不是抛异常：</b>变体定义尚未到达客户端时
  * {@link ItemVariantStacks#build(Item, String)} 返回空表（不是 null），这里直接顺着空表走。</p>
@@ -229,14 +226,14 @@ public final class TeshinJeiRecipes {
      * 但容器也是「能卖的东西」，不列出来玩家就不知道容器本身也能出手 —— 用一个装了核心的
      * 示例栈表达这一点即可，伤害条会显示出核心数。</p>
      *
-     * <p><b>只列 Lv.0 基础栈，不按等级穷举：</b>每个变体只出现一次；JEI 悬停时由
-     * {@link #sellValue(ItemStack)} 按该栈自身的等级现算实际售价，所以这里列出的基础栈
-     * 显示的就是基础售价，带等级 NBT 的栈则显示对应等级的实际售价。</p>
+     * <p><b>只列 Lv.0 基础栈，不按等级穷举：</b>每个变体只出现一次。售价行不在 JEI 类别里单独绘制，
+     * 而是由普通物品 tooltip（{@code ModdingItemTooltipHandler}）按悬停栈自身的等级现算，所以这里
+     * 列出的基础栈显示基础售价，背包中带等级 NBT 的升级卡显示对应等级的实际售价。</p>
      */
     public static List<ShopPageRecipe> sellables() {
         List<ItemStack> stacks = new ArrayList<>();
         for (ItemStack variant : allVariants()) {
-            if (sellValue(variant) > 0) {
+            if (FusionUpgradeUtil.sellValue(variant) > 0) {
                 addIfNew(stacks, variant);
             }
         }
@@ -244,7 +241,7 @@ public final class TeshinJeiRecipes {
         // 这种容器其实卖不掉，加了反而误导，所以只在「装上核心后确实可卖」时才补。
         ItemStack vessel = new ItemStack(LibContent.FUSION_VESSEL.get());
         FusionVesselItem.setFusionCount(vessel, DEMO_VESSEL_CORES);
-        if (sellValue(vessel) > 0) {
+        if (FusionUpgradeUtil.sellValue(vessel) > 0) {
             addIfNew(stacks, vessel);
         }
         return pagesOf(stacks, SELLABLE_MAX_ROWS);
@@ -355,30 +352,6 @@ public final class TeshinJeiRecipes {
             return false;
         }
         return FusionData.from(stack).isUpgradeable();
-    }
-
-    /** 单件能换多少核心；判据与服务端 {@code sellValue} 一致（稀有度 + 等级公式）。 */
-    private static int coreValue(ItemStack stack) {
-        if (!decomposable(stack)) {
-            return 0;
-        }
-        FusionData data = FusionData.from(stack);
-        return Math.max(0, FusionUpgradeUtil.getDecompositionOutput(data.rarity(), data.level()));
-    }
-
-    /**
-     * JEI 出售页单件展示的实际售价（内融核心）：卡牌按传入栈自身的稀有度与融合等级现算，
-     * Lv.0 即基础售价；内融容器按内部核心数计价。与服务端 {@link FusionUpgradeUtil#sellValue(ItemStack)}
-     * 同口径，卡牌仍走 {@link #coreValue} 以避开客户端不可靠的物品标签判定。
-     */
-    static int sellValue(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return 0;
-        }
-        if (stack.getItem() instanceof FusionVesselItem) {
-            return Math.max(0, FusionVesselItem.getFusionCount(stack));
-        }
-        return coreValue(stack);
     }
 
     /**

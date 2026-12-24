@@ -12,6 +12,7 @@ import com.xlxyvergil.tcclib.weapon.api.WeaponModItem;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModProfile;
 import com.xlxyvergil.tcclib.weapon.api.WeaponRestriction;
 import com.xlxyvergil.tcclib.fusion.FusionData;
+import com.xlxyvergil.tcclib.fusion.FusionUpgradeUtil;
 import com.xlxyvergil.tcclib.registry.LibRarities;
 import com.xlxyvergil.tcclib.util.GunTypeChecker;
 import com.xlxyvergil.tcclib.variant.plain.ItemVariantDefinition;
@@ -54,7 +55,10 @@ import java.util.List;
  *   <li>槽位类型行：调用 TCCLib {@link WeaponModSlotTooltip}，按变体数据包声明与实际槽组定义输出
  *       「槽位：普通改装槽 / 特殊功能槽 / 赋能槽」；</li>
  *   <li>武器类型限定行：按变体画像的 {@link WeaponRestriction} 输出「限定：近战武器 / 全枪械 / 限定枪械：…」；</li>
- *   <li>以上各类行一起插在物品名之后（index 1），顺序 等级 → 极性 → 基础容量消耗（或缺失诊断）→ 稀有度 → 槽位 → 限定；
+ *   <li>出售价行：调用 {@link FusionUpgradeUtil#sellValue(ItemStack)} 按该卡牌栈自身的稀有度与融合等级现算，
+ *       &gt; 0 且语言键存在时追加「可换取 N 内融核心」。Lv.0 显示基础售价，带等级数据的卡牌显示对应等级的
+ *       实际售价，不可出售的卡牌不显示。这是卡牌出售价的唯一 tooltip 出口，工作台与 JEI 共用同一份逻辑；</li>
+ *   <li>以上各类行一起插在物品名之后（index 1），顺序 等级 → 极性 → 基础容量消耗（或缺失诊断）→ 稀有度 → 槽位 → 限定 → 出售价；
  *       各宿主自己的效果行由 {@code appendVariantTooltip} 生成，排在这些行之后；</li>
  *   <li>渲染阶段：tooltip 限宽 160，并把底部夹到屏幕底部预留 64px 之上；{@code GatherComponents} 同时把极性文本行
  *       至多替换一次为带真实图标的 {@link PolarityTooltipComponent}（找不到该行/无有效图标时保留纯文字回退）。</li>
@@ -74,6 +78,8 @@ public final class ModdingItemTooltipHandler {
     private static final String CAPACITY_BASE_KEY = "tcclib.tooltip.capacity_base";
     /** TCC 卡元数据缺失/非法的红色诊断行语言键。 */
     private static final String MODDING_INVALID_KEY = "tcclib.tooltip.modding_invalid";
+    /** 出售价行语言键；与泰辛工作台出售区、JEI 悬停共用同一份文案。 */
+    private static final String SELL_VALUE_KEY = "tcclib.shop.sell.value";
 
     /** tooltip 宽度上限（像素），与旧版改装件 tooltip 一致。 */
     private static final int MAX_TOOLTIP_WIDTH = 160;
@@ -116,6 +122,12 @@ public final class ModdingItemTooltipHandler {
 
         // ④ 武器类型限定行
         lines.addAll(restrictionLines(stack));
+
+        // ⑤ 出售价：按当前卡牌栈的实际等级现算，与工作台、JEI 共用 FusionUpgradeUtil.sellValue
+        int sellValue = FusionUpgradeUtil.sellValue(stack);
+        if (sellValue > 0 && Language.getInstance().has(SELL_VALUE_KEY)) {
+            lines.add(Component.translatable(SELL_VALUE_KEY, sellValue));
+        }
 
         if (lines.isEmpty()) {
             return;
