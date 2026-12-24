@@ -13,6 +13,22 @@
 自 0.2.0 起重新以 jarJar 内嵌 Fused Critical Core（1.0.4）与 SimpleBedrockModel（2.6.2）。
 发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.4.1-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1。
+
+- JEI「泰辛商店：可出售」页的每个槽位新增悬停售价提示「可换取 N 内融核心」：按槽内卡牌自身的稀有度与融合等级现算，与工作台出售区同口径；内融容器按内部核心数计价。
+- 可出售页仍只列每个变体的 Lv.0 基础栈，不按等级铺开条目；基础栈显示基础售价，带等级数据组件的栈显示对应等级的实际售价。
+
+### English
+
+For NeoForge 1.21.1.
+
+- Each slot on the JEI "Teshin Shop: Sellable" page now shows a hover tooltip "Yields N Core Fusion". The value is calculated from the card's own rarity and fusion rank, matching the workbench sell area; a Fusion Vessel is valued by its stored core count.
+- The sellable page still lists each variant once as its Lv.0 base stack instead of expanding every rank. Base stacks show the base price; stacks carrying a fusion rank data component show the actual price for that rank.
+
 ## v0.4.0-1.21.1
 
 ### 中文

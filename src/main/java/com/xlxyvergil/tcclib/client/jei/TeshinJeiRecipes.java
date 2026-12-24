@@ -229,11 +229,15 @@ public final class TeshinJeiRecipes {
      *
      * <p>容器示例仍然走 {@link FusionUpgradeUtil#sellValue(ItemStack)}：容器不在这批宿主里，
      * 它的售价只看自身的数据组件（核心数），不经过 {@code tcc_slot} 标签那一关，客户端判定是可靠的。</p>
+     *
+     * <p><b>只列 Lv.0 基础栈，不按等级穷举：</b>每个变体只出现一次；JEI 悬停时由
+     * {@link #sellValue(ItemStack)} 按该栈自身的等级现算实际售价，所以这里列出的基础栈
+     * 显示的就是基础售价，带等级数据组件的栈则显示对应等级的实际售价。</p>
      */
     public static List<ShopPageRecipe> sellables() {
         List<ItemStack> stacks = new ArrayList<>();
         for (ItemStack variant : allVariants()) {
-            if (coreValue(variant) > 0) {
+            if (sellValue(variant) > 0) {
                 addIfNew(stacks, variant);
             }
         }
@@ -241,7 +245,7 @@ public final class TeshinJeiRecipes {
         // sellValue 会是 0，这种容器其实卖不掉，加了反而误导，所以只在「装上核心后确实可卖」时才补。
         ItemStack vessel = new ItemStack(LibContent.FUSION_VESSEL.get());
         FusionVesselItem.setFusionCount(vessel, DEMO_VESSEL_CORES);
-        if (FusionUpgradeUtil.sellValue(vessel) > 0) {
+        if (sellValue(vessel) > 0) {
             addIfNew(stacks, vessel);
         }
         return pagesOf(stacks, SELLABLE_MAX_ROWS);
@@ -363,6 +367,21 @@ public final class TeshinJeiRecipes {
         }
         FusionData data = FusionData.from(stack);
         return Math.max(0, FusionUpgradeUtil.getDecompositionOutput(data.rarity(), data.level()));
+    }
+
+    /**
+     * JEI 出售页单件展示的实际售价（内融核心）：卡牌按传入栈自身的稀有度与融合等级现算，
+     * Lv.0 即基础售价；内融容器按内部核心数计价。与服务端 {@link FusionUpgradeUtil#sellValue(ItemStack)}
+     * 同口径，卡牌仍走 {@link #coreValue} 以避开客户端不可靠的物品标签判定。
+     */
+    static int sellValue(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return 0;
+        }
+        if (stack.getItem() instanceof FusionVesselItem) {
+            return Math.max(0, FusionVesselItem.getFusionCount(stack));
+        }
+        return coreValue(stack);
     }
 
     /**
