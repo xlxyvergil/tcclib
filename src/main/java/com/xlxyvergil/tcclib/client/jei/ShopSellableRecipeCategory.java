@@ -21,11 +21,13 @@ import java.util.List;
  * 八十多件物品如果每件一页要翻八十多次。改成 8 列的网格后，一页按 JEI 允许的
  * 最大高度装下整批（见 {@link TeshinJeiRecipes#rows()}），翻页次数降到 1。</p>
  *
- * <p><b>为什么没有价格：</b>出售价随改装件等级变化（{@code EBC × 2^等级} 一类公式），
- * 静态展示无法给出真实价格，按等级穷举会把条目数撑到几百条；价格留给工作台界面按玩家手上那件现算。</p>
+ * <p><b>售价挂在悬停 tooltip 上：</b>出售价随改装件等级变化，所以条目不按等级穷举 ——
+ * 网格只列各变体的 Lv.0 基础栈；悬停某个槽时，由 {@link TeshinJeiRecipes#sellValue(ItemStack)}
+ * 按该槽卡牌自身的等级现算实际售价（Lv.0 即基础售价），内融容器示例按内部核心数显示。
+ * 口径与服务端 {@link com.xlxyvergil.tcclib.fusion.FusionUpgradeUtil#sellValue(ItemStack)} 一致。</p>
  *
- * <p>没有产出槽是刻意的：卖出得到的是内融核心，数量同样取决于等级，
- * 补一个核心图标只会让人误以为「固定给一个」。</p>
+ * <p>没有产出槽是刻意的：卖出得到的是内融核心数值（进入工作台池），不是可展示的物品堆叠，
+ * 价格已经由 tooltip 表达，补一个核心图标反而会让人误以为「固定给一个」。</p>
  */
 public class ShopSellableRecipeCategory implements IRecipeCategory<ShopPageRecipe> {
 
@@ -42,6 +44,9 @@ public class ShopSellableRecipeCategory implements IRecipeCategory<ShopPageRecip
     private static final int SLOT_X = 8;
     private static final int SLOT_Y = 8;
     private static final int SLOT_STEP = 18;
+
+    /** 出售价 tooltip 文案键；参数是「可换取多少个内融核心」，与工作台出售区悬停文案共用。 */
+    private static final String KEY_SELL_VALUE = "tcclib.shop.sell.value";
 
     private final IDrawable icon;
 
@@ -93,7 +98,15 @@ public class ShopSellableRecipeCategory implements IRecipeCategory<ShopPageRecip
                 // 空栈不进槽（JEI 里空槽会画成空框，看起来像「缺失的配方」）。
                 continue;
             }
-            builder.addInputSlot(slotX(i), slotY(i)).addItemStack(stack);
+            builder.addInputSlot(slotX(i), slotY(i)).addItemStack(stack)
+                    // 售价在悬停时按当前槽内卡牌的等级现算：Lv.0 基础栈显示基础售价，
+                    // 带等级 NBT 的栈显示该等级的实际售价；内融容器按内部核心数计价。
+                    .addRichTooltipCallback((slotView, tooltip) -> {
+                        int value = TeshinJeiRecipes.sellValue(stack);
+                        if (value > 0) {
+                            tooltip.add(Component.translatable(KEY_SELL_VALUE, value));
+                        }
+                    });
         }
     }
 
