@@ -103,6 +103,9 @@ repositories {
 }
 
 dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
     // 本库不声明也不装配旧版饰品（slot/modifier）API 依赖。
@@ -155,6 +158,9 @@ dependencies {
     // 0.4.0：工作台/祭坛 VFX 与两张工作台界面的绘制均由本库自有 fx/gui 实现提供，
     // 不再声明、内嵌或读取任何第三方 VFX/GUI 库。
 }
+
+sourceSets.test.java.setSrcDirs(['tests/java'])
+tasks.named('test') { useJUnitPlatform() }
 
 // Mixin 接线：refmap 名字、配置文件名、manifest 的 MixinConfigs 三处必须完全一致。
 // mixin 用配置名原样去类路径找资源，写错只会静默不加载，不会报错。

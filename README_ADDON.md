@@ -6,6 +6,23 @@
 
 ---
 
+## 0.5.0 candidate: opt-in static modifiers
+
+The unreleased 0.5.0 API supports an optional top-level `tcclib_attribute_modifiers` array. An empty array is valid and means zero entries. Each entry has six required fields plus an optional `display` object, for example:
+
+```json
+{"id":"example:card/speed","key":"speed","attribute":"minecraft:generic.movement_speed","operation":"add_value","base":0.1,"scaling":"flat","display":{"format":"%.0f%%","scale":100,"color":"gold"}}
+```
+
+`id` must equal the fully qualified variant ID plus `/` and the stable lowercase `key`; `attribute` is a namespaced single attribute, `base` is a finite JSON number, `operation` is `add_value`, `add_multiplied_base`, or `add_multiplied_total`, and `scaling` is `flat` or `fusion_rank`. The optional `display` object is tooltip-only metadata (server-side settlement ignores it) and accepts exactly `format`, `scale`, `color`, `absolute`, `hidden`. `format` must be one of the whitelist `%.0f%%` or `%.1f` (never an arbitrary `String.format` template), `color` must be one of `gold/white/gray/blue/aqua/light_purple/dark_purple`, `scale` is a finite positive number (default 1.0), and `absolute`/`hidden` are booleans (default false). When `display` is present and visible (not `hidden:true`), both `format` and `color` are required; they may be omitted only when `hidden:true`. Omitting `display` is equivalent to `hidden:true` (emit-only, no tooltip line). Unknown keys, non-whitelisted values and non-finite numbers fail closed. This format excludes conditions, dynamic state, events and wildcard attributes. Invalid groups fail closed; unresolved attributes are skipped individually. The library does not automatically apply this data. A host explicitly opts in and must remove any equivalent manual output to avoid duplicates:
+
+```java
+var result = StaticAttributeModifiers.require(variantId, FusionData.from(stack));
+StaticAttributeModifiers.emit(result, sink);
+```
+
+Import `com.xlxyvergil.tcclib.attribute.StaticAttributeModifiers` and `com.xlxyvergil.tcclib.fusion.FusionData`. Use the full variant ID; `resolve` instead of `require` allows the field to be absent. `fusion_rank` uses the supplied stack's fusion data; `flat` does not scale. The 0.4.0 published coordinates below do not contain this candidate API; do not use them as 0.5.0 artifacts.
+
 ## 简体中文
 
 ### 1. 职责边界
