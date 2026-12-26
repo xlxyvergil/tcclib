@@ -12,7 +12,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraftforge.common.ToolActions;
 
@@ -64,17 +67,19 @@ public final class WeaponModCompatibility {
     /**
      * 近战武器口径：按下列顺序判定——
      *
-     * <p>镐/锹（可执行 {@code PICKAXE_DIG} / {@code SHOVEL_DIG}）不算近战；斧（{@link AxeItem}）算近战；
+     * <p>斧（{@link AxeItem}）、镐（{@link PickaxeItem}）、锹（{@link ShovelItem}）、锄（{@link HoeItem}）算近战；
+     * 其它可执行 {@code PICKAXE_DIG} / {@code SHOVEL_DIG} 的物品不算近战；
      * 占用盔甲槽或可执行 {@code SHIELD_BLOCK} 的不算；三叉戟（{@link TridentItem}）算近战；
      * 其余要求可执行 {@link ToolActions#SWORD_DIG}，或物品自身主手基础 {@link Attributes#ATTACK_DAMAGE}
      * 存在 {@code amount > 0} 的修饰符。只看物品基础属性，不读实体加成或已安装改装件写入的动态修饰符。</p>
      */
     private static boolean isMeleeWeapon(ItemStack stack) {
+        if (stack.getItem() instanceof AxeItem || stack.getItem() instanceof PickaxeItem
+                || stack.getItem() instanceof ShovelItem || stack.getItem() instanceof HoeItem) {
+            return true;
+        }
         if (stack.canPerformAction(ToolActions.PICKAXE_DIG) || stack.canPerformAction(ToolActions.SHOVEL_DIG)) {
             return false;
-        }
-        if (stack.getItem() instanceof AxeItem) {
-            return true;
         }
         if (LivingEntity.getEquipmentSlotForItem(stack) != EquipmentSlot.MAINHAND
                 || stack.canPerformAction(ToolActions.SHIELD_BLOCK)) {
