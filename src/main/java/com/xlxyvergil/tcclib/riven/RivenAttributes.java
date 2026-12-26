@@ -21,15 +21,12 @@ public final class RivenAttributes {
         if (id == null || id.isEmpty()) {
             return null;
         }
-        String normalized = id.startsWith("neoforge:")
-                ? "forge:" + id.substring("neoforge:".length())
-                : id;
-        Holder<Attribute> direct = lookup(normalized);
+        Holder<Attribute> direct = lookup(id);
         if (direct != null) {
             return direct;
         }
-        if (normalized.startsWith("minecraft:")) {
-            String path = normalized.substring("minecraft:".length());
+        if (id.startsWith("minecraft:")) {
+            String path = id.substring("minecraft:".length());
             Holder<Attribute> generic = lookup("minecraft:generic." + path);
             if (generic != null) {
                 return generic;
