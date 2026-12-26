@@ -84,6 +84,9 @@ repositories {
 // 版本号取本工程 gradle.properties 的真实值。
 // NeoForge 1.21.1 运行期就是官方映射（mojmap），mod jar 不需要 fg.deobf。
 dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     // TACZ（modId 仍为 tacz）：AmmoRegenHelper / GunTypeChecker 等公共签名涉及它的类型 → api
     compileOnly "curse.maven:timeless-and-classics-zero-1028108:${tacz_curse_version}"
 
@@ -127,6 +130,10 @@ dependencies {
     // 0.4.0：工作台/祭坛 VFX 与两张工作台界面的绘制均由本库自有 fx/gui 实现提供，
     // 不再声明、内嵌或读取任何第三方 VFX/GUI 库。
 }
+
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.runtimeClasspath
+tasks.named('test') { useJUnitPlatform() }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
