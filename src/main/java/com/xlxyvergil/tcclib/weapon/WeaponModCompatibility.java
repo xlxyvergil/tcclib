@@ -12,7 +12,11 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Equipable;
+import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.neoforged.neoforge.common.ItemAbilities;
@@ -65,12 +69,17 @@ public final class WeaponModCompatibility {
     /**
      * 近战武器口径：按下列顺序判定——
      *
-     * <p>镐/锹（可执行 {@code PICKAXE_DIG} / {@code SHOVEL_DIG}）、占用盔甲槽或可执行 {@code SHIELD_BLOCK} 的不算近战；
+     * <p>镐（{@link PickaxeItem}）、锹（{@link ShovelItem}）、锄（{@link HoeItem}）、重锤（{@link MaceItem}）算近战；
+     * 其它可执行 {@code PICKAXE_DIG} / {@code SHOVEL_DIG} 的物品、占用盔甲槽或可执行 {@code SHIELD_BLOCK} 的不算近战；
      * 三叉戟（{@link TridentItem}）算近战；其余要求可执行 {@link ItemAbilities#SWORD_DIG}，或物品默认攻击属性组件满足
      * {@code modifiers.compute(1.0, MAINHAND) > 1.0}。直接复用 {@link ItemAttributeModifiers#compute(double, EquipmentSlot)}
      * 计算总攻击值，不是简单判断“有正攻击修饰符”。只读物品默认/组件属性，不读实体加成或已安装改装件写入的动态修饰符。</p>
      */
     private static boolean isMeleeWeapon(ItemStack stack) {
+        if (stack.getItem() instanceof PickaxeItem || stack.getItem() instanceof ShovelItem
+                || stack.getItem() instanceof HoeItem || stack.getItem() instanceof MaceItem) {
+            return true;
+        }
         if (stack.canPerformAction(ItemAbilities.PICKAXE_DIG) || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)) {
             return false;
         }
