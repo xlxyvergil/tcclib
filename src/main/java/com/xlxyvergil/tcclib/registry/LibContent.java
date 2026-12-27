@@ -93,6 +93,9 @@ public final class LibContent {
     public static final DeferredHolder<Item, Item> FUSION_VESSEL = ITEMS.register("fusion_vessel",
             () -> new FusionVesselItem(new Item.Properties().stacksTo(64)));
 
+    public static final DeferredHolder<Item, Item> RIFT_SILVER = ITEMS.register("rift_silver",
+            () -> new com.xlxyvergil.tcclib.riftsilver.RiftSilverItem(new Item.Properties()));
+
     /** 未揭秘裂罅（库提供模型与基础物品）。 */
     public static final DeferredHolder<Item, Item> RIVEN_UNIDENTIFIED = ITEMS.register("riven_unidentified",
             () -> new Item(new Item.Properties().stacksTo(64)));

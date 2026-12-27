@@ -10,15 +10,29 @@ import java.util.Map;
 /** 一个数据包词条池。 */
 public final class RivenPool {
 
+    public record Result(ResourceLocation item, ResourceLocation variant) {
+        public Result {
+            java.util.Objects.requireNonNull(item, "item");
+            java.util.Objects.requireNonNull(variant, "variant");
+        }
+    }
+
+    private final Result result;
     private final ResourceLocation id;
     private final Map<RivenType, Double> typeWeights;
     private final List<RivenAffixDef> affixes;
 
-    public RivenPool(ResourceLocation id, Map<RivenType, Double> typeWeights, List<RivenAffixDef> affixes) {
+    public RivenPool(ResourceLocation id, Map<RivenType, Double> typeWeights, List<RivenAffixDef> affixes, Result result) {
+        this.result = java.util.Objects.requireNonNull(result, "result");
         this.id = id;
         this.typeWeights = new EnumMap<>(RivenType.class);
         this.typeWeights.putAll(typeWeights);
         this.affixes = List.copyOf(affixes);
+    }
+
+    /** The explicit item and variant produced by this pool. */
+    public Result result() {
+        return this.result;
     }
 
     public ResourceLocation id() {

@@ -5,6 +5,7 @@ import com.xlxyvergil.tcclib.registry.LibContent;
 import com.xlxyvergil.tcclib.Tcclib;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModItem;
 import com.xlxyvergil.tcclib.recipe.ShopCatalogManager;
+import com.xlxyvergil.tcclib.riven.RivenHosts;
 import com.xlxyvergil.tcclib.riven.RivenType;
 import com.xlxyvergil.tcclib.fusion.FusionVesselItem;
 import com.xlxyvergil.tcclib.fusion.FusionData;
@@ -25,8 +26,7 @@ import java.util.List;
  * 泰辛工作台三个页签与裂罅揭示的 JEI 条目生成器（纯工具类；除每页行数缓存外无状态）。
  *
  * <p>这些列表里，购买页读数据包商品表（{@link ShopCatalogManager}，客户端自己那份来自配方同步），
- * 可出售 / 可强化按变体栈现算判定，裂罅揭示按 {@link RivenType#values()} 与变体定义拼出。
- * 购买页随数据包变化，其余三页仍与服务端口径一致。</p>
+ * 可出售 / 可强化按变体栈现算判定，裂罅揭示页显示客户端已知的宿主样品，不代表服务器的实际词条池。</p>
  *
  * <p><b>可出售判定与显示共用同一份实现：</b>售价与可出售性直接调用
  * {@link FusionUpgradeUtil#sellValue(ItemStack)}。它只依赖 {@link WeaponModItem} 类型、已同步的变体定义
@@ -262,43 +262,25 @@ public final class TeshinJeiRecipes {
         return pagesOf(stacks, UPGRADEABLE_MAX_ROWS);
     }
 
-    /**
-     * 裂罅揭示：{@link RivenType} 的 8 个类型合成**一页**「未揭秘的裂罅 → 8 个类型的裂罅」。
-     *
-     * <p>为什么按类型全部列出：揭示的真实产物是「随机类型 + 随机词条」，没法穷举成一条真配方；
-     * 列出 8 个类型后玩家能在 JEI 左侧按类型检索，也看得出来「每一种裂罅都能从同一个未揭秘物开出来」。
-     * 输入对每个类型都相同，所以只画一次输入槽，8 个类型一起摆在输出网格里。</p>
-     *
-     * <p>产物必须带变体数据：变体 id 形如 {@code riven_pistol}，第二个参数是变体 id 而不是系列名
-     * （系列 {@code riven} 是 {@link ItemVariantStacks#build} 的入参，两者别混）。
-     * 用 {@code new ItemStack(host)} 造裸栈在 JEI 里是紫黑格，也搜不到。</p>
-     *
-     * <p>变体数据未就绪时跳过该类型，不抛异常：客户端还没收到变体定义时
-     * {@link ItemVariantStacks#of} 返回 {@link ItemStack#EMPTY}（不是 null）。这里直接跳过这一条，
-     * 其它类型照常输出 —— 少一格总比整页消失好。</p>
-     *
-     * <p>不消耗赤毒：揭示在 {@code RivenWorkbenchMenu#reveal} 里是免费的，
-     * 所以输入恒为单个未揭秘裂罅，没有货币槽。</p>
-     */
+    /** Representative installed variants; actual eligible pools are server datapack data. */
     public static List<RivenRevealPageRecipe> rivenReveals() {
-        if (com.xlxyvergil.tcclib.riven.RivenHosts.primary() == net.minecraft.world.item.Items.AIR
-                || com.xlxyvergil.tcclib.riven.RivenContent.unidentifiedItem() == net.minecraft.world.item.Items.AIR) {
-            // 库本身不带裂罅内容：没有扩展注册宿主/未揭秘物品时不展示揭示页
-            return List.of();
-        }
+        Item input = com.xlxyvergil.tcclib.riven.RivenContent.unidentifiedItem();
+        if (input == net.minecraft.world.item.Items.AIR) return List.of();
         List<ItemStack> outputs = new ArrayList<>();
-        for (RivenType type : RivenType.values()) {
-            ItemStack output = ItemVariantStacks.of(com.xlxyvergil.tcclib.riven.RivenHosts.primary(),
-                    com.xlxyvergil.tcclib.riven.RivenData.variantIdFor(type));
-            if (output.isEmpty()) {
-                continue;
+        for (RivenHosts.Host host : RivenHosts.examples()) {
+            Item item = BuiltInRegistries.ITEM.get(host.itemId());
+            if (!(item instanceof com.xlxyvergil.tcclib.riven.RivenItem riven)) continue;
+            for (RivenType type : RivenType.values()) {
+                if (!host.supportedTypes().contains(type)) continue;
+                ResourceLocation variant = ResourceLocation.tryParse(host.itemId().getNamespace() + ":riven_" + type.id());
+                ItemStack output = ItemVariantStacks.of(item, variant);
+                if (!output.isEmpty() && riven.profileOf(output) != null) outputs.add(output);
             }
-            outputs.add(output);
         }
         List<RivenRevealPageRecipe> recipes = new ArrayList<>();
         for (List<ItemStack> page : paginate(outputs, pageSize())) {
             // 每页都新建输入栈：共享同一个 ItemStack 实例的话，任何一处改动会串到所有条目上。
-            recipes.add(new RivenRevealPageRecipe(new ItemStack(com.xlxyvergil.tcclib.riven.RivenContent.unidentifiedItem()), page));
+            recipes.add(new RivenRevealPageRecipe(new ItemStack(input), page));
         }
         return List.copyOf(recipes);
     }

@@ -1,4 +1,7 @@
 {
+  "item.tcclib.rift_silver": "§dRiven Silver",
+  "item.tcclib.rift_silver.usage": "Use to randomly obtain 1 weapon mod.",
+  "item.tcclib.rift_silver.empty": "Riven Silver: no valid entries are available.",
   "attribute.name.tcclib.life_steal": "Life Steal",
   "attribute.name.tcclib.life_steal.desc": "Percentage of damage dealt converted to healing",
   "attribute.name.tcclib.overheal": "Overheal",
@@ -62,7 +65,7 @@
   "jei.tcclib.fusion_vessel_combine.line2": "Output keeps the total stored cores",
   "jei.tcclib.kuva_conversion": "Kuva Conversion",
   "jei.tcclib.riven_reveal": "Riven Workbench: Reveal",
-  "jei.tcclib.riven_reveal.note": "Type and affixes are random",
+  "jei.tcclib.riven_reveal.note": "Examples; actual outputs follow server datapacks",
   "jei.tcclib.shop_purchase": "Teshin Shop: Purchase",
   "jei.tcclib.shop_purchase.price": "Price: %s ×",
   "jei.tcclib.shop_sellable": "Teshin Shop: Sellable",

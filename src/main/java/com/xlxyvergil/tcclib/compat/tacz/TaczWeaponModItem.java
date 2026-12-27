@@ -51,6 +51,8 @@ public class TaczWeaponModItem extends WeaponModItem {
                 || ctx.installed().stack().getItem() != this) {
             return;
         }
+        com.xlxyvergil.tcclib.effect.TriggeredEffects.apply(ctx.attacker(), ctx.modStack(),
+                com.xlxyvergil.tcclib.effect.TriggeredEffects.Type.ON_HEADSHOT);
         this.onGunHeadshot(ctx);
     }
 
@@ -60,6 +62,8 @@ public class TaczWeaponModItem extends WeaponModItem {
                 || ctx.installed().stack().getItem() != this) {
             return;
         }
+        com.xlxyvergil.tcclib.effect.TriggeredEffects.apply(ctx.attacker(), ctx.modStack(),
+                com.xlxyvergil.tcclib.effect.TriggeredEffects.Type.ON_GUN_KILL);
         this.onGunKill(ctx);
     }
 
