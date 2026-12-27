@@ -248,8 +248,8 @@ public class RivenWorkbenchMenu extends AbstractContainerMenu {
         if (!hasInventoryRoom(player)) {
             return false;
         }
-        ItemStack result = new ItemStack(RivenHosts.primary());
-        if (!RivenGenerator.generate(result, player.level().random)) {
+        ItemStack result = RivenGenerator.generate(player.level().random);
+        if (result.isEmpty()) {
             return false;
         }
         ItemStack remaining = input.copy();

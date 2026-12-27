@@ -79,11 +79,6 @@ public final class RivenData {
         return RivenType.byId(path.substring(VARIANT_PREFIX.length()));
     }
 
-    /** 该类型对应的变体 id（写入 {@code tcc_variant} 用）。 */
-    public static ResourceLocation variantIdFor(RivenType type) {
-        return new ResourceLocation(RivenHosts.namespace(), VARIANT_PREFIX + type.id());
-    }
-
     @Nullable
     public static RivenData from(ItemStack stack) {
         ResourceLocation variantId = WeaponModNbt.readVariantId(stack);
@@ -97,7 +92,7 @@ public final class RivenData {
         CompoundTag tag = ItemNbtHelper.getTag(stack);
         ResourceLocation poolId = ResourceLocation.tryParse(tag.getString(KEY_POOL));
         if (poolId == null) {
-            poolId = new ResourceLocation(RivenHosts.namespace(), type == RivenType.GENERAL ? "general" : "gun_" + type.id());
+            return null;
         }
         RivenLayout layout = RivenLayout.byId(tag.getString(KEY_LAYOUT));
         if (layout == null) {

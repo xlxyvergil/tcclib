@@ -50,23 +50,16 @@ public final class RivenGenerator {
     }
 
     /** 生成完整词条并写入 stack。 */
-    public static boolean generate(ItemStack stack, RandomSource random) {
-        RivenType type = RivenPoolManager.rollType(random);
-        if (type == null) {
-            return false;
-        }
-        // 主宿主只能提供基础通用型（TCCLib 默认父卡）时，揭示产物统一落到主宿主支持的通用型；
-        // 内容扩展（如 TCC 的 tcc:riven）支持全部类型时保持正常随机结果。
-        if (!RivenHosts.primarySupports(type)) {
-            if (!RivenHosts.primarySupports(RivenType.GENERAL)) {
-                return false;
-            }
-            type = RivenType.GENERAL;
-        }
-        RivenPool pool = RivenPoolManager.poolFor(type);
-        if (pool == null) {
-            return false;
-        }
+    public static ItemStack generate(RandomSource random) {
+        RivenPool pool = RivenPoolManager.rollPool(random);
+        if (pool == null) return ItemStack.EMPTY;
+        ItemStack stack = RivenPoolManager.resultStack(pool);
+        RivenType type = RivenData.typeOfVariant(pool.result().variant());
+        if (stack.isEmpty() || type == null || !generateInto(stack, pool, type, random)) return ItemStack.EMPTY;
+        return stack;
+    }
+
+    private static boolean generateInto(ItemStack stack, RivenPool pool, RivenType type, RandomSource random) {
         List<RivenAffixDef> defs = pool.affixesFor(type);
         if (defs.size() < MIN_AFFIXES) {
             return false;
@@ -114,8 +107,6 @@ public final class RivenGenerator {
 
         RivenData data = new RivenData(type, pool.id(), RivenLayout.of(count, negativeIndex), affixes, 0, 0);
         data.write(stack);
-        // 类型只由变体 id 表达：与 RivenData 分开写，两者用 updateTag 合并到同一个根 tag。
-        WeaponModNbt.writeVariant(stack, RivenData.variantIdFor(type), RivenData.SERIES_ID);
         return true;
     }
 
@@ -132,12 +123,10 @@ public final class RivenGenerator {
         }
 
         RivenPool pool = RivenPoolManager.byId(old.poolId());
-        if (pool == null) {
-            pool = RivenPoolManager.poolFor(old.type());
-        }
-        if (pool == null) {
-            return false;
-        }
+        if (pool == null || !pool.supports(old.type())
+                || !pool.result().variant().equals(WeaponModNbt.readVariantId(stack))) return false;
+        ItemStack expected = RivenPoolManager.resultStack(pool);
+        if (expected.isEmpty() || expected.getItem() != stack.getItem()) return false;
         List<RivenAffixDef> defs = pool.affixesFor(old.type());
 
         int maxLocked = -1;

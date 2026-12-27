@@ -18,10 +18,9 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
-/** 词条池数据包加载器：data/tcc/riven_pools/*.json。 */
+/** 词条池数据包加载器：data/&lt;namespace&gt;/riven_pools/*.json。 */
 public final class RivenPoolManager extends SimpleJsonResourceReloadListener {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("tcclib-riven-pools");
@@ -48,19 +47,34 @@ public final class RivenPoolManager extends SimpleJsonResourceReloadListener {
                 LOGGER.warn("Skipping invalid riven pool {}", entry.getKey(), exception);
             }
         }
-        pools = loaded;
+        pools = Map.copyOf(loaded);
     }
 
-    private static RivenPool parse(ResourceLocation fileId, JsonObject json) {
+    static RivenPool parse(ResourceLocation fileId, JsonObject json) {
         ResourceLocation id = fileId;
-        // 文件名即类型
-        RivenType fileType = typeFromFileName(fileId.getPath());
+        JsonObject resultJson = GsonHelper.getAsJsonObject(json, "result");
+        String itemText = GsonHelper.getAsString(resultJson, "item");
+        String variantText = GsonHelper.getAsString(resultJson, "variant");
+        ResourceLocation itemId = ResourceLocation.tryParse(itemText);
+        ResourceLocation variantId = ResourceLocation.tryParse(variantText);
+        if (itemText.indexOf(':') <= 0 || variantText.indexOf(':') <= 0 || itemId == null || variantId == null
+                || itemId.getPath().isEmpty() || variantId.getPath().isEmpty()
+                || !itemId.getNamespace().equals(variantId.getNamespace())) {
+            throw new IllegalArgumentException("invalid result in pool " + fileId);
+        }
+        RivenPool.Result result = new RivenPool.Result(itemId, variantId);
+        // The result variant determines the type; pool IDs need not be type names.
+        RivenType fileType = RivenData.typeOfVariant(variantId);
         if (fileType == null) {
-            throw new IllegalArgumentException("pool " + fileId + " file name does not match any riven type");
+            throw new IllegalArgumentException("pool " + fileId + " result variant does not match any riven type");
         }
         // 类型权重，越大越常见
         Map<RivenType, Double> weights = new EnumMap<>(RivenType.class);
-        weights.put(fileType, GsonHelper.getAsDouble(json, "type_weights", 1.0D));
+        double poolWeight = GsonHelper.getAsDouble(json, "type_weights", 1.0D);
+        if (!Double.isFinite(poolWeight) || poolWeight <= 0) {
+            throw new IllegalArgumentException("invalid type_weights in pool " + fileId);
+        }
+        weights.put(fileType, poolWeight);
         List<RivenAffixDef> affixes = new ArrayList<>();
         for (JsonElement element : GsonHelper.getAsJsonArray(json, "affixes")) {
             JsonObject affix = element.getAsJsonObject();
@@ -109,7 +123,7 @@ public final class RivenPoolManager extends SimpleJsonResourceReloadListener {
             }
             // chance 必填且为正，缺失或非正数都视为无效数据
             double chance = GsonHelper.getAsDouble(affix, "chance", 0.0D);
-            if (!(chance > 0.0D)) {
+            if (!Double.isFinite(chance) || !(chance > 0.0D)) {
                 LOGGER.warn("Affix '{}' in pool {} has a missing or non-positive chance, skipping", affixId, id);
                 continue;
             }
@@ -120,7 +134,7 @@ public final class RivenPoolManager extends SimpleJsonResourceReloadListener {
         if (affixes.isEmpty()) {
             throw new IllegalArgumentException("pool " + id + " has no affixes");
         }
-        return new RivenPool(fileId, weights, affixes);
+        return new RivenPool(fileId, weights, affixes, result);
     }
 
     /** 读取 [min, max] 数组，非法返回 null。 */
@@ -149,22 +163,6 @@ public final class RivenPoolManager extends SimpleJsonResourceReloadListener {
         }
     }
 
-    /** 文件名转裂罅类型。 */
-    @Nullable
-    private static RivenType typeFromFileName(String fileName) {
-        return RivenType.byId(fileName.toLowerCase(Locale.ROOT));
-    }
-
-    @Nullable
-    public static RivenPool poolFor(RivenType type) {
-        for (RivenPool pool : pools.values()) {
-            if (pool.supports(type)) {
-                return pool;
-            }
-        }
-        return null;
-    }
-
     public static List<RivenPool> all() {
         return new ArrayList<>(pools.values());
     }
@@ -174,36 +172,40 @@ public final class RivenPoolManager extends SimpleJsonResourceReloadListener {
         return pools.get(id);
     }
 
-    /** 按池权重抽一个类型。 */
+    /** Resolve against the current variant registry, not its possibly stale reload state. */
+    public static net.minecraft.world.item.ItemStack resultStack(RivenPool pool) {
+        var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(pool.result().item());
+        if (!(item instanceof RivenItem riven)) return net.minecraft.world.item.ItemStack.EMPTY;
+        var stack = com.xlxyvergil.tcclib.variant.plain.ItemVariantStacks.of(item, pool.result().variant());
+        return !stack.isEmpty() && riven.profileOf(stack) != null ? stack : net.minecraft.world.item.ItemStack.EMPTY;
+    }
+
     @Nullable
-    public static RivenType rollType(RandomSource random) {
-        List<RivenType> types = new ArrayList<>();
+    public static RivenPool rollPool(RandomSource random) {
+        List<RivenPool> candidates = new ArrayList<>();
         List<Double> weights = new ArrayList<>();
-        double total = 0.0D;
-        for (RivenType type : RivenType.values()) {
-            RivenPool pool = poolFor(type);
-            if (pool == null) {
+        double total = 0;
+        List<RivenPool> ordered = new ArrayList<>(pools.values());
+        ordered.sort(java.util.Comparator.comparing(pool -> pool.id().toString()));
+        for (RivenPool pool : ordered) {
+            RivenType type = RivenData.typeOfVariant(pool.result().variant());
+            if (type == null || !pool.supports(type) || resultStack(pool).isEmpty()) {
+                LOGGER.debug("Skipping riven pool {}: invalid result or unsupported type", pool.id());
                 continue;
             }
             double weight = pool.weightFor(type);
-            if (weight <= 0.0D) {
-                continue;
-            }
-            types.add(type);
-            weights.add(weight);
+            if (!Double.isFinite(weight) || weight <= 0 || !Double.isFinite(total + weight)) continue;
             total += weight;
+            candidates.add(pool);
+            weights.add(weight);
         }
-        if (types.isEmpty()) {
-            return null;
-        }
+        if (candidates.isEmpty()) return null;
         double roll = random.nextDouble() * total;
-        for (int i = 0; i < types.size(); i++) {
+        for (int i = 0; i < candidates.size(); i++) {
+            if (roll < weights.get(i)) return candidates.get(i);
             roll -= weights.get(i);
-            if (roll <= 0.0D) {
-                return types.get(i);
-            }
         }
-        return types.get(types.size() - 1);
+        return candidates.get(candidates.size() - 1);
     }
 
     /** 仅供数据包/测试注入。 */

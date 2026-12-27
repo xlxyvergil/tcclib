@@ -86,6 +86,7 @@ public class Tcclib {
         }
         // 裂罅词条池数据包（data/<ns>/riven_pools/*.json，跨所有命名空间）
         MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RivenPoolManager.INSTANCE));
+        MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(com.xlxyvergil.tcclib.riftsilver.RiftSilverEntries.INSTANCE));
 
         // 效果表层保护：登记本库命名空间，getActiveEffects*() 的受控视图只保护已登记的命名空间。
         // 下游模组各自登记自己的命名空间，这里不代劳。

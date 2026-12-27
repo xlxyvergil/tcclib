@@ -241,6 +241,8 @@ public class WeaponModItem extends Item {
                 || ctx.installed().stack().getItem() != this) {
             return;
         }
+        com.xlxyvergil.tcclib.effect.TriggeredEffects.apply(ctx.attacker(), ctx.modStack(),
+                com.xlxyvergil.tcclib.effect.TriggeredEffects.Type.ON_OWNER_KILL);
         this.onLivingDeath(ctx);
     }
 
