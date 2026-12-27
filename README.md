@@ -26,7 +26,7 @@ TCCLib 不依赖特定内容模组。通用卡牌 API 无需 TaCZ 或 Tacz Attri
 4. **裂罅池：** 在 `data/<namespace>/riven_pools/<path>.json` 定义奖池。每个池都须在 `result` 中声明宿主物品 ID `item` 和卡牌变体 ID `variant`。工作台按实际抽中的池揭示结果。
 5. **共享裂罅碎银：** 在 `data/<namespace>/rift_silver/entries.json` 的 `entries` 数组中提供 `item`、`variant` 和正整数 `weight`。每次使用 `tcclib:rift_silver`，从已安装内容包贡献的有效条目中按权重抽取一次。
 
-[卡牌开发指南](README_ADDON.md)仍有 0.4.x 引用，依赖请以上述 0.5.0 坐标为准。[裂罅指南](README_RIVEN.md)中的旧揭示示例还未包含必填的 `result`；自定义界面见[槽位面板 API](README_PANEL_API.md)。
+[数据包 JSON 参数参考](README_DATAPACK.md)列出了四类配置的中英双语字段说明、必填项、默认值和示例。[卡牌开发指南](README_ADDON.md)和[裂罅指南](README_RIVEN.md)保留了旧版说明；0.5.0 的依赖与揭示规则以首页和新的参数参考为准。自定义界面见[槽位面板 API](README_PANEL_API.md)。
 
 ### 构建与许可
 
@@ -84,8 +84,9 @@ Declare `tcclib` as a required mod in your loader metadata. If you use the 0.5.0
 
 ### Reference guides
 
+- [Datapack JSON Reference](README_DATAPACK.md): bilingual field definitions, requirements, defaults, and examples for modifiers, triggered effects, Riven pools, and Rift Silver rewards.
 - [Card Author Guide](README_ADDON.md): host registration, variants, assets, and optional gun hooks. The guide still contains 0.4.x references; use the dependency coordinates above.
-- [Riven Guide](README_RIVEN.md): hosts and affixes. Its older reveal examples predate the required `result` field; use the 0.5.0 rule above.
+- [Riven Guide](README_RIVEN.md): historical background on hosts and affixes. For current reveal behavior, use the 0.5.0 JSON reference.
 - [Slot Panel API](README_PANEL_API.md): custom Modify-page slot layouts and rendering for this loader.
 
 ## Build from source

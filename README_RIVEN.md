@@ -4,6 +4,8 @@
 
 适用于 TCCLib 0.3.1，Minecraft **1.20.1 Forge** / **1.21.1 NeoForge**。普通改装件注册见 [README_ADDON.md](README_ADDON.md)。
 
+> **0.5.0：** 揭示不再按主宿主优先级选择产物，而是按抽中池的 `result` 产出。下文的旧行为仅供历史参考，当前规则见[双语 JSON 参考](README_DATAPACK.md)。 / In 0.5.0, reveal uses the selected pool's `result`, not primary-host priority. The older behavior below is historical; see the [bilingual JSON reference](README_DATAPACK.md) for current rules.
+
 ## 简体中文
 
 ### 1. 分工：引擎在库，卡片在内容模组
@@ -81,10 +83,11 @@ public final class MyRivenItem extends RivenItem {
 
 #### 3.3 提供 8 个属性/词条池（纯 JSON）
 
-目录 `data/<modid>/riven_pools/`，文件名与类型一一对应：`pistol.json`、`rifle.json`、`shotgun.json`、`sniper.json`、`smg.json`、`mg.json`、`rpg.json`、`general.json`。每个池示例：
+目录 `data/<modid>/riven_pools/`。0.5.0 由 `result.variant` 决定类型，文件名不必与类型相同。狙击型示例：
 
 ```json
 {
+  "result": { "item": "mymod:riven", "variant": "mymod:riven_sniper" },
   "type_weights": 110,
   "affixes": [
     {
@@ -254,10 +257,11 @@ Use `"series": "riven"` for all eight, your own `translationKey` entries, `tccli
 
 #### 3.3 Provide eight affix/attribute pools (pure JSON)
 
-Directory `data/<modid>/riven_pools/` with one file per type: `pistol.json`, `rifle.json`, `shotgun.json`, `sniper.json`, `smg.json`, `mg.json`, `rpg.json`, `general.json`. Example:
+Directory: `data/<modid>/riven_pools/`. In 0.5.0, `result.variant` determines the type; the filename does not have to match. Sniper pool example:
 
 ```json
 {
+  "result": { "item": "mymod:riven", "variant": "mymod:riven_sniper" },
   "type_weights": 110,
   "affixes": [
     {
