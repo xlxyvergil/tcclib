@@ -6,9 +6,11 @@
 
 ---
 
-## 0.5.0 candidate: opt-in static modifiers
+## 0.5.0：配置参考 / Configuration reference
 
-The unreleased 0.5.0 API supports an optional top-level `tcclib_attribute_modifiers` array. An empty array is valid and means zero entries. Each entry has six required fields plus an optional `display` object, for example:
+静态属性、触发效果、裂罅池与碎银条目的完整参数见[双语 JSON 参考](README_DATAPACK.md)，0.5.0 的发布坐标见[首页](README.md#develop-a-content-mod)。 / See the [bilingual JSON reference](README_DATAPACK.md) for field definitions and the [main README](README.md#develop-a-content-mod) for the released 0.5.0 dependency coordinates.
+
+The 0.5.0 API supports an optional top-level `tcclib_attribute_modifiers` array. An empty array is valid and means zero entries. Each entry has six required fields plus an optional `display` object, for example:
 
 ```json
 {"id":"example:card/speed","key":"speed","attribute":"minecraft:generic.movement_speed","operation":"add_value","base":0.1,"scaling":"flat","display":{"format":"%.0f%%","scale":100,"color":"gold"}}
@@ -21,7 +23,7 @@ var result = StaticAttributeModifiers.require(variantId, FusionData.from(stack))
 StaticAttributeModifiers.emit(result, sink);
 ```
 
-Import `com.xlxyvergil.tcclib.attribute.StaticAttributeModifiers` and `com.xlxyvergil.tcclib.fusion.FusionData`. Use the full variant ID; `resolve` instead of `require` allows the field to be absent. `fusion_rank` uses the supplied stack's fusion data; `flat` does not scale. The 0.4.0 published coordinates below do not contain this candidate API; do not use them as 0.5.0 artifacts.
+Import `com.xlxyvergil.tcclib.attribute.StaticAttributeModifiers` and `com.xlxyvergil.tcclib.fusion.FusionData`. Use the full variant ID; `resolve` instead of `require` allows the field to be absent. `fusion_rank` uses the supplied stack's fusion data; `flat` does not scale. The historical 0.4.0 coordinates below do not contain this API.
 
 ## 简体中文
 
