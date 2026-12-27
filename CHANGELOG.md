@@ -10,8 +10,28 @@
 
 对外坐标：`com.xlxyvergil:tcclib-<minecraft_version>:<mod_version>`（编译用，official 映射 jar），
 以及 `com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（生产构件，SRG 映射，玩家安装的那份）。
-自 0.1.5 起两者都不再内嵌 Fused Critical Core——它是独立必需依赖。
-发布文件名为 `tcclib-<mod_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
+当前发布产物通过 jar-in-jar 内嵌 Fused Critical Core 与 SimpleBedrockModel。
+发布文件名为 `tcclib-<mod_version>-<minecraft_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
+
+## v0.5.0-1.20.1
+
+### 中文
+
+适用于 Forge 1.20.1。
+
+- 新增卡牌静态属性 `tcclib_attribute_modifiers` 和触发 Buff `tcclib_triggered_effects`，支持融合等级缩放；爆头、枪械击杀和持有者击杀可按数据包定义触发。
+- 新增共享的 `tcclib:rift_silver`，合并已安装内容模组的掉落贡献，按权重抽一次。裂罅池现在必须通过 `result` 指定宿主物品和变体，工作台按实际抽中的池揭示。
+- 镐、锹和锄纳入近战武器判定。
+- 请与支持新格式的内容模组版本一起更新，并先备份存档。旧碎银物品 ID、旧数据包和旧裂罅不提供自动迁移。
+
+### English
+
+For Forge 1.20.1.
+
+- Added `tcclib_attribute_modifiers` and `tcclib_triggered_effects` for data-driven card modifiers and rank-scaled buffs on headshots, gun kills, and owner kills.
+- Added shared Rift Silver (`tcclib:rift_silver`), which rolls once across weighted entries from installed content mods. Riven pools now require an explicit `result` item and variant, and the workbench reveals the result of the pool it rolled.
+- Pickaxes, shovels, and hoes now qualify as melee weapons.
+- Update alongside compatible content mods and back up your world. Old Rift Silver IDs, datapacks, and Rivens are not migrated automatically.
 
 ## v0.4.1-1.20.1
 
