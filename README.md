@@ -67,10 +67,10 @@ repositories {
 
 dependencies {
     // Forge 1.20.1 (ForgeGradle)
-    implementation fg.deobf("curse.maven:tcc-lib-1853695:10679742")
+    implementation fg.deobf("curse.maven:xlvlib-1853695:10679742")
 
     // NeoForge 1.21.1 (ModDevGradle): use this instead on that branch.
-    // implementation "curse.maven:tcc-lib-1853695:10679711"
+    // implementation "curse.maven:xlvlib-1853695:10679711"
 }
 ```
 

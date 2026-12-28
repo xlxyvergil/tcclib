@@ -55,14 +55,14 @@ repositories {
 
 dependencies {
     // 1.20.1 Forge
-    implementation fg.deobf("curse.maven:tcc-lib-1853695:10559219")
+    implementation fg.deobf("curse.maven:xlvlib-1853695:10559219")
 }
 ```
 
 ```groovy
 // 1.21.1 NeoForge
 dependencies {
-    implementation "curse.maven:tcc-lib-1853695:10559175"
+    implementation "curse.maven:xlvlib-1853695:10559175"
 }
 ```
 
@@ -390,14 +390,14 @@ repositories {
 }
 dependencies {
     // 1.20.1 Forge
-    implementation fg.deobf("curse.maven:tcc-lib-1853695:10559219")
+    implementation fg.deobf("curse.maven:xlvlib-1853695:10559219")
 }
 ```
 
 ```groovy
 // 1.21.1 NeoForge
 dependencies {
-    implementation "curse.maven:tcc-lib-1853695:10559175"
+    implementation "curse.maven:xlvlib-1853695:10559175"
 }
 ```
 
