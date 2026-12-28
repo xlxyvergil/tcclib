@@ -18,7 +18,7 @@ import javax.annotation.Nullable;
  * <p>{@code ACTION_SET_POLARITY}：分派到 {@link ModdingPanelModule#onSetPolarityResult}，
  * 只接受与当前 pending 极性请求的 requestId + containerId 完全匹配的终态；旧 requestId、已取消/已关闭界面时
  * 的响应静默忽略（pending 仍在时仍会给出动作栏反馈）。结果只影响弹层与提示，不写 NBT、不预测扣料：
- * OK 提示并关弹层、NO_CHANGE 关且不扣、NO_FORMA 红字且不扣（弹层保留）、SLOT_OCCUPIED 关并提示先卸下；
+ * OK 提示并关弹层、NO_CHANGE 关且不扣、NO_FORMA 红字且不扣（弹层保留）、SLOT_OCCUPIED（旧服务端兼容）关并提示；
  * 其他失败提示且不扣。实际极性/Forma 变化完全等服务端同步。</p>
  */
 public final class ModdingClientHandler {

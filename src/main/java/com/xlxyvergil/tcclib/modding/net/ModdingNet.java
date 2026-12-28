@@ -61,7 +61,7 @@ public final class ModdingNet {
         PacketDistributor.sendToServer(new CatalyzeC2SPacket(requestId, containerId));
     }
 
-    /** 客户端 → 服务端：请求把当前打开菜单里武器的某个空槽设置为指定有效极性（只带意图）。 */
+    /** 客户端 → 服务端：请求把当前打开菜单里武器的某个槽位设置为指定有效极性（只带意图）。 */
     public static void sendSetPolarity(int requestId, int containerId, ResourceLocation group, int index,
                                        int polarityId) {
         PacketDistributor.sendToServer(new SetPolarityC2SPacket(requestId, containerId, group, index, polarityId));

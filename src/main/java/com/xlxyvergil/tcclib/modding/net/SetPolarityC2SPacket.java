@@ -10,7 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * 客户端 → 服务端：请求把当前泰辛商店菜单里武器的某个空槽设置为指定极性
+ * 客户端 → 服务端：请求把当前泰辛商店菜单里武器的某个槽位设置为指定极性（可已安装改装件）
  * （{@code tcc:modding_set_polarity}）。
  *
  * <p>只表达意图，不带武器/等级/成本/材料数/NBT。字段约束在 encode 侧由规范构造器保证、在 decode 侧再次校验：</p>
@@ -120,7 +120,7 @@ public record SetPolarityC2SPacket(int requestId, int containerId, ResourceLocat
 
     /**
      * 服务端载荷处理器：在服务端主线程执行，只接受服务端玩家，随后交给权威事务
-     * {@link ModdingServerHandler#handleSetPolarity} 重新校验占用/材料/状态并回传终态结果。
+     * {@link ModdingServerHandler#handleSetPolarity} 重新校验材料/状态并回传终态结果。
      */
     public static void handle(SetPolarityC2SPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
