@@ -13,20 +13,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * xlvlib 的配置真值源。
  * <p>
  * 本库的配置面被压到最小：只有下面几段
  * <ul>
- *   <li>{@code heaven_fire_bleeding.damagePerLevel}（见 {@link #COMMON_SPEC}），
- *       天火流血效果的跨模组共享参数，必须由库自己声明才能在注册期可用；</li>
- *   <li>{@code effect_value.*}（{@link #effectValue(String)}），本库 15 个效果各一级的加成数值。
- *       数值在<b>施加效果时</b>读取，所以改配置后新施加的效果立即生效，不必重启；
- *       注册期读不到配置也没关系——那时只登记效果本身，不登记数值；</li>
  *   <li>{@code attribute_bonus_blacklist.attributes}（{@link #attributeBonusBlacklist()}），
  *       全属性加成时要跳过的属性清单，判定见 {@link LibAttributeBonus}；</li>
  *   <li>{@code golden_buff_blacklist.effects}（{@link #goldenBeneficialBuffBlacklist()}）与
@@ -42,17 +35,8 @@ import java.util.Map;
  */
 public final class LibConfig {
 
-    /** 天火流血配置段名。 */
-    private static final String HEAVEN_FIRE_BLEEDING = "heaven_fire_bleeding";
-
     /** 本库唯一的配置规格；由 {@link com.xlxyvergil.xlvlib.Xlvlib} 构造器注册为 COMMON。 */
     public static final ModConfigSpec COMMON_SPEC;
-
-    /** {@code heaven_fire_bleeding.damagePerLevel}：存负数，默认 -0.1。 */
-    private static final ModConfigSpec.DoubleValue HEAVEN_FIRE_BLEEDING_DAMAGE_PER_LEVEL;
-
-    /** 默认值单独抽出来，避免「配置未载入」兜底值与 defineInRange 默认值漂移。 */
-    private static final double HEAVEN_FIRE_BLEEDING_DAMAGE_PER_LEVEL_DEFAULT = -0.1D;
 
     // ---- 改装材料战利品配置（自 XLCC 迁入，默认值与旧配置一致） ----
     private static final ModConfigSpec.IntValue OROKIN_CATALYST_LOOT_NETHER_MIN;
@@ -67,9 +51,6 @@ public final class LibConfig {
     private static final ModConfigSpec.IntValue FORMA_LOOT_END_MAX;
     private static final ModConfigSpec.DoubleValue FORMA_LOOT_NETHER_CHANCE;
     private static final ModConfigSpec.DoubleValue FORMA_LOOT_END_CHANCE;
-
-    /** 效果每级数值配置段名。 */
-    private static final String EFFECT_VALUE = "effect_value";
 
     /** 全属性加成黑名单的段名。 */
     private static final String ATTRIBUTE_BONUS_BLACKLIST = "attribute_bonus_blacklist";
@@ -89,17 +70,8 @@ public final class LibConfig {
     /** {@code discipline_buff_blacklist.effects}：戒律系列随机负面效果时要排除的效果注册名。 */
     private static final ModConfigSpec.ConfigValue<List<? extends String>> DISCIPLINE_BUFF_BLACKLIST_EFFECTS;
 
-    /**
-     * 黄金系列正面池的默认黑名单。
-     *
-     * <p>旧工程默认就是这两个：都是「越小越好」的负面语义效果（{@code heaven_fire_bleeding} 持续掉血、
-     * {@code qi_xi_zhe_bi} 气息遮蔽），被正面池随机抽到等于给玩家上减益。
-     * 拆分后两个效果的命名空间都变成 {@code xlvlib}（效果本体在
-     * {@link com.xlxyvergil.xlvlib.registry.LibMobEffects}），所以旧默认值里的 {@code xlcc:} 前缀必须换成
-     * {@code xlvlib:}，否则黑名单里的条目永远匹配不到任何效果。</p>
-     */
     private static final List<String> GOLDEN_BUFF_BLACKLIST_DEFAULT = List.of(
-        "xlvlib:heaven_fire_bleeding", "xlvlib:qi_xi_zhe_bi");
+        "xlvlib:qi_xi_zhe_bi");
 
     /** 戒律系列负面池的默认黑名单：旧工程就是空表，照旧留空。 */
     private static final List<String> DISCIPLINE_BUFF_BLACKLIST_DEFAULT = List.of();
@@ -116,57 +88,8 @@ public final class LibConfig {
     /** {@code weapon_mod_panel.show_module_frame}：是否绘制调试用模块范围金框，默认关闭。 */
     private static final ModConfigSpec.BooleanValue WEAPON_MOD_PANEL_SHOW_MODULE_FRAME;
 
-    /** 效果数值的统一取值范围：0 ~ 10（按效果自身语义是百分比或点数）。 */
-    private static final double EFFECT_VALUE_MIN = 0.0D;
-
-    /** 效果数值的统一取值范围上界。 */
-    private static final double EFFECT_VALUE_MAX = 10.0D;
-
-    /**
-     * 效果 key（效果 id 的下划线名）→ 配置项句柄。
-     * <p>静态初始化期填满，之后只读；配置未载入时这些句柄的 {@code get()} 会抛异常，
-     * 因此一律通过 {@link #effectValue(String)} 取值。</p>
-     */
-    private static final Map<String, ModConfigSpec.DoubleValue> EFFECT_VALUES = new LinkedHashMap<>(32);
-
-    /**
-     * 效果 key → 编译期默认值。
-     * <p>与各 effect 类的 {@code DEFAULT_VALUE_PER_LEVEL} 必须一致（那是存档与平衡的基线），
-     * 配置未载入或 key 缺失时回落到这里，不抛异常。</p>
-     */
-    private static final Map<String, Double> EFFECT_VALUE_DEFAULTS = new LinkedHashMap<>(32);
-
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
-
-        builder.comment("天火流血效果配置（xlvlib 内置，跨模组共享）").push(HEAVEN_FIRE_BLEEDING);
-        HEAVEN_FIRE_BLEEDING_DAMAGE_PER_LEVEL = builder
-            .comment("每级流血伤害占目标最大生命值的比例。",
-                "存负数：默认 -0.1 表示每级扣除目标 10% 最大生命值（-0.1 × 最大生命 × (等级+1)）；",
-                "取值范围 [-1, 0]。使用时取负换算成正的伤害比例，0 表示不流血。")
-            .defineInRange("damagePerLevel", HEAVEN_FIRE_BLEEDING_DAMAGE_PER_LEVEL_DEFAULT, -1.0D, 0.0D);
-        builder.pop();
-
-        builder.comment("本库 15 个效果的每级加成数值（xlvlib 内置）",
-            "这些数值在施加效果时读取，改完配置后新施加的效果立即生效；",
-            "已经挂在玩家身上的修饰符会被刷新（重载时本库会重新施加一遍）。")
-            .push(EFFECT_VALUE);
-        defineEffectValue(builder, "argon_scope", 0.15D);
-        defineEffectValue(builder, "fragment_shot", 0.11D);
-        defineEffectValue(builder, "gilded_argon_scope", 0.11D);
-        defineEffectValue(builder, "gilded_argon_scope_kill", 0.033D);
-        defineEffectValue(builder, "gilded_bullet_spread", 0.025D);
-        defineEffectValue(builder, "gilded_hydraulic_crosshair", 0.11D);
-        defineEffectValue(builder, "gilded_hydraulic_crosshair_kill", 0.033D);
-        defineEffectValue(builder, "gilded_infernal_chamber", 0.025D);
-        defineEffectValue(builder, "gilded_split_chamber", 0.025D);
-        defineEffectValue(builder, "gilded_steel_slash", 0.025D);
-        defineEffectValue(builder, "heaven_fire_apocalypse_buff", 0.5D);
-        defineEffectValue(builder, "hydraulic_crosshair", 0.15D);
-        defineEffectValue(builder, "laser_scope", 0.13D);
-        defineEffectValue(builder, "sharp_ammo", 0.08D);
-        defineEffectValue(builder, "sharp_bullet", 0.13D);
-        builder.pop();
 
         // 全属性加成黑名单：属性注册名如 minecraft:generic.attack_damage
         builder.comment("全属性加成时要跳过的属性清单（本库不自己用，供内容模组的「全属性」类饰品读取）",
@@ -198,7 +121,7 @@ public final class LibConfig {
         // 黄金系列正面池黑名单：命中的效果不会被随机施加
         builder.comment("黄金系列（伊甸 / 璀耀之歌 / 黄金）随机正面效果的黑名单",
             "命中的效果不会被随机施加，填效果注册名（如 minecraft:speed）。",
-            "默认排除天火流血与气息遮蔽：这两个效果是负面语义，抽到等于给佩戴者上减益。")
+            "默认排除气息遮蔽。")
             .push(GOLDEN_BUFF_BLACKLIST);
         GOLDEN_BUFF_BLACKLIST_EFFECTS = builder
             .comment("黑名单中的正面效果注册名列表。")
@@ -258,17 +181,10 @@ public final class LibConfig {
         COMMON_SPEC = builder.build();
     }
 
-    /**
-     * 登记一个效果数值键。
-     *
-     * @param builder      配置构建器
-     * @param key          效果 key（效果 id 去掉命名空间后的下划线名）
-     * @param defaultValue 编译期默认值，必须与效果类的 {@code DEFAULT_VALUE_PER_LEVEL} 一致
-     */
-    private static void defineEffectValue(ModConfigSpec.Builder builder, String key, double defaultValue) {
-        builder.comment("该效果每级的属性加成值（百分比/点数按效果自身语义）。");
-        EFFECT_VALUES.put(key, builder.defineInRange(key, defaultValue, EFFECT_VALUE_MIN, EFFECT_VALUE_MAX));
-        EFFECT_VALUE_DEFAULTS.put(key, defaultValue);
+    /** 兼容旧版内容模组；效果数值已固定。 */
+    @Deprecated
+    public static double effectValue(String key) {
+        return com.xlxyvergil.xlvlib.util.LibEffectValues.value(key);
     }
 
     private LibConfig() {
@@ -286,25 +202,6 @@ public final class LibConfig {
         if (COMMON_SPEC.isLoaded()) {
             LibAttributeBonus.setOwn(attributeBonusBlacklist());
         }
-    }
-
-    /**
-     * 配置键 {@code heaven_fire_bleeding.damagePerLevel} 的当前值，<b>语义是负数</b>。
-     *
-     * <p>默认 {@code -0.1} 表示：每级流血伤害 = 目标最大生命值 × 10%。调用方需要自己取负换算：
-     * {@code double ratio = -LibConfig.heavenFireBleedingDamagePerLevel();}</p>
-     *
-     * <p>为什么保留「存负数」而不是改成存正数：天火流血的设计意图本来就是「目标生命值越高、扣得越狠」，
-     * 旧工程的键名 {@code damagePerLevel} 在数值上一直是负的（{@code -CONFIG.get()} 这种写法遍布旧代码），
-     * 存负数与旧配置文件的写法保持一致，玩家把旧配置抄过来数值不用取反。</p>
-     *
-     * <p>配置尚未载入（注册期、数据包阶段）时返回默认值 {@code -0.1}，不抛异常。</p>
-     */
-    public static double heavenFireBleedingDamagePerLevel() {
-        if (!COMMON_SPEC.isLoaded()) {
-            return HEAVEN_FIRE_BLEEDING_DAMAGE_PER_LEVEL_DEFAULT;
-        }
-        return HEAVEN_FIRE_BLEEDING_DAMAGE_PER_LEVEL.get();
     }
 
     /**
@@ -336,33 +233,6 @@ public final class LibConfig {
     }
 
     /**
-     * 配置键 {@code effect_value.<key>} 的当前值：该效果每级的加成数值。
-     *
-     * <p><b>两端同源</b>：服务端登录时把自己这份 {@code xlvlib-common.toml} 全文下发给客户端，
-     * 客户端写盘并 {@code acceptConfig} 之后，两端读的都是「服务端那份配置」，
-     * 所以客户端不再需要单独缓存一份同步数值。</p>
-     *
-     * <p>未载入配置（注册期、数据包阶段）或 key 不认识时返回编译期默认值，不抛异常；
-     * 完全不认识的 key 返回 {@code 0.0}（等价于「没有加成」）。</p>
-     *
-     * @param key 效果 key，即效果 id 去掉命名空间后的下划线名，例如 {@code argon_scope}
-     */
-    public static double effectValue(String key) {
-        if (key == null) {
-            return 0.0D;
-        }
-        Double defaultValue = EFFECT_VALUE_DEFAULTS.get(key);
-        if (defaultValue == null) {
-            return 0.0D;
-        }
-        ModConfigSpec.DoubleValue value = EFFECT_VALUES.get(key);
-        if (value == null || !COMMON_SPEC.isLoaded()) {
-            return defaultValue;
-        }
-        return value.get();
-    }
-
-    /**
      * 配置键 {@code attribute_bonus_blacklist.attributes} 的当前值：全属性加成时要跳过的属性。
      *
      * <p>默认空表（不排除任何属性）。条目既可以写全限定名 {@code minecraft:generic.attack_damage}，
@@ -382,12 +252,6 @@ public final class LibConfig {
     /**
      * 配置键 {@code golden_buff_blacklist.effects} 的当前值：黄金系列随机正面效果时要排除的效果。
      *
-     * <p>条目写效果注册名 {@code minecraft:speed} 或只写 path {@code speed}；归一化与判定在
-     * {@link com.xlxyvergil.xlvlib.util.MobEffectPoolHelper}。默认值来自旧工程
-     * （{@code xlcc:heaven_fire_bleeding} / {@code xlcc:qi_xi_zhe_bi}），拆分后前缀换成 {@code xlvlib:}。</p>
-     *
-     * <p>配置尚未载入时返回默认清单，而不是空表：与旧实现「读不到配置就按默认过滤」一致，
-     * 避免在极早期把天火流血抽成「正面 buff」。任何条目解析失败都只是被跳过，不抛异常。</p>
      */
     public static List<String> goldenBeneficialBuffBlacklist() {
         if (!COMMON_SPEC.isLoaded()) {
@@ -492,7 +356,6 @@ public final class LibConfig {
      *
      * @param toml 服务端下发的配置全文
      * @return 是否真的应用了新配置；正文未变化（幂等跳过）与失败都返回 {@code false}，
-     *         调用方据此决定要不要重施玩家身上的效果修饰符
      */
     public static boolean applySynced(@Nullable String toml) {
         if (toml == null || toml.isBlank()) {
@@ -563,10 +426,6 @@ public final class LibConfig {
      * 重建从 spec 派生的数据。
      *
      * <p>当前只有一个派生层：{@link LibAttributeBonus#setOwn(List)} 用新配置重建属性黑名单。</p>
-     *
-     * <p>{@link #effectValue(String)} 与 {@link #heavenFireBleedingDamagePerLevel()} 都是「用时现读」，
-     * 不需要重建；已经挂在实体上的属性修饰符由客户端主线程的 {@code SyncLibConfigS2CPacket} 重放，
-     * 因为它要碰客户端玩家实例，不能放在这个公共类里。</p>
      *
      * <p>保留这个显式钩子是为了让「写盘 → 重载 → 灌 spec → 重建派生数据」四步顺序在代码里可见。</p>
      */

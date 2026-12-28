@@ -1,5 +1,10 @@
 package com.xlxyvergil.xlvlib.registry;
 
+import com.xlxyvergil.xlvlib.util.AttributeHelper;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.core.Holder;
+import java.util.UUID;
 import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.effect.ArgonScopeEffect;
 import com.xlxyvergil.xlvlib.effect.FragmentShotEffect;
@@ -12,8 +17,6 @@ import com.xlxyvergil.xlvlib.effect.GildedInfernalChamberEffect;
 import com.xlxyvergil.xlvlib.effect.GildedSplitChamberEffect;
 import com.xlxyvergil.xlvlib.effect.GildedSteelSlashEffect;
 import com.xlxyvergil.xlvlib.effect.HeavenFireApocalypseBuffEffect;
-import com.xlxyvergil.xlvlib.effect.HeavenFireApocalypseDelayEffect;
-import com.xlxyvergil.xlvlib.effect.HeavenFireBleedingEffect;
 import com.xlxyvergil.xlvlib.effect.HydraulicCrosshairEffect;
 import com.xlxyvergil.xlvlib.effect.LaserScopeEffect;
 import com.xlxyvergil.xlvlib.effect.QiXiZheBiEffect;
@@ -74,10 +77,6 @@ public final class LibMobEffects {
     // ---- 天火系列 ----
     public static final DeferredHolder<MobEffect, MobEffect> HEAVEN_FIRE_APOCALYPSE_BUFF =
         reg("heaven_fire_apocalypse_buff", HeavenFireApocalypseBuffEffect::new);
-    public static final DeferredHolder<MobEffect, MobEffect> HEAVEN_FIRE_APOCALYPSE_DELAY =
-        reg("heaven_fire_apocalypse_delay", HeavenFireApocalypseDelayEffect::new);
-    public static final DeferredHolder<MobEffect, MobEffect> HEAVEN_FIRE_BLEEDING =
-        reg("heaven_fire_bleeding", HeavenFireBleedingEffect::new);
 
     // ---- 潜行类 ----
     public static final DeferredHolder<MobEffect, MobEffect> QI_XI_ZHE_BI = reg("qi_xi_zhe_bi", QiXiZheBiEffect::new);
@@ -103,5 +102,47 @@ public final class LibMobEffects {
             throw new IllegalStateException("xlvlib: 效果 id 必须使用 xlvlib 命名空间，实际为 " + id);
         }
         return MOB_EFFECTS.register(id.getPath(), supplier);
+    }
+
+    /** 注册表就绪后一次性声明，避免效果构造时提前解析跨模组属性。 */
+    public static void bindAttributes() {
+        bind(ARGON_SCOPE.get(), AttributeHelper.CRIT_CHANCE, ArgonScopeEffect.MODIFIER_UUID,
+            ArgonScopeEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(GILDED_ARGON_SCOPE.get(), AttributeHelper.CRIT_CHANCE, GildedArgonScopeEffect.MODIFIER_UUID,
+            GildedArgonScopeEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(GILDED_ARGON_SCOPE_KILL.get(), AttributeHelper.CRIT_CHANCE, GildedArgonScopeKillEffect.MODIFIER_UUID,
+            GildedArgonScopeKillEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(LASER_SCOPE.get(), AttributeHelper.CRIT_CHANCE, LaserScopeEffect.MODIFIER_UUID,
+            LaserScopeEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(HYDRAULIC_CROSSHAIR.get(), AttributeHelper.CRIT_CHANCE, HydraulicCrosshairEffect.MODIFIER_UUID,
+            HydraulicCrosshairEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(GILDED_HYDRAULIC_CROSSHAIR.get(), AttributeHelper.CRIT_CHANCE, GildedHydraulicCrosshairEffect.MODIFIER_UUID,
+            GildedHydraulicCrosshairEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(GILDED_HYDRAULIC_CROSSHAIR_KILL.get(), AttributeHelper.CRIT_CHANCE, GildedHydraulicCrosshairKillEffect.MODIFIER_UUID,
+            GildedHydraulicCrosshairKillEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(SHARP_BULLET.get(), AttributeHelper.CRIT_DAMAGE, SharpBulletEffect.MODIFIER_UUID,
+            SharpBulletEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(SHARP_AMMO.get(), AttributeHelper.CRIT_DAMAGE, SharpAmmoEffect.MODIFIER_UUID,
+            SharpAmmoEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(FRAGMENT_SHOT.get(), AttributeHelper.CRIT_DAMAGE, FragmentShotEffect.MODIFIER_UUID,
+            FragmentShotEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(GILDED_SPLIT_CHAMBER.get(), AttributeHelper.BULLET_COUNT, GildedSplitChamberEffect.MODIFIER_UUID,
+            GildedSplitChamberEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(GILDED_INFERNAL_CHAMBER.get(), AttributeHelper.BULLET_COUNT, GildedInfernalChamberEffect.MODIFIER_UUID,
+            GildedInfernalChamberEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(GILDED_BULLET_SPREAD.get(), AttributeHelper.BULLET_COUNT, GildedBulletSpreadEffect.MODIFIER_UUID,
+            GildedBulletSpreadEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(GILDED_STEEL_SLASH.get(), AttributeHelper.CRIT_DAMAGE, GildedSteelSlashEffect.MODIFIER_UUID,
+            GildedSteelSlashEffect.DEFAULT_VALUE_PER_LEVEL);
+        bind(HEAVEN_FIRE_APOCALYPSE_BUFF.get(), AttributeHelper.BULLET_GUNDAMAGE, HeavenFireApocalypseBuffEffect.MODIFIER_UUID,
+            HeavenFireApocalypseBuffEffect.DEFAULT_VALUE_PER_LEVEL);
+    }
+
+    private static void bind(MobEffect effect, Holder<Attribute> attribute, String uuid, double amount) {
+        // 未安装对应的枪械属性模组时，跳过缺失的属性。
+        if (attribute != null) {
+            effect.addAttributeModifier(attribute, AttributeHelper.modifierId(UUID.fromString(uuid)), amount,
+                AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        }
     }
 }
