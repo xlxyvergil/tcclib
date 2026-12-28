@@ -1,4 +1,4 @@
-# TCCLib 0.5.2 战斗接口
+# TCCLib 0.5.1 战斗接口
 
 入口包：`com.xlxyvergil.tcclib.combat`。只需要强制扣血时，无需注册规则。
 
