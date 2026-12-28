@@ -1,4 +1,4 @@
-# TCCLib 0.5.0：数据包 JSON 参考 / Datapack JSON Reference
+# XLVLib 0.5.0：数据包 JSON 参考 / Datapack JSON Reference
 
 适用于 / Applies to **Forge 1.20.1** and **NeoForge 1.21.1**.
 
@@ -8,13 +8,13 @@
 
 ## 静态属性 / Static attributes
 
-把 `tcclib_attribute_modifiers` 放在 `data/<namespace>/weapon_mods/<path>.json` 的顶层。下例是要合并到 `example:card` 现有变体定义中的片段，不是完整卡牌。
+把 `xlvlib_attribute_modifiers` 放在 `data/<namespace>/weapon_mods/<path>.json` 的顶层。下例是要合并到 `example:card` 现有变体定义中的片段，不是完整卡牌。
 
-Add `tcclib_attribute_modifiers` at the top level of `data/<namespace>/weapon_mods/<path>.json`. Merge this fragment into the existing `example:card` variant; it is not a complete card definition.
+Add `xlvlib_attribute_modifiers` at the top level of `data/<namespace>/weapon_mods/<path>.json`. Merge this fragment into the existing `example:card` variant; it is not a complete card definition.
 
 ```json
 {
-  "tcclib_attribute_modifiers": [
+  "xlvlib_attribute_modifiers": [
     {
       "id": "example:card/critical_chance",
       "key": "critical_chance",
@@ -48,7 +48,7 @@ The field is optional; an empty array is valid. The host must call `StaticAttrib
 
 ```json
 {
-  "tcclib_triggered_effects": [
+  "xlvlib_triggered_effects": [
     {
       "id": "example:card/kill_strength",
       "type": "on_owner_kill",

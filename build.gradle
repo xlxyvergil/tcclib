@@ -11,11 +11,11 @@ plugins {
 }
 
 version = mod_version
-group = "com.xlxyvergil.tcclib"
-archivesBaseName = "tcclib"
+group = "com.xlxyvergil.xlvlib"
+archivesBaseName = "xlvlib"
 
 // 出货文件名全流程统一为 <mod_id>-<mod_version>-<minecraft_version>.jar
-// 例：tcclib-0.1.3-1.20.1.jar
+// 例：xlvlib-0.1.3-1.20.1.jar
 // 名字在三处必须一致：这里的 Gradle 产物、.github/workflows/build.yml 的 jar_expected 校验、
 // 以及 README 里写给玩家看的文件名。改一处就要改三处。
 def jarFileName = "${mod_id}-${mod_version}-${minecraft_version}.jar"
@@ -128,7 +128,7 @@ dependencies {
     // 需要编译期类型；运行期由玩家自行安装（MaidCompat 以 ModList 判空，未装时走降级分支）。
     compileOnly fg.deobf("maven.modrinth:touhou-little-maid:1.1.14")
 
-    // Mixin 注解处理器：生成 tcclib.refmap.json（官方名 → SRG 名的映射表）
+    // Mixin 注解处理器：生成 xlvlib.refmap.json（官方名 → SRG 名的映射表）
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
     // combat 通过 WrapOperation 和 Share 标记写血和每段受击。
@@ -136,7 +136,7 @@ dependencies {
     compileOnly("io.github.llamalad7:mixinextras-forge:0.5.3")
 
     // SimpleBedrockModel：基岩版 .geo.json 模型加载与渲染库，jarJar 内嵌分发给内容模组
-    //（xlvb / tcc 只需 compileOnly 这个坐标，运行期由本库展开的 mod 提供类）。
+    //（xlvb / xlcc 只需 compileOnly 这个坐标，运行期由本库展开的 mod 提供类）。
     // 版本与 TACZ 内嵌的完全一致（2.6.2-forge-mc1.20.1），多模组内嵌时 FML 的 jarJar
     // 版本协商不会打架。LGPL-3.0：允许 jarJar 内嵌分发，前提是不改其源码、保留许可证声明。
     // 必须走 fg.deobf：JitPack 上是 obf 产物，不 deobf 会在编译期解析不到 MC 类型。
@@ -158,8 +158,8 @@ dependencies {
 // Mixin 接线：refmap 名字、配置文件名、manifest 的 MixinConfigs 三处必须完全一致。
 // mixin 用配置名原样去类路径找资源，写错只会静默不加载，不会报错。
 mixin {
-    add sourceSets.main, 'tcclib.refmap.json'
-    config 'META-INF/tcclib.mixins.json'
+    add sourceSets.main, 'xlvlib.refmap.json'
+    config 'META-INF/xlvlib.mixins.json'
 }
 
 // 源码含中文注释：显式钉 UTF-8，避免 Windows 默认 GBK 报 unmappable character
@@ -196,17 +196,17 @@ jar {
             "Specification-Title": mod_id,
             "Implementation-Version": project.version,
             // 与 mixin { config } 里的配置名逐字一致：加载器按这个清单项去找 mixin 配置
-            "MixinConfigs": "META-INF/tcclib.mixins.json",
+            "MixinConfigs": "META-INF/xlvlib.mixins.json",
             // 作为 jarJar 内嵌件（嵌套 jar）时，Forge 的 JarJar 文件系统要按模块名挂载它；
             // 没有这一项只能靠文件名推断，嵌套 jar 会被推断成非法模块名而加载失败。
             // 与 fusedcrit-core 的写法同风格。
-            "Automatic-Module-Name": "com.xlxyvergil.tcclib",
+            "Automatic-Module-Name": "com.xlxyvergil.xlvlib",
         ])
     }
     finalizedBy 'reobfJar'
 }
 
-// jarJar 的产物才是发布件（内含 fusedcritical 与 SimpleBedrockModel）。默认它会叫 tcclib-<ver>-all.jar，
+// jarJar 的产物才是发布件（内含 fusedcritical 与 SimpleBedrockModel）。默认它会叫 xlvlib-<ver>-all.jar，
 // 与 CI 里钉死的 <mod_id>-<mod_version>-<minecraft_version>.jar 不符，这里改成正式名。
 tasks.named('jarJar') {
     archiveFileName = jarFileName
@@ -237,8 +237,8 @@ tasks.register('devJar', Jar) {
         attributes([
             "Specification-Title": mod_id,
             "Implementation-Version": project.version,
-            "MixinConfigs": "META-INF/tcclib.mixins.json",
-            "Automatic-Module-Name": "com.xlxyvergil.tcclib",
+            "MixinConfigs": "META-INF/xlvlib.mixins.json",
+            "Automatic-Module-Name": "com.xlxyvergil.xlvlib",
         ])
     }
 }
@@ -270,10 +270,10 @@ publishing {
         mavenJava(MavenPublication) {
             // 与 fusedcrit-core 一致：groupId 用组织名，artifactId 带 MC 版本，版本号取 gradle.properties
             groupId = 'com.xlxyvergil'
-            artifactId = "tcclib-${minecraft_version}"
+            artifactId = "xlvlib-${minecraft_version}"
             version = mod_version
-            // 主构件 = dev（official 名）jar：下游 tcc / xlvergilbaubles 都直接引用它做
-            // 编译与 dev 类路径（tcc/build.gradle 明确写了「不要再 fg.deobf」），不能动。
+            // 主构件 = dev（official 名）jar：下游 xlcc / xlvergilbaubles 都直接引用它做
+            // 编译与 dev 类路径（xlcc/build.gradle 明确写了「不要再 fg.deobf」），不能动。
             artifact tasks.named('devJar')
             // api 依赖（TACZ）写进 POM，compile scope 传递下游
             injectApiDeps(delegate)
@@ -283,7 +283,7 @@ publishing {
         // 发布 jarJar 任务产物（而不是未内嵌的普通 jar 任务）。
         mavenProd(MavenPublication) {
             groupId = 'com.xlxyvergil'
-            artifactId = "tcclib-${minecraft_version}-prod"
+            artifactId = "xlvlib-${minecraft_version}-prod"
             version = mod_version
             artifact(tasks.named('jarJar')) { classifier = null }
             // 与主构件同一套 api 依赖面，保持两个 POM 一致
@@ -291,12 +291,12 @@ publishing {
         }
     }
     repositories {
-        // 公开发布目标：maven 分支的 git worktree（默认 ../../maven，即 D:\Mods Engineering\TCCLib\maven，可用 -PmavenBranchDir 覆盖）。
+        // 公开发布目标：maven 分支的 git worktree（默认 ../../maven，即 D:\Mods Engineering\XLVLib\maven，可用 -PmavenBranchDir 覆盖）。
         // 该分支的根目录就是 maven 布局根（与 fusedcrit-core 的同名分支同一套做法），
-        // 下游 tcc / xlvergilbaubles 与 GitHub Actions 从这里解析 tcclib；仓库启用 GitHub Pages
+        // 下游 xlcc / xlvergilbaubles 与 GitHub Actions 从这里解析 xlvlib；仓库启用 GitHub Pages
         // （源 = maven 分支 / 根）后可用 Pages 域名，否则用 raw.githubusercontent 直出。
         maven {
-            name = 'tcclibMavenBranch'
+            name = 'xlvlibMavenBranch'
             url = uri(providers.gradleProperty('mavenBranchDir').getOrElse("""${rootDir}/../../maven"""))
         }
     }

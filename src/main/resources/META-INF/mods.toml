@@ -9,22 +9,22 @@ displayName="${mod_name}"
 authors="${mod_authors}"
 description='''${mod_description}'''
 
-[[dependencies.tcclib]]
+[[dependencies.xlvlib]]
 modId="forge"
 mandatory=true
 versionRange="${forge_version_range}"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.tcclib]]
+[[dependencies.xlvlib]]
 modId="minecraft"
 mandatory=true
 versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
 
-# TACZ（modId 仍为 tacz）：可选接入。安装时由 Tcclib 通过 ModList 注册枪械事件/缓存刷新与类型适配；未安装时通用卡槽与通用效果仍可用。
-[[dependencies.tcclib]]
+# TACZ（modId 仍为 tacz）：可选接入。安装时由 Xlvlib 通过 ModList 注册枪械事件/缓存刷新与类型适配；未安装时通用卡槽与通用效果仍可用。
+[[dependencies.xlvlib]]
 modId="tacz"
 mandatory=false
 versionRange="[1.2.0,)"
@@ -32,7 +32,7 @@ ordering="AFTER"
 side="BOTH"
 
 # TAA（TaczAttributeAdd）：可选接入（属性格式/扩展属性由内容模组在运行时按需使用）。
-[[dependencies.tcclib]]
+[[dependencies.xlvlib]]
 modId="taa"
 mandatory=false
 versionRange="[1.4.10,)"
@@ -41,7 +41,7 @@ side="BOTH"
 
 # Fused Critical Core（modId: fusedcritical）：自 0.1.5 起**不再 jarJar 内嵌**，
 # 改为独立必需依赖（构建期从 CurseForge 取，运行期由玩家/整合包装）。
-[[dependencies.tcclib]]
+[[dependencies.xlvlib]]
 modId="fusedcritical"
 mandatory=true
 versionRange="[1.0.3,2.0.0)"
@@ -49,7 +49,7 @@ ordering="AFTER"
 side="BOTH"
 
 # JEI：仅客户端可选
-[[dependencies.tcclib]]
+[[dependencies.xlvlib]]
 modId="jei"
 mandatory=false
 versionRange="*"

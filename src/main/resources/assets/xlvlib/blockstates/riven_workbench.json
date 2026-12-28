@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north,active=false": {
+      "model": "xlvlib:block/riven_workbench"
+    },
+    "facing=east,active=false": {
+      "model": "xlvlib:block/riven_workbench"
+    },
+    "facing=south,active=false": {
+      "model": "xlvlib:block/riven_workbench"
+    },
+    "facing=west,active=false": {
+      "model": "xlvlib:block/riven_workbench"
+    },
+    "facing=north,active=true": {
+      "model": "xlvlib:block/riven_workbench"
+    },
+    "facing=east,active=true": {
+      "model": "xlvlib:block/riven_workbench"
+    },
+    "facing=south,active=true": {
+      "model": "xlvlib:block/riven_workbench"
+    },
+    "facing=west,active=true": {
+      "model": "xlvlib:block/riven_workbench"
+    }
+  }
+}
