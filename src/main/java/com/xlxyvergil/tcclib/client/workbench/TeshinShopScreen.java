@@ -70,8 +70,8 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
      * 不缩小、不纵向滚动。常见 640×360 及以上的 GUI 画布（1280×720@2、1920×1080@3）可原尺寸居中放下；
      * 画布更小时由 {@link #renderCanvasTooSmallNotice} 给出不裁切、不断连的明确提示。
      */
-    private static final int FIXED_PANEL_W = 512;
-    private static final int FIXED_PANEL_H = 320;
+    private static final int FIXED_PANEL_W = 341;
+    private static final int FIXED_PANEL_H = 258;
 
     private static final int PAD = 8;
     /** tab 条高度：两个等宽 tab 占面板最顶上这一条。 */
