@@ -14,6 +14,8 @@ import com.xlxyvergil.tcclib.weapon.api.WeaponModInstallSuccessHooks;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModItem;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModPanelModules;
 import com.xlxyvergil.tcclib.weapon.api.WeaponModProfile;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModSlotChangeContext;
+import com.xlxyvergil.tcclib.weapon.api.WeaponModSlotChangeHooks;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.SimpleContainer;
@@ -56,6 +58,8 @@ import java.util.List;
 public final class TeshinModSession {
 
     private static final Logger LOGGER = LogUtils.getLogger();
+    /** 玩家主背包 + 快捷栏（Inventory 0..35）的格数；不含盔甲/副手。 */
+    private static final int PLAYER_STORAGE_SLOTS = 36;
 
     private final SimpleContainer weaponContainer;
     private final SimpleContainer modsContainer;
@@ -249,6 +253,10 @@ public final class TeshinModSession {
                 // 没有绑定武器时已安装槽不可能接受安装（canInstall 要求可改装武器）；不写 NBT、不触发钩子。
                 return;
             }
+            if (!this.notifySlotChanges(before)) {
+                this.restoreClickSnapshot();
+                return;
+            }
             List<Integer> installs = new ArrayList<>();
             boolean needsPersist = false;
             for (int i = 0; i < this.containerSlots; i++) {
@@ -317,6 +325,95 @@ public final class TeshinModSession {
         if (this.clickMenu != null) {
             this.clickMenu.setCarried(copyOrEmpty(beforeCarried));
         }
+    }
+
+    /**
+     * 对本次点击中被取下/替换的已安装槽（点击前非空、经过权威 Slot.set 且内容改变）同步派发槽位变动事件。
+     * 监听器可在事件内调用 {@link #uninstallInstalled(int, Player)} 联动卸载其它槽位；返回 false 时整笔点击回滚。
+     */
+    private boolean notifySlotChanges(ItemStack[] before) {
+        Player actor = this.clickPlayer != null ? this.clickPlayer : this.viewer;
+        for (int ordinal = 0; ordinal < this.containerSlots; ordinal++) {
+            ItemStack previous = ordinal < before.length ? before[ordinal] : ItemStack.EMPTY;
+            if (previous.isEmpty() || ordinal >= this.clickAuthoritative.length || !this.clickAuthoritative[ordinal]) {
+                continue;
+            }
+            ItemStack current = this.modsContainer.getItem(ordinal);
+            if (sameContent(previous, current)) {
+                continue;
+            }
+            WeaponModSlotChangeContext context = new WeaponModSlotChangeContext(
+                    actor, ordinal, copyOrEmpty(previous), copyOrEmpty(current), this);
+            if (!WeaponModSlotChangeHooks.fire(context)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 卸载指定已安装槽，把原物返还到玩家主背包/快捷栏（0..35）的第一个空格。
+     * 点击事务内调用时只修改会话视图，由本次点击统一写回并校验；事务外调用走普通写回校验（失败恢复视图，不返还物品）。
+     *
+     * @return true 表示该槽现在为空且原物已返还（槽位本来为空也返回 true）；ordinal 无效、玩家为空、无空格或写回失败返回 false
+     */
+    public boolean uninstallInstalled(int ordinal, @Nullable Player player) {
+        if (this.clientSide || player == null || ordinal < 0 || ordinal >= this.containerSlots) {
+            return false;
+        }
+        ItemStack stack = this.modsContainer.getItem(ordinal);
+        if (stack.isEmpty()) {
+            return true;
+        }
+        Inventory inventory = player.getInventory();
+        int storageSlots = Math.min(PLAYER_STORAGE_SLOTS, inventory.getContainerSize());
+        int freeSlot = -1;
+        for (int i = 0; i < storageSlots; i++) {
+            if (inventory.getItem(i).isEmpty()) {
+                freeSlot = i;
+                break;
+            }
+        }
+        if (freeSlot < 0) {
+            return false;
+        }
+        ItemStack removed = stack.copy();
+        if (this.clickActive) {
+            boolean prevApplying = this.applying;
+            boolean prevSuppress = this.clickSuppress;
+            this.applying = true;
+            this.clickSuppress = true;
+            try {
+                this.modsContainer.setItem(ordinal, ItemStack.EMPTY);
+            } finally {
+                this.applying = prevApplying;
+                this.clickSuppress = prevSuppress;
+            }
+        } else {
+            // 事务外：listener 会立即写回并校验；失败时视图恢复为旧内容，不能再返还物品。
+            this.modsContainer.setItem(ordinal, ItemStack.EMPTY);
+            if (!this.modsContainer.getItem(ordinal).isEmpty()) {
+                return false;
+            }
+        }
+        inventory.setItem(freeSlot, removed);
+        return true;
+    }
+
+    /** 点击前玩家主背包 + 快捷栏（0..35）的空格数；不在点击事务中返回 0。 */
+    public int emptyStorageSlotsBeforeClick() {
+        if (this.clickBeforeInventory == null) {
+            return 0;
+        }
+        int storageSlots = Math.min(PLAYER_STORAGE_SLOTS, this.clickBeforeInventory.length);
+        int empty = 0;
+        for (int i = 0; i < storageSlots; i++) {
+            ItemStack stack = this.clickBeforeInventory[i];
+            if (stack == null || stack.isEmpty()) {
+                empty++;
+            }
+        }
+        return empty;
     }
 
     // ------------------------------------------------------------------ 容器监听
