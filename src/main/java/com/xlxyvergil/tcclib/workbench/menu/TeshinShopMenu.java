@@ -523,6 +523,14 @@ public class TeshinShopMenu extends AbstractContainerMenu {
      */
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        // 已安装改装槽禁止原版 Q 丢弃：THROW 在 super.clicked 里立即生成掉落实体，事务回滚无法撤回，
+        // 取消/回滚时会复制物品。两端在入口一并拒绝（不改槽位、不生成实体）；光标非空时的 THROW 与原版一致。
+        ItemStack carried = this.getCarried();
+        if (clickType == ClickType.THROW && (carried == null || carried.isEmpty())
+                && slotId >= MOD_SLOT_BASE
+                && slotId < MOD_SLOT_BASE + this.installedModsContainer.getContainerSize()) {
+            return;
+        }
         if (this.clientSide) {
             super.clicked(slotId, button, clickType, player);
             return;
