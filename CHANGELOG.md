@@ -8,10 +8,30 @@
 
 同一段落同时用于 GitHub Release、Modrinth 与 CurseForge 的更新说明：发布前改这里就够了，不再从提交历史拼文案。
 
-对外坐标：`com.xlxyvergil:tcclib-<minecraft_version>:<mod_version>` 与
-`com.xlxyvergil:tcclib-<minecraft_version>-prod:<mod_version>`（1.21.1 运行期即官方映射，两者是同一个 jar）。
+对外坐标：`com.xlxyvergil:xlvlib-<minecraft_version>:<mod_version>` 与
+`com.xlxyvergil:xlvlib-<minecraft_version>-prod:<mod_version>`（1.21.1 运行期即官方映射，两者是同一个 jar）。
 自 0.2.0 起重新以 jarJar 内嵌 Fused Critical Core（1.0.4）与 SimpleBedrockModel（2.6.2）。
-发布文件名为 `tcclib-<mod_version>-<minecraft_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
+发布文件名为 `xlvlib-<mod_version>-<minecraft_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
+
+## v0.5.1-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1。
+
+- modid 由 `tcclib` 改为 `xlvlib`：资源命名空间（`assets/xlvlib`、`data/xlvlib`、`xlvlib:` 物品／方块／效果／属性／槽组 id）、翻译键前缀（`xlvlib.*`）、配置文件（`xlvlib-common.toml`）、Maven 坐标与产物（`xlvlib-<mc>`、`xlvlib-<version>-<mc>.jar`）、mixin／refmap 名、数据包与 NBT 字段（`xlvlib_*`、`xlcc_*`）、网络 payload id，以及 Java 包／类（`com.xlxyvergil.xlvlib`、`Xlvlib`）一并迁移。
+- CurseForge 项目 slug 改为 `xlvlib`：<https://www.curseforge.com/minecraft/mc-mods/xlvlib>。
+- 依赖本库的内容模组需同步更新 modid／命名空间／包名引用；旧存档中的 `tcclib:` 物品、旧配置与旧数据包不自动迁移，请先备份。
+- 泰辛工作台更换极性不再要求槽位为空；改后若容量不足，只自动卸下被改极性槽位的改装件到玩家背包，放不下则掉落在玩家身边。
+
+### English
+
+For NeoForge 1.21.1.
+
+- The mod id changed from `tcclib` to `xlvlib`: resource namespaces (`assets/xlvlib`, `data/xlvlib`, `xlvlib:` item/block/effect/attribute/slot-group ids), translation key prefixes (`xlvlib.*`), config file (`xlvlib-common.toml`), Maven coordinates and artifacts (`xlvlib-<mc>`, `xlvlib-<version>-<mc>.jar`), mixin/refmap names, datapack and NBT fields (`xlvlib_*`, `xlcc_*`), network payload ids, and Java packages/classes (`com.xlxyvergil.xlvlib`, `Xlvlib`) were migrated together.
+- CurseForge project slug is now `xlvlib`: <https://www.curseforge.com/minecraft/mc-mods/xlvlib>.
+- Content mods depending on this library must update their mod id / namespace / package references; old `tcclib:` items, configs and datapacks are not migrated automatically. Back up saves first.
+- Changing a slot's polarity in the Teshin workbench no longer requires an empty slot; if the build exceeds capacity afterwards, only the card in the changed slot is uninstalled to the player's inventory (or dropped next to the player if the inventory is full).
 
 ## v0.5.0-1.21.1
 
@@ -19,8 +39,8 @@
 
 适用于 NeoForge 1.21.1。
 
-- 新增卡牌静态属性 `tcclib_attribute_modifiers` 和触发 Buff `tcclib_triggered_effects`，支持融合等级缩放；爆头、枪械击杀和持有者击杀可按数据包定义触发。
-- 新增共享的 `tcclib:rift_silver`，合并已安装内容模组的掉落贡献，按权重抽一次。裂罅池现在必须通过 `result` 指定宿主物品和变体，工作台按实际抽中的池揭示。
+- 新增卡牌静态属性 `xlvlib_attribute_modifiers` 和触发 Buff `xlvlib_triggered_effects`，支持融合等级缩放；爆头、枪械击杀和持有者击杀可按数据包定义触发。
+- 新增共享的 `xlvlib:rift_silver`，合并已安装内容模组的掉落贡献，按权重抽一次。裂罅池现在必须通过 `result` 指定宿主物品和变体，工作台按实际抽中的池揭示。
 - 镐、锹、锄和重锤纳入近战武器判定；裂罅属性保留 NeoForge 原生注册 ID。
 - 请与支持新格式的内容模组版本一起更新，并先备份存档。旧碎银物品 ID、旧数据包和旧裂罅不提供自动迁移。
 
@@ -28,8 +48,8 @@
 
 For NeoForge 1.21.1.
 
-- Added `tcclib_attribute_modifiers` and `tcclib_triggered_effects` for data-driven card modifiers and rank-scaled buffs on headshots, gun kills, and owner kills.
-- Added shared Rift Silver (`tcclib:rift_silver`), which rolls once across weighted entries from installed content mods. Riven pools now require an explicit `result` item and variant, and the workbench reveals the result of the pool it rolled.
+- Added `xlvlib_attribute_modifiers` and `xlvlib_triggered_effects` for data-driven card modifiers and rank-scaled buffs on headshots, gun kills, and owner kills.
+- Added shared Rift Silver (`xlvlib:rift_silver`), which rolls once across weighted entries from installed content mods. Riven pools now require an explicit `result` item and variant, and the workbench reveals the result of the pool it rolled.
 - Pickaxes, shovels, hoes, and maces now qualify as melee weapons. Riven attributes keep their native NeoForge registry IDs.
 - Update alongside compatible content mods and back up your world. Old Rift Silver IDs, datapacks, and Rivens are not migrated automatically.
 
@@ -55,21 +75,21 @@ For NeoForge 1.21.1.
 
 适用于 NeoForge 1.21.1。
 
-- 将通用改装系统、卡牌安装校验、槽位注册、容量与极性、奥罗金催化剂和 Forma 迁入 TCCLib。内容模组可以通过库 API 注册自己的改装件；TaCZ 和 TAA 集成可选。
+- 将通用改装系统、卡牌安装校验、槽位注册、容量与极性、奥罗金催化剂和 Forma 迁入 XLVLib。内容模组可以通过库 API 注册自己的改装件；TaCZ 和 TAA 集成可选。
 - 泰辛工作台改装面板仅在模块放不下时分页；安装事务由服务端确认后提交。
 - 自研粒子与泛光替代 Photon；修复粒子自然退出后未释放配额，以及特效恢复 GL 状态时引发的物品与 HUD 渲染异常。
 - 修复「极佳」画质下粒子穿过不透明方块：粒子和泛光在透明合成清除世界深度前绘制。
-- 旧 `tcc:` 库级改装数据不自动迁移；更新已有世界前请备份。
+- 旧 `xlcc:` 库级改装数据不自动迁移；更新已有世界前请备份。
 
 ### English
 
 For NeoForge 1.21.1.
 
-- TCCLib now owns equipment modding, installation validation, slot registration, capacity and polarities, the Orokin Catalyst, and Forma. Add-ons can register their own mods; TaCZ and TAA integrations are optional.
+- XLVLib now owns equipment modding, installation validation, slot registration, capacity and polarities, the Orokin Catalyst, and Forma. Add-ons can register their own mods; TaCZ and TAA integrations are optional.
 - The Teshin modding panel paginates only when modules overflow. Installations commit after server-side validation.
 - Replaced Photon with an internal particle and bloom renderer. Fixed particle capacity not being reclaimed on expiry and GL state restoration that could corrupt item and HUD rendering.
 - Fixed particles showing through opaque blocks in Fabulous mode by rendering particles and bloom before the transparency composite clears world depth.
-- Legacy library-level `tcc:` modding data is not migrated automatically. Back up existing worlds before upgrading.
+- Legacy library-level `xlcc:` modding data is not migrated automatically. Back up existing worlds before upgrading.
 
 ## v0.3.1-1.21.1
 
@@ -102,36 +122,36 @@ For NeoForge 1.21.1, aligned with the 1.20.1 line.
 
 ### 中文
 
-适用于 NeoForge 1.21.1（21.1.248）。与 1.20.1 线 v0.3.0 对齐。**下游模组需升级到 TCCLib 0.3.0，并按新契约提供槽位数据/模块。**
+适用于 NeoForge 1.21.1（21.1.248）。与 1.20.1 线 v0.3.0 对齐。**下游模组需升级到 XLVLib 0.3.0，并按新契约提供槽位数据/模块。**
 
 #### 新增
 
-- **数据包槽位体系与动态同步**：`data/<ns>/weapon_mod_slots/<path>.json` 定义槽位，变体以 `slotGroups` 声明归属；删除代码槽位注册、槽组 resolver 与默认 normal 回退；统一 `tcclib:main` 协议版本升为 `"8"`，新增 `WeaponModSlotTooltip.lines(stack)`。
-- **严格槽位面板模块 API**：`WeaponModPanelModule` / `ClientWeaponModPanelModule` 按槽组认领，声明唯一正整数 `order` 与自身 `size`，只提供盒内局部坐标；TCCLib 分配不重叠区域、保留 10px 模块间隔、以玩家背包中轴居中并严格拒绝越界或旧 `weaponSlot` 声明，无旧布局回退。
+- **数据包槽位体系与动态同步**：`data/<ns>/weapon_mod_slots/<path>.json` 定义槽位，变体以 `slotGroups` 声明归属；删除代码槽位注册、槽组 resolver 与默认 normal 回退；统一 `xlvlib:main` 协议版本升为 `"8"`，新增 `WeaponModSlotTooltip.lines(stack)`。
+- **严格槽位面板模块 API**：`WeaponModPanelModule` / `ClientWeaponModPanelModule` 按槽组认领，声明唯一正整数 `order` 与自身 `size`，只提供盒内局部坐标；XLVLib 分配不重叠区域、保留 10px 模块间隔、以玩家背包中轴居中并严格拒绝越界或旧 `weaponSlot` 声明，无旧布局回退。
 - **安装校验与显示等级**：新增通用 `WeaponModInstallValidator` / `WeaponModInstallRules`；`EngineSettings.Provider.displayRankOffset()` 默认 0，仅影响强化页、消息与 tooltip 呈现。
 - **调试配置**：`[weapon_mod_panel] show_module_frame` 默认 `false`，仅在调试模块范围时开启。
 
 #### 变更
 
-- 武器格归 TCCLib 所有，固定在全部模块上方 10px 并与模块共同对齐背包中轴，不再由模块声明。
+- 武器格归 XLVLib 所有，固定在全部模块上方 10px 并与模块共同对齐背包中轴，不再由模块声明。
 - 泰辛改装页已装卡 tooltip 走原版 `ItemStack` 组件管线，保留极性图标等客户端组件；保留 LDLib2 底图绘制前 `flush` 修复。
 - 库创造页只展示公共设施，裂罅卡与样品交由内容模组展示。
 - 完整模块契约、NeoForge 客户端注册方式与严格失败规则见 `README_PANEL_API.md`。
 
 ### English
 
-For NeoForge 1.21.1 (21.1.248), aligned with the 1.20.1 line. **Downstream mods must upgrade to TCCLib 0.3.0 and provide slot data/modules under the new contract.**
+For NeoForge 1.21.1 (21.1.248), aligned with the 1.20.1 line. **Downstream mods must upgrade to XLVLib 0.3.0 and provide slot data/modules under the new contract.**
 
 #### Added
 
-- **Datapack slot definitions and dynamic sync**: slot groups live under `data/<ns>/weapon_mod_slots/` and variants declare `slotGroups`; code registration, resolvers and the default normal fallback were removed. The unified `tcclib:main` protocol is now `"8"`, and `WeaponModSlotTooltip.lines(stack)` was added.
-- **Strict panel modules**: `WeaponModPanelModule` / `ClientWeaponModPanelModule` claim slot groups, declare unique positive `order` and their own `size`, and provide box-local positions only. TCCLib allocates non-overlapping boxes with 10px gaps, centers modules and the library-owned weapon slot on the inventory axis, and strictly rejects out-of-bounds or legacy `weaponSlot` declarations with no fallback.
+- **Datapack slot definitions and dynamic sync**: slot groups live under `data/<ns>/weapon_mod_slots/` and variants declare `slotGroups`; code registration, resolvers and the default normal fallback were removed. The unified `xlvlib:main` protocol is now `"8"`, and `WeaponModSlotTooltip.lines(stack)` was added.
+- **Strict panel modules**: `WeaponModPanelModule` / `ClientWeaponModPanelModule` claim slot groups, declare unique positive `order` and their own `size`, and provide box-local positions only. XLVLib allocates non-overlapping boxes with 10px gaps, centers modules and the library-owned weapon slot on the inventory axis, and strictly rejects out-of-bounds or legacy `weaponSlot` declarations with no fallback.
 - **Install validators and display rank**: generic `WeaponModInstallValidator` / `WeaponModInstallRules`; `displayRankOffset()` defaults to 0 and affects presentation only.
 - **Debug option**: `[weapon_mod_panel] show_module_frame` defaults to `false`.
 
 #### Changed
 
-- The weapon slot belongs to TCCLib above all modules with a 10px gap and shares the inventory center axis.
+- The weapon slot belongs to XLVLib above all modules with a 10px gap and shares the inventory center axis.
 - Installed-card tooltips in the Modify page use the native `ItemStack` component pipeline, preserving custom icons; the LDLib2 pre-blit `flush` fix is retained.
 - The library creative tab shows shared facilities only; Riven cards and samples belong to content mods.
 - See `README_PANEL_API.md` for the full NeoForge contract and strict failure rules.
@@ -144,16 +164,16 @@ For NeoForge 1.21.1 (21.1.248), aligned with the 1.20.1 line. **Downstream mods 
 
 #### 新增
 
-- **通用普通物品变体层**（`com.xlxyvergil.tcclib.variant.plain.*`，与 Curios 无关，纯加法）：`ItemVariantDefinition`（不读、不要求 `slot` 字段）、`ItemVariantDatapackSource`（按目录登记的独立数据包加载源，支持任意命名空间，空表为合法结果）、`ItemVariantNbt`（`tcc_variant`/`tcc_series`，经 `ItemNbtHelper` 读写 1.21.1 的 `custom_data` 组件）、`ItemVariantStacks`。
+- **通用普通物品变体层**（`com.xlxyvergil.xlvlib.variant.plain.*`，与 Curios 无关，纯加法）：`ItemVariantDefinition`（不读、不要求 `slot` 字段）、`ItemVariantDatapackSource`（按目录登记的独立数据包加载源，支持任意命名空间，空表为合法结果）、`ItemVariantNbt`（`xlcc_variant`/`xlcc_series`，经 `ItemNbtHelper` 读写 1.21.1 的 `custom_data` 组件）、`ItemVariantStacks`。
 - **客户端助手**：`client.ItemVariantModelProperties`（谓词名由调用方给出，每物品独立绑定）、`client.ItemVariantSubtypeInterpreter`（JEI 子类型）。
-- **按源同步**：新增 `net.ItemVariantSyncS2CPacket`（NeoForge Payload，`tcclib:sync_item_variants`），在 `OnDatapackSyncEvent` 登录/重载时按已登记源逐个下发；新源即使为空也发送（空表照实清空客户端本源）。
+- **按源同步**：新增 `net.ItemVariantSyncS2CPacket`（NeoForge Payload，`xlvlib:sync_item_variants`），在 `OnDatapackSyncEvent` 登录/重载时按已登记源逐个下发；新源即使为空也发送（空表照实清空客户端本源）。
 - **1.21.1 适配**：`ItemVariantStacks` 造栈时把变体定义的稀有度写入 `DataComponents.RARITY`（1.21.1 的 `Item` 不再有 `getRarity(ItemStack)` 可覆写）；`ItemVariantDatapackSource` 挂 `NeoForge.EVENT_BUS` 的 `AddReloadListenerEvent`；`ItemVariantStacks` 用 `BuiltInRegistries.ITEM`。
 
 #### 变更
 
-- `LibNet.PROTOCOL_VERSION` 由 `"5"` 升为 `"6"`（新增按源通用变体同步包）。**下游需同时升级到 tcclib 0.2.0**，旧客户端会被协议校验拒绝连接。
+- `LibNet.PROTOCOL_VERSION` 由 `"5"` 升为 `"6"`（新增按源通用变体同步包）。**下游需同时升级到 xlvlib 0.2.0**，旧客户端会被协议校验拒绝连接。
 - `fusedcritical` 改为 jarJar 内嵌（`META-INF/jarjar/fused-critical-1859610-10136355.jar`，modId `fusedcritical` 1.0.4）；`simplebedrockmodel` 内嵌方式不变；`neoforge.mods.toml` 仍保留 required 声明供 FML 校验版本。
-- 旧 Curio API（`CurioVariantItem`、`BaseCurioItem`、`CurioTooltipHandler`、旧 `VariantDatapackSource.INSTANCE`、`tcclib:variant`、旧 `VariantStacks`/`VariantModelProperties`/`VariantSubtypeInterpreter`/`VariantTabExpander`、旧 `SyncVariantDefinitionsS2CPacket` 同步路径）签名与行为均不变；旧 `curio_variants` 默认源的加载、空表保护与同步路径保留。
+- 旧 Curio API（`CurioVariantItem`、`BaseCurioItem`、`CurioTooltipHandler`、旧 `VariantDatapackSource.INSTANCE`、`xlvlib:variant`、旧 `VariantStacks`/`VariantModelProperties`/`VariantSubtypeInterpreter`/`VariantTabExpander`、旧 `SyncVariantDefinitionsS2CPacket` 同步路径）签名与行为均不变；旧 `curio_variants` 默认源的加载、空表保护与同步路径保留。
 
 ## v0.1.7-1.21.1
 
@@ -163,9 +183,9 @@ For NeoForge 1.21.1 (21.1.248), aligned with the 1.20.1 line. **Downstream mods 
 
 #### 变更
 
-- **Photon / LDLib2 成为必需前置**（仅客户端）：本库与内容模组的特效统一基于 Photon（VFX 运行时），依赖在本库集中声明，下游只需依赖 tcclib。`neoforge.mods.toml` 新增 `photon`（≥2.2.12）与 `ldlib2`（≥2.2.49）两条 required 依赖，side=CLIENT。版本成对：Photon 2.2.12 要求 LDLib2 2.2.49。
+- **Photon / LDLib2 成为必需前置**（仅客户端）：本库与内容模组的特效统一基于 Photon（VFX 运行时），依赖在本库集中声明，下游只需依赖 xlvlib。`neoforge.mods.toml` 新增 `photon`（≥2.2.12）与 `ldlib2`（≥2.2.49）两条 required 依赖，side=CLIENT。版本成对：Photon 2.2.12 要求 LDLib2 2.2.49。
 - **不内嵌**：Photon 许可为 CC BY-NC-SA 4.0（非商用），内嵌会把该条款绑进分发包；玩家需要自行安装 Photon 与 LDLib2。
-- **maven POM 传递编译 API**：Photon/LDLib2 在构建里改为 `api` 依赖，发布到自有 maven 的 POM 将其列为 compile 依赖（curse.maven 原始坐标）。下游（tcc / xlvergilbaubles）依赖 `com.xlxyvergil:tcclib-1.21.1:0.1.7` 即可传递获得 Photon/LDLib2 编译 API，无需自行声明坐标（需配 CurseMaven 仓库；1.21.1 为 mojmap，无需 deobf）。
+- **maven POM 传递编译 API**：Photon/LDLib2 在构建里改为 `api` 依赖，发布到自有 maven 的 POM 将其列为 compile 依赖（curse.maven 原始坐标）。下游（xlcc / xlvergilbaubles）依赖 `com.xlxyvergil:xlvlib-1.21.1:0.1.7` 即可传递获得 Photon/LDLib2 编译 API，无需自行声明坐标（需配 CurseMaven 仓库；1.21.1 为 mojmap，无需 deobf）。
 
 #### 注意
 
@@ -178,9 +198,9 @@ For NeoForge 1.21.1.
 
 #### Changed
 
-- **Photon / LDLib2 are now required dependencies** (client side only): all VFX in this library and content mods are built on Photon, declared centrally here so downstream mods only depend on tcclib. `neoforge.mods.toml` adds required `photon` (>=2.2.12) and `ldlib2` (>=2.2.49), side=CLIENT. Versions are paired: Photon 2.2.12 requires LDLib2 2.2.49.
+- **Photon / LDLib2 are now required dependencies** (client side only): all VFX in this library and content mods are built on Photon, declared centrally here so downstream mods only depend on xlvlib. `neoforge.mods.toml` adds required `photon` (>=2.2.12) and `ldlib2` (>=2.2.49), side=CLIENT. Versions are paired: Photon 2.2.12 requires LDLib2 2.2.49.
 - **Not bundled**: Photon is CC BY-NC-SA 4.0 (non-commercial); embedding would bind that clause into the distribution. Players install Photon and LDLib2 themselves.
-- **Transitive compile API via maven POM**: Photon/LDLib2 are now `api` dependencies and listed as compile-scope dependencies (original curse.maven coordinates) in the POM published to our own maven. Downstream mods depending on `com.xlxyvergil:tcclib-1.21.1:0.1.7` get the Photon/LDLib2 compile API transitively (CurseMaven repo required; 1.21.1 is mojmap, no deobf needed).
+- **Transitive compile API via maven POM**: Photon/LDLib2 are now `api` dependencies and listed as compile-scope dependencies (original curse.maven coordinates) in the POM published to our own maven. Downstream mods depending on `com.xlxyvergil:xlvlib-1.21.1:0.1.7` get the Photon/LDLib2 compile API transitively (CurseMaven repo required; 1.21.1 is mojmap, no deobf needed).
 
 #### Notes
 
@@ -202,7 +222,7 @@ For NeoForge 1.21.1.
 #### 注意
 
 - 可发布的生产 jar 由 `jarJar` 展开进 `jar` 任务产出（内含 `META-INF/jarjar/`），`build/libs` 下只有这一个正式产物。
-- 依赖本库的内容模组必须把 tcclib 的最低版本提到 `0.1.6`，否则内嵌的模型库不存在。
+- 依赖本库的内容模组必须把 xlvlib 的最低版本提到 `0.1.6`，否则内嵌的模型库不存在。
 
 ### English
 
@@ -217,7 +237,7 @@ For NeoForge 1.21.1.
 #### Notes
 
 - The publishable jar is the `jar` task output with jarJar folded in (contains `META-INF/jarjar/`); `build/libs` holds exactly that one artifact.
-- Content mods that depend on this library must require tcclib `0.1.6` or newer, otherwise the bundled model library is absent.
+- Content mods that depend on this library must require xlvlib `0.1.6` or newer, otherwise the bundled model library is absent.
 
 ## v0.1.5fix-1.21.1
 
@@ -251,7 +271,7 @@ Supported version: NeoForge 1.21.1. Defaults-only change; no API or code surface
 
 #### 破坏性变更
 
-- **变体 id 只接受全限定形式**（`<namespace>:<path>`）。物品的 `tcc_variant` NBT 改为在读取边界一次性解析成 `ResourceLocation`，解析失败即视为「无变体」；裸 path（如 `zhuhuo_3`）不再支持，也不再有任何「按 path 跨命名空间兜底匹配」的分支。**本版需要新建世界**：旧存档里以裸 path 保存的变体会变成无效变体。`VariantDatapackSource.get(String)` 与 `collectByPath` 随之删除，查询只走 `ResourceLocation` 精确匹配；`VariantStacks.of` 的 id 参数同步收窄为 `ResourceLocation`。
+- **变体 id 只接受全限定形式**（`<namespace>:<path>`）。物品的 `xlcc_variant` NBT 改为在读取边界一次性解析成 `ResourceLocation`，解析失败即视为「无变体」；裸 path（如 `zhuhuo_3`）不再支持，也不再有任何「按 path 跨命名空间兜底匹配」的分支。**本版需要新建世界**：旧存档里以裸 path 保存的变体会变成无效变体。`VariantDatapackSource.get(String)` 与 `collectByPath` 随之删除，查询只走 `ResourceLocation` 精确匹配；`VariantStacks.of` 的 id 参数同步收窄为 `ResourceLocation`。
 - **Fused Critical Core 不再 jarJar 内嵌**，改为独立必需依赖（`neoforge.mods.toml` 里 `fusedcritical` 为 required）。玩家的 mods 目录需要同时放入 `fused-critical`，缺失会在加载器层面直接报错。
 
 #### 优化
@@ -271,7 +291,7 @@ Supported version: NeoForge 1.21.1.
 
 #### Breaking changes
 
-- **Variant ids are now fully-qualified only** (`<namespace>:<path>`). The item's `tcc_variant` NBT is parsed into a `ResourceLocation` at the read boundary; a parse failure means "no variant". Bare paths (e.g. `zhuhuo_3`) are no longer supported, and the cross-namespace path fallback is gone. **This release requires a fresh world**: variants saved with a bare path become invalid. `VariantDatapackSource.get(String)` and `collectByPath` were removed; lookups go through exact `ResourceLocation` matching, and `VariantStacks.of` now takes a `ResourceLocation`.
+- **Variant ids are now fully-qualified only** (`<namespace>:<path>`). The item's `xlcc_variant` NBT is parsed into a `ResourceLocation` at the read boundary; a parse failure means "no variant". Bare paths (e.g. `zhuhuo_3`) are no longer supported, and the cross-namespace path fallback is gone. **This release requires a fresh world**: variants saved with a bare path become invalid. `VariantDatapackSource.get(String)` and `collectByPath` were removed; lookups go through exact `ResourceLocation` matching, and `VariantStacks.of` now takes a `ResourceLocation`.
 - **Fused Critical Core is no longer jarJar-embedded**; it is a standalone required dependency (`fusedcritical` is required in `neoforge.mods.toml`). Players must install `fused-critical` alongside this library, otherwise the loader refuses to start.
 
 #### Improved
@@ -296,7 +316,7 @@ Supported version: NeoForge 1.21.1.
 - 单人游戏里配置同步自激导致的日志刷屏（`ConfigTracker` 的 `Overwriting non-null config`，实测约 65 条/秒，66 秒 4336 条、8 MB 日志）。根因：客户端应用服务端下发的配置时走的 `ConfigTracker.acceptSyncedConfig` 内部会**同步触发**一次 `ModConfigEvent.Reloading`，而本库的重载监听会据此把配置再广播给所有玩家；单人游戏里客户端与内置服务端同处一个 JVM，于是形成「应用 → 重载 → 广播 → 再应用」的无限环。现在 `LibConfig.applySynced` 对同一份正文幂等（不写盘、不重灌 spec），重载监听也会挡掉「自己应用配置时」产生的那一次回响。
 - 同步不再无条件写盘：配置正文与磁盘内容一致时跳过写入，避免无谓唤醒 FML 的 `FileWatcher`（其重载同样会触发广播）。
 - 说明：登录时日志里仍会出现**一条** `Overwriting non-null config` —— 那是 FML 对本库「把服务端配置灌进已加载的 COMMON 配置」这一动作自带的提示，属于预期；不再每 tick 刷屏。
-- 饰品 tooltip 摘掉 Curios 画的槽位属性段标题（`curios.modifiers.<槽位>`，覆盖 `tcc_slot` / `tcc_tdk` / `tcc_3rd` / `tcc_kb`）：空段时它只是一条光秃秃的标题，有内容时又与内容模组自己的属性行重复，缺槽位 lang 时还会退化成原始 key。段下的原版属性修饰符行保留。
+- 饰品 tooltip 摘掉 Curios 画的槽位属性段标题（`curios.modifiers.<槽位>`，覆盖 `xlcc_slot` / `xlcc_tdk` / `xlcc_3rd` / `xlcc_kb`）：空段时它只是一条光秃秃的标题，有内容时又与内容模组自己的属性行重复，缺槽位 lang 时还会退化成原始 key。段下的原版属性修饰符行保留。
 
 ### English
 
@@ -307,7 +327,7 @@ Supported version: NeoForge 1.21.1.
 - Log flooding in singleplayer caused by a config-sync feedback loop (`ConfigTracker`'s `Overwriting non-null config`, ~65 lines/s — 4336 lines / 8 MB in 66 seconds). Root cause: applying the server-synced config goes through `ConfigTracker.acceptSyncedConfig`, which **synchronously fires** a `ModConfigEvent.Reloading`; our reload listener reacts to that by broadcasting the config to all players again. In singleplayer the client and the integrated server share one JVM, so "apply → reload → broadcast → apply" never terminates. `LibConfig.applySynced` is now idempotent for the same content (no disk write, no re-applying the spec), and the reload listener ignores the echo raised by our own apply.
 - The sync no longer writes the config file unconditionally: when the text already matches the file it is skipped, so FML's `FileWatcher` (whose reload also triggers a broadcast) is not woken up for nothing.
 - Note: a **single** `Overwriting non-null config` line per login remains — that is FML's own notice for feeding a synced config into an already-loaded COMMON config, so it is expected; it no longer repeats every tick.
-- Curio tooltips no longer show Curios' slot attribute section headers (`curios.modifiers.<slot>` for `tcc_slot` / `tcc_tdk` / `tcc_3rd` / `tcc_kb`): an empty section rendered a bare header, a filled one duplicated the content mods' own attribute lines, and a missing slot lang degraded it into a raw translation key. The vanilla attribute modifier lines underneath are kept.
+- Curio tooltips no longer show Curios' slot attribute section headers (`curios.modifiers.<slot>` for `xlcc_slot` / `xlcc_tdk` / `xlcc_3rd` / `xlcc_kb`): an empty section rendered a bare header, a filled one duplicated the content mods' own attribute lines, and a missing slot lang degraded it into a raw translation key. The vanilla attribute modifier lines underneath are kept.
 
 ## v0.1.3-1.21.1
 
@@ -377,7 +397,7 @@ Supported version: NeoForge 1.21.1.
 
 - 补回「全属性加成黑名单」（`attribute_bonus_blacklist`）的默认属性清单：拆库时漏迁，导致全属性饰品会把后坐力、扩散、移动速度等一起当成加成。
 - 新增 `golden_buff_blacklist` 与 `discipline_buff_blacklist` 两个配置段，并接入增益 / 减益效果池的过滤。
-- 新增 `rarity.tcclib_rift` 与 `rarity.tcclib_rift_legacy` 语言键，第三方 tooltip 渲染器不再显示成裸键名。
+- 新增 `rarity.xlvlib_rift` 与 `rarity.xlvlib_rift_legacy` 语言键，第三方 tooltip 渲染器不再显示成裸键名。
 
 #### 构建
 
@@ -391,7 +411,7 @@ Supported version: NeoForge 1.21.1.
 
 - Restored the default attribute list for the all-attribute bonus blacklist (`attribute_bonus_blacklist`); it was lost when the library was split out, which let all-attribute curios boost recoil, spread and movement speed as if they were buffs.
 - Added the `golden_buff_blacklist` and `discipline_buff_blacklist` sections and wired them into the beneficial / harmful effect pools.
-- Added the `rarity.tcclib_rift` and `rarity.tcclib_rift_legacy` language keys so third-party tooltip renderers no longer print raw keys.
+- Added the `rarity.xlvlib_rift` and `rarity.xlvlib_rift_legacy` language keys so third-party tooltip renderers no longer print raw keys.
 
 #### Build
 
@@ -406,10 +426,10 @@ Supported version: NeoForge 1.21.1.
 #### 新增
 
 - 首个版本：把 TACZ Curios 与 XLVerGil Baubles 共用的基础代码抽成独立库。
-- 变体系统：`data/<命名空间>/curio_variants/*.json` 描述每个变体的档位、稀有度、栏位、贴图与属性；`VariantStacks` 负责造栈、`ItemVariantKey` 统一取键，变体标记写进物品数据（1.20.1 写 NBT 的 `tcc_variant` / `tcc_series`，1.21.1 写 `minecraft:custom_data` 的同名字段）。
-- 客户端表现：模型谓词 `tcclib:variant` 驱动双层贴图（底层图标 + 稀有度边框），`VariantSubtypeInterpreter` 让 JEI 把不同变体识别为不同子类型。
+- 变体系统：`data/<命名空间>/curio_variants/*.json` 描述每个变体的档位、稀有度、栏位、贴图与属性；`VariantStacks` 负责造栈、`ItemVariantKey` 统一取键，变体标记写进物品数据（1.20.1 写 NBT 的 `xlcc_variant` / `xlcc_series`，1.21.1 写 `minecraft:custom_data` 的同名字段）。
+- 客户端表现：模型谓词 `xlvlib:variant` 驱动双层贴图（底层图标 + 稀有度边框），`VariantSubtypeInterpreter` 让 JEI 把不同变体识别为不同子类型。
 - 变体定义由客户端与服务端各自读取本地的 jar 内资源，不依赖服务端下发；新增变体只需加数据包条目。
-- 稀有度扩展：新增 `tcclib:rift` 与 `tcclib:rift_legacy` 两档。
+- 稀有度扩展：新增 `xlvlib:rift` 与 `xlvlib:rift_legacy` 两档。
 - 天火系列状态效果，以及针对这些效果的移除保护。
 - 网络层、配置框架，以及枪械 / Curios 的兼容工具。
 
@@ -426,10 +446,10 @@ Supported version: NeoForge 1.21.1.
 #### Added
 
 - First release: the shared base code of TACZ Curios and XLVerGil Baubles, extracted into a standalone library.
-- Variant system: `data/<namespace>/curio_variants/*.json` describes each variant's tier, rarity, slot, texture and stats. `VariantStacks` builds the item stacks, `ItemVariantKey` is the single source for variant keys, and the variant markers live in the item data (`tcc_variant` / `tcc_series` in NBT on 1.20.1, the same fields in `minecraft:custom_data` on 1.21.1).
-- Client side: the `tcclib:variant` model predicate drives the two-layer texture (base icon plus rarity border), and `VariantSubtypeInterpreter` makes JEI treat each variant as its own item subtype.
+- Variant system: `data/<namespace>/curio_variants/*.json` describes each variant's tier, rarity, slot, texture and stats. `VariantStacks` builds the item stacks, `ItemVariantKey` is the single source for variant keys, and the variant markers live in the item data (`xlcc_variant` / `xlcc_series` in NBT on 1.20.1, the same fields in `minecraft:custom_data` on 1.21.1).
+- Client side: the `xlvlib:variant` model predicate drives the two-layer texture (base icon plus rarity border), and `VariantSubtypeInterpreter` makes JEI treat each variant as its own item subtype.
 - Variant definitions are read from the mod jar on both sides; nothing is pushed by the server, so adding variants only means adding datapack entries.
-- New rarities: `tcclib:rift` and `tcclib:rift_legacy`.
+- New rarities: `xlvlib:rift` and `xlvlib:rift_legacy`.
 - The Heaven Fire status effects, plus protection against having them removed.
 - Networking, a config framework, and gun / Curios compatibility helpers.
 

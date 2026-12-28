@@ -1,8 +1,8 @@
 {
   "replace": false,
   "values": [
-    "tcclib:heaven_fire_apocalypse_buff",
-    "tcclib:heaven_fire_apocalypse_delay",
-    "tcclib:heaven_fire_bleeding"
+    "xlvlib:heaven_fire_apocalypse_buff",
+    "xlvlib:heaven_fire_apocalypse_delay",
+    "xlvlib:heaven_fire_bleeding"
   ]
 }

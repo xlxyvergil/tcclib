@@ -30,7 +30,7 @@ versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
 
-# TACZ（modId 仍为 tacz）：可选接入。安装时由 Tcclib 通过 ModList 注册枪械事件/缓存刷新与类型适配；未安装时通用卡槽与通用效果仍可用。
+# TACZ（modId 仍为 tacz）：可选接入。安装时由 Xlvlib 通过 ModList 注册枪械事件/缓存刷新与类型适配；未安装时通用卡槽与通用效果仍可用。
 [[dependencies.${mod_id}]]
 modId="tacz"
 type="optional"

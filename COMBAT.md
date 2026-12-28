@@ -1,6 +1,6 @@
-# TCCLib 0.5.1 战斗接口
+# XLVLib 0.5.1 战斗接口
 
-入口包：`com.xlxyvergil.tcclib.combat`。只需要强制扣血时，无需注册规则。
+入口包：`com.xlxyvergil.xlvlib.combat`。只需要强制扣血时，无需注册规则。
 
 ## 直接削减生命
 
