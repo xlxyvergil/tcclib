@@ -155,7 +155,7 @@ public final class ModdingPageLayout {
         int boxPanelX = invX;                   // 盒左上角面板相对 X = modInventoryX
         int boxPanelY = MODULE_TOP;             // 武器格固定在所有模块上方，模块盒从其下方开始
         int innerRight = panelW - PANEL_PAD;    // 面板右内缘
-        int contentBottom = (panelH - 102) - 6; // 内容区底边（面板相对）= invGridY - 6
+        int contentBottom = (panelH - 84) - 6; // 内容区底边（面板相对）= invGridY - 6（底部无池条，背包区只留 PAD）
         this.avail = contentBottom - boxPanelY;
         this.availW = innerRight - boxPanelX;
         this.extra = this.availW - 180;

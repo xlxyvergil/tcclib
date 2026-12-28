@@ -58,11 +58,11 @@ public final class WeaponModPanelModules {
     public static final int MODULE_GAP = 10;
 
     /**
-     * 单个模块允许声明的最大宽度（GUI 像素）：与库内置默认模块在固定面板 341×258 下的声明尺寸一致。
+     * 单个模块允许声明的最大宽度（GUI 像素）：与库内置默认模块在固定面板 341×240 下的声明尺寸一致。
      * 超出部分按上限裁剪，不抛异常；规则同时写在 README_PANEL_API.md。
      */
     private static final int MAX_MODULE_W = 180;
-    /** 单个模块允许声明的最大高度（GUI 像素）：与库内置默认模块在固定面板 341×258 下的声明尺寸一致。 */
+    /** 单个模块允许声明的最大高度（GUI 像素）：与库内置默认模块在固定面板 341×240 下的声明尺寸一致。 */
     private static final int MAX_MODULE_H = 96;
 
     private static final Object REGISTER_LOCK = new Object();
