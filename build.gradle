@@ -131,8 +131,7 @@ dependencies {
     // Mixin 注解处理器：生成 tcclib.refmap.json（官方名 → SRG 名的映射表）
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
-    // MixinExtras（从 Maven Central 拉取，非 JitPack）；当前 mixin 未用，但下游可能 @WrapOperation，
-    // 保持编译期可见性一致
+    // combat 通过 WrapOperation 和 Share 标记写血和每段受击。
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.3"))
     compileOnly("io.github.llamalad7:mixinextras-forge:0.5.3")
 
@@ -221,6 +220,7 @@ tasks.named('jarJar') {
 // 注意：jar 任务被 reobfJar finalize，build/libs 下的产物会被原地改写成 SRG 名
 // （实测发布 jar 中的方法名被重映射为 SRG 名），因此不能直接发布 tasks.jar。
 // devJar 用同一份 sourceSets.main.output 重新打包，内容等价于 reobf 之前的 jar。
+tasks.named('assemble') { dependsOn 'devJar' }
 tasks.register('devJar', Jar) {
     group = 'build'
     description = 'official 映射（dev）jar，供下游编译期引用'
