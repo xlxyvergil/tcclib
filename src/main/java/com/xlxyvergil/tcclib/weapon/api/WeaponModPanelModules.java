@@ -57,6 +57,14 @@ public final class WeaponModPanelModules {
     /** 相邻生效模块盒子之间的垂直间隔（GUI 像素）；首个模块前与末个模块后不额外占用。 */
     public static final int MODULE_GAP = 10;
 
+    /**
+     * 单个模块允许声明的最大宽度（GUI 像素）：与库内置默认模块在固定面板 341×258 下的声明尺寸一致。
+     * 超出部分按上限裁剪，不抛异常；规则同时写在 README_PANEL_API.md。
+     */
+    private static final int MAX_MODULE_W = 180;
+    /** 单个模块允许声明的最大高度（GUI 像素）：与库内置默认模块在固定面板 341×258 下的声明尺寸一致。 */
+    private static final int MAX_MODULE_H = 96;
+
     private static final Object REGISTER_LOCK = new Object();
     private static volatile List<WeaponModPanelModule> modules = List.of();
 
@@ -250,20 +258,24 @@ public final class WeaponModPanelModules {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
                         + size.height() + " 非法：宽高必须为正");
             }
+            // 内部校验：模块宽度/高度不得超过 180×96（与库内置默认模块一致，见 README_PANEL_API.md）；
+            // 超出部分不参与布局，按上限裁到 180×96，不抛异常。
+            int moduleW = Math.min(size.width(), MAX_MODULE_W);
+            int moduleH = Math.min(size.height(), MAX_MODULE_H);
             int gapBefore = boxes.isEmpty() ? 0 : MODULE_GAP;
-            if (size.width() > regionW) {
+            if (moduleW > regionW) {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
                         + size.height() + " 放不进右侧内容区 " + regionW + "x" + regionH
                         + "：宽度超过可用宽度 " + regionW + "（纵向超出可视高度时库会提供滚动，不视为错误）");
             }
             // 所有模块水平对齐玩家背包网格中轴（不再以右侧剩余区域居中）。
-            int boxX = frame.inventoryCenterX() - size.width() / 2;
+            int boxX = frame.inventoryCenterX() - moduleW / 2;
             int boxY = nextY + gapBefore;
-            WeaponModPanelModuleBox box = new WeaponModPanelModuleBox(boxX, boxY, size.width(), size.height());
+            WeaponModPanelModuleBox box = new WeaponModPanelModuleBox(boxX, boxY, moduleW, moduleH);
             boxes.put(id, box);
             origins.put(id, new Origin(boxX, boxY));
             applied.put(id, layout);
-            nextY = boxY + size.height();
+            nextY = boxY + moduleH;
 
             // 每个被本模块拥有的组必须完整覆盖，且不能声明任何不归自己的组坐标。
             for (Map.Entry<ResourceLocation, int[]> entry : layoutDeclaredGroups(layout).entrySet()) {
@@ -381,8 +393,10 @@ public final class WeaponModPanelModules {
     /**
      * 按模块序号将生效模块自上而下装入可用高度，只有当前页放不下时才分页。每页只含当前页模块的盒子、布局与槽位；
      * 其它模块在该页既不生效也不占坐标。与 {@link #resolve(WeaponModPanelFrame)} 一样严格校验尺寸/布局/
-     * 越权/托盘；分页模式额外要求<b>每个单模块完整落在固定视口内</b>——高度超出时立即抛出带模块 id、
-     * 声明尺寸、视口与框架诊断的 {@link IllegalStateException}，绝不缩小、不滚动。
+     * 越权/托盘；任何生效模块的宽度和高度上限为 {@value #MAX_MODULE_W}×{@value #MAX_MODULE_H}
+     * （README_PANEL_API.md 声明的模块尺寸上限，超出部分按上限裁剪、不抛异常）；分页模式额外要求
+     * <b>每个单模块完整落在固定视口内</b>——裁剪后仍放不进视口时立即抛出带模块 id、
+     * 声明尺寸、视口与框架诊断的 {@link IllegalStateException}。
      *
      * <p>旧的整体滚动 {@link #resolve(WeaponModPanelFrame)} 保留不动，仅作兼容；界面使用本方法。</p>
      */
@@ -441,39 +455,43 @@ public final class WeaponModPanelModules {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
                         + size.height() + " 非法：宽高必须为正");
             }
-            if (size.width() > regionW) {
+            // 内部校验：模块宽度/高度不得超过 180×96（与库内置默认模块一致，见 README_PANEL_API.md）；
+            // 超出部分不参与布局，按上限裁到 180×96，不抛异常。
+            int moduleW = Math.min(size.width(), MAX_MODULE_W);
+            int moduleH = Math.min(size.height(), MAX_MODULE_H);
+            if (moduleW > regionW) {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
                         + size.height() + " 放不进右侧内容区 " + regionW + "x" + regionH
                         + "：宽度超过可用宽度 " + regionW + "（单模块页要求完整容纳，不缩小、不滚动）");
             }
-            if (size.height() > regionH) {
+            if (moduleH > regionH) {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 声明尺寸 " + size.width() + "x"
                         + size.height() + " 超过改装页单模块视口 " + regionW + "x" + regionH
                         + "（视口 Y " + regionY + ".." + frame.contentBottom() + "，固定面板 "
                         + frame.panelW() + "x" + frame.panelH() + "）：单模块页要求完整容纳，不缩小、不滚动；"
                         + "请增大固定面板或减小模块声明尺寸");
             }
-            int boxX = frame.inventoryCenterX() - size.width() / 2;
+            int boxX = frame.inventoryCenterX() - moduleW / 2;
             // 模块在页内自上而下紧密排布；当前页剩余高度不足时才另起一页。
             // 这样只有模块确实放不下时才产生分页，而不是每个模块都占一整页。
             int boxY = regionY;
             if (currentPage != null && !currentPage.isEmpty()) {
                 PagedModule last = currentPage.get(currentPage.size() - 1);
                 boxY = last.box().y() + last.box().height() + MODULE_GAP;
-                if (boxY + size.height() > regionY + regionH) {
+                if (boxY + moduleH > regionY + regionH) {
                     currentPage = null;
                     boxY = regionY;
                 }
             }
-            if (boxX < 0 || boxX + size.width() > frame.panelW()) {
+            if (boxX < 0 || boxX + moduleW > frame.panelW()) {
                 throw new IllegalStateException("[TCCLib] 面板模块 " + who + " 的模块盒 " + boxX + ".."
-                        + (boxX + size.width()) + " 超出面板左右边界 0.." + frame.panelW());
+                        + (boxX + moduleW) + " 超出面板左右边界 0.." + frame.panelW());
             }
             if (currentPage == null) {
                 currentPage = new ArrayList<>();
                 pageModules.add(currentPage);
             }
-            WeaponModPanelModuleBox box = new WeaponModPanelModuleBox(boxX, boxY, size.width(), size.height());
+            WeaponModPanelModuleBox box = new WeaponModPanelModuleBox(boxX, boxY, moduleW, moduleH);
 
             for (Map.Entry<ResourceLocation, int[]> entry : layoutDeclaredGroups(layout).entrySet()) {
                 if (owners.get(entry.getKey()) != module) {
