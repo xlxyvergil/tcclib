@@ -65,13 +65,14 @@ import javax.annotation.Nullable;
 public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
     /**
-     * 固定大面板：所有页签共用 512×320，不随窗口缩放。改装页按可用高度把生效模块依次装入同一页，
-     * 只有当前页放不下时才分页并显示上一页/下一页按钮；任何单模块都必须完整落在模块视口内，
-     * 不缩小、不纵向滚动。常见 640×360 及以上的 GUI 画布（1280×720@2、1920×1080@3）可原尺寸居中放下；
-     * 画布更小时由 {@link #renderCanvasTooSmallNotice} 给出不裁切、不断连的明确提示。
+     * 固定面板：所有页签共用 341×240（原设计 512×320），不随窗口缩放。341×240 是仅默认改装槽位时的实际最小尺寸：
+     * 改装页右侧模块区至少 180×96（默认改装模块），出售/强化/改装页底部不再预留内融核心池条后，
+     * 背包区以上刚好完整容纳它。改装页按可用高度把生效模块依次装入同一页，只有当前页放不下时才分页并显示
+     * 上一页/下一页按钮；任何单模块都必须完整落在模块视口内，不缩小、不纵向滚动。画布更小时由
+     * {@link #renderCanvasTooSmallNotice} 给出不裁切、不断连的明确提示。
      */
     private static final int FIXED_PANEL_W = 341;
-    private static final int FIXED_PANEL_H = 258;
+    private static final int FIXED_PANEL_H = 240;
 
     private static final int PAD = 8;
     /** tab 条高度：两个等宽 tab 占面板最顶上这一条。 */
@@ -215,6 +216,8 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     /** 升级 / 取出按钮尺寸：与出售按钮同一套。 */
     private static final int UPGRADE_BTN_W = 56;
     private static final int UPGRADE_BTN_H = 16;
+    /** 强化页「内融核心：N」与升级按钮底边的间距（px）。 */
+    private static final int UPGRADE_POOL_GAP = 6;
 
     /** 强化页的两种栏位状态：空 / 可升级改装件。 */
     private static final int UPGRADE_MODE_NONE = 0;
@@ -625,12 +628,13 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
      * 背包栏坐标：三个页签<b>共用这一份</b>算法，任何一页都不许再写第二份。
      *
      * <p>背包区高度固定（3 行主背包 + 4px 间隔 + 1 行快捷栏），<b>从底部往上排</b>、锚定在
-     * footer 之上。反过来（从上往下推）在缩放时会把主背包推出面板：待售区高度会随面板高度变化，
+     * 面板底部内边距之上（出售/强化/改装页已无内融核心池条，底边只留 {@link #PAD}）。
+     * 反过来（从上往下推）在缩放时会把主背包推出面板：待售区高度会随面板高度变化，
      * 而背包区是固定 76px，必须由底部兜住。</p>
      */
     private void layoutInventoryBlock() {
-        int footerTop = this.panelH - CART_FOOTER_H - PAD;
-        this.hotbarY = footerTop - INV_CELL;
+        int blockBottom = this.panelH - PAD;
+        this.hotbarY = blockBottom - INV_CELL;
         this.invGridY = this.hotbarY - 4 - 3 * INV_CELL;
         this.invGridX = (this.panelW - INV_GRID_W) / 2;
         this.hotbarX = this.invGridX;
@@ -685,14 +689,14 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     }
 
     /**
-     * 出售页布局：上半部待售列表、下半部真实背包槽、底部池条。
+     * 出售页布局：上半部待售列表、下半部真实背包槽（不再显示底部内融核心池条）。
      * 背包区高度固定（3 行主背包 + 4px 间隔 + 1 行快捷栏），剩下的高度全给待售列表，
      * 行高在 18..20 之间浮动、可见行数在 2..5 之间取，窗口再小也不会把两行挤成一团。
      */
     private void layoutSellPage() {
         int rowsTop = this.sellRowsTop();
 
-        // 背包区坐标由 layoutInventoryBlock() 统一算好（从底部往上排，锚定在 footer 之上），
+        // 背包区坐标由 layoutInventoryBlock() 统一算好（从底部往上排，锚定在面板底部内边距之上），
         // 这里只负责把「背包顶到待售区底」这段剩余高度全给待售列表：行数按可用高度铺满
         // （原来上限 5 行，面板拉高后面板中间会空出一大片），行高在 18..20 之间取
         int sellBlockH = Math.max(CART_HEADER_H + MIN_CART_ROW_H, this.invGridY - GAP - rowsTop);
@@ -989,11 +993,8 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         } else if (this.tab == TeshinShopMenu.TAB_SELL) {
             this.renderSellRows(guiGraphics);
             this.renderSellScrollbar(guiGraphics);
-            this.renderSellFooter(guiGraphics);
         } else if (this.tab == TeshinShopMenu.TAB_UPGRADE) {
             this.renderUpgradePage(guiGraphics);
-            // 池条与出售页同一条（同一份池，位置也一致），玩家在两页看到的数字不会打架
-            this.renderSellFooter(guiGraphics);
         } else if (this.tab == TeshinShopMenu.TAB_MOD) {
             this.renderModPage(guiGraphics);
         }
@@ -1639,18 +1640,6 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
                 this.sellBtnHoverAnim, Component.translatable("tcclib.shop.sell.button"));
     }
 
-    /** 出售页底部条：自绘的内融核心图标 + 该工作台方块池里的数量。 */
-    private void renderSellFooter(GuiGraphics guiGraphics) {
-        int bandTop = this.topPos + this.panelH - CART_FOOTER_H;
-        guiGraphics.fill(this.leftPos, bandTop, this.leftPos + this.panelW, bandTop + 1, COLOR_ACCENT_GOLD);
-
-        int iconY = bandTop + (CART_FOOTER_H - 16) / 2;
-        // 内融核心已是纯数值、没有物品图标：这里自绘一枚金色菱形代替
-        this.drawCoreIcon(guiGraphics, this.leftPos + 8, iconY);
-        Component pool = Component.translatable("tcclib.shop.pool", this.menu.poolCount());
-        guiGraphics.drawString(this.font, pool, this.leftPos + 28, iconY + 4, COLOR_TEXT, false);
-    }
-
     /**
      * 自绘 16×16 的「内融核心」图标：金色菱形 + 暗金内芯。
      *
@@ -1872,10 +1861,10 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         return UPGRADE_MODE_NONE;
     }
 
-    /** 强化页一帧的内容：标题、控件行、说明行。升级栏位本身由通用槽位循环画（WIDGET_Z）。 */
+    /** 强化页一帧的内容：标题、控件行、说明行、按钮与内融核心持有数。升级栏位本身由通用槽位循环画（WIDGET_Z）。 */
     private void renderUpgradePage(GuiGraphics guiGraphics) {
         // 以下所有元素都居中在「栏位竖直中轴」上，自上而下依次是：
-        // 控件行 → 说明两行 → 按钮，读起来是一条竖线，不再左右各飘一块。
+        // 控件行 → 说明两行 → 按钮 → 内融核心持有数，读起来是一条竖线，不再左右各飘一块。
         int centerX = this.leftPos + this.upgradeCenterX();
         int rowY = this.topPos + this.upgradeRowY;
         int btnX = this.leftPos + this.upgradeButtonX();
@@ -1908,14 +1897,31 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
                     centerX, infoY + 11, enough ? COLOR_TEXT : COLOR_BAD, true);
 
             this.renderUpgradeButton(guiGraphics, btnX, btnY, this.canUpgrade());
-            return;
+        } else {
+            // 空栏位（或不可能放进来的物品）：控件行的位置换成一句提示，按钮仍然画在下面但置灰，
+            // 玩家能看出这一页正常状态下会有什么。
+            this.drawCentered(guiGraphics, Component.translatable("tcclib.shop.upgrade.empty"),
+                    centerX, rowY + (UPGRADE_ROW_H - 8) / 2, COLOR_TEXT_DIM, true);
+            this.renderUpgradeButton(guiGraphics, btnX, btnY, false);
         }
+        // 内融核心持有数从底部池条挪到升级按钮正下方：出售页不再显示池条，底部 18px 腾给内容，
+        // 固定面板高度因此可以从 258 降到 240。
+        this.renderUpgradePool(guiGraphics, centerX, this.topPos + this.upgradePoolY());
+    }
 
-        // 空栏位（或不可能放进来的物品）：控件行的位置换成一句提示，按钮仍然画在下面但置灰，
-        // 玩家能看出这一页正常状态下会有什么。
-        this.drawCentered(guiGraphics, Component.translatable("tcclib.shop.upgrade.empty"),
-                centerX, rowY + (UPGRADE_ROW_H - 8) / 2, COLOR_TEXT_DIM, true);
-        this.renderUpgradeButton(guiGraphics, btnX, btnY, false);
+    /** 强化页「内融核心：N」的顶边（面板相对）：升级按钮底边向下留 {@link #UPGRADE_POOL_GAP}。 */
+    private int upgradePoolY() {
+        return this.upgradeBtnY + UPGRADE_BTN_H + UPGRADE_POOL_GAP;
+    }
+
+    /** 强化页的内融核心持有数：自绘菱形图标 + 文字，整体以升级按钮中轴居中，位于升级按钮正下方。 */
+    private void renderUpgradePool(GuiGraphics guiGraphics, int centerX, int y) {
+        Component pool = Component.translatable("tcclib.shop.pool", this.menu.poolCount());
+        int totalW = 20 + this.font.width(pool);
+        int x = centerX - totalW / 2;
+        // 内融核心已是纯数值、没有物品图标：这里自绘一枚金色菱形代替
+        this.drawCoreIcon(guiGraphics, x, y);
+        guiGraphics.drawString(this.font, pool, x + 20, y + 4, COLOR_TEXT, false);
     }
 
     /** 12×12 自绘小按钮：{@code plus} 决定画 ＋ 还是 −，配色沿用购买页步进器。 */
