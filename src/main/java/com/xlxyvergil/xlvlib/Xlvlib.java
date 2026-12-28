@@ -3,7 +3,6 @@ package com.xlxyvergil.xlvlib;
 import com.mojang.logging.LogUtils;
 import com.xlxyvergil.xlvlib.attribute.LibAttributes;
 import com.xlxyvergil.xlvlib.config.LibConfig;
-import com.xlxyvergil.xlvlib.event.HeavenFireBleedingHandler;
 import com.xlxyvergil.xlvlib.modding.ModdingInstallValidator;
 import com.xlxyvergil.xlvlib.modding.net.ModdingNet;
 import com.xlxyvergil.xlvlib.net.LibNet;
@@ -62,7 +61,10 @@ public class Xlvlib {
         // 槽组改为 common 代码注册：XLVLib 内置普通/特殊/赋能三组固定 8/1/1（不再从数据包读取）。
         // 第三方模组（如 XLVB）在自己的 common 构造期注册自有槽组；所有模组构造完成后冻结注册表。
         WeaponModSlotDefaults.registerBuiltins();
-        modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(WeaponModSlots::freeze));
+        modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
+            WeaponModSlots.freeze();
+            LibMobEffects.bindAttributes();
+        }));
 
         // 0.3.0 公共内容：融合容器 / 未识别裂罅 / 通用裂罅宿主 / 两个工作台方块、方块实体、菜单、
         // 配方类型与序列化器、set_fusion_count 战利品函数。全部注册在 xlvlib: 命名空间。
@@ -95,12 +97,10 @@ public class Xlvlib {
         // 移动状态效果：全部 xlvlib: 效果 id 的唯一产出点
         LibMobEffects.register(modBus);
 
-        // 本库的配置面：heaven_fire_bleeding.damagePerLevel + effect_value 段 15 个效果数值
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, LibConfig.COMMON_SPEC);
 
         // 配置同步通道：只有一条通道、一个包，不做 dispatch 抽象层。
         // 发的是 xlvlib-common.toml 全文（不是挑出来的数值），客户端写盘后 acceptConfig，
-        // 之后两端读同一份配置——效果数值与 tooltip 因此自动一致。
         LibNet.init();
         // 通用卡槽网络通道 xlvlib:modding（幂等）
         ModdingNet.init();
@@ -110,9 +110,6 @@ public class Xlvlib {
         // 变体定义同步（D6/D7）：登录与 /reload 时把服务端整张变体表（id → 原始 JSON）下发给玩家。
         // 客户端定义不再靠资源重载读取（客户端资源管理器读不到 data/），只走这条通道。
         MinecraftForge.EVENT_BUS.addListener(VariantSyncHandler::onDatapackSync);
-
-        // 事件订阅集中点：效果类里不允许出现 EVENT_BUS.register(this)
-        MinecraftForge.EVENT_BUS.register(HeavenFireBleedingHandler.class);
 
         // 通用普通物品变体定义数据包加载：AddReloadListenerEvent 必须挂 game bus
         MinecraftForge.EVENT_BUS.addListener(ItemVariantDatapackSource::onAddReloadListener);

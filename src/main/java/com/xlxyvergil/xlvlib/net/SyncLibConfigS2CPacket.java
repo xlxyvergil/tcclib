@@ -1,18 +1,12 @@
 package com.xlxyvergil.xlvlib.net;
 
 import com.xlxyvergil.xlvlib.config.LibConfig;
-import com.xlxyvergil.xlvlib.util.LibEffectValues;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -61,58 +55,13 @@ public final class SyncLibConfigS2CPacket {
     /**
      * 处理：<b>必须</b> {@code enqueueWork} 后立刻 {@code setPacketHandled(true)}。
      *
-     * <p>写盘、重载配置、重放属性修饰符都要碰文件与客户端世界状态，只能在客户端主线程做；
+     * <p>写盘、重载配置涉及客户端状态，只能在客户端主线程做；
      * 网络线程只负责把包交给 {@code enqueueWork}。</p>
      */
     public static void handle(SyncLibConfigS2CPacket packet, Supplier<NetworkEvent.Context> ctxSupplier) {
         NetworkEvent.Context ctx = ctxSupplier.get();
         ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-            () -> () -> ClientSink.accept(packet.toml)));
+            () -> () -> LibConfig.applySynced(packet.toml)));
         ctx.setPacketHandled(true);
-    }
-
-    /**
-     * 客户端分支的类加载隔离：只有 {@link DistExecutor} 判定为物理客户端时才会解析本类，
-     * 独立服务端的类加载器不会去链接 {@link Minecraft} / {@link LocalPlayer}。
-     */
-    private static final class ClientSink {
-
-        private ClientSink() {
-        }
-
-        private static void accept(@Nullable String toml) {
-            // 写盘失败时 applySynced 返回 false 并保留本地配置，此时数值没变，不必重放修饰符
-            if (!LibConfig.applySynced(toml)) {
-                return;
-            }
-            refreshLocalPlayerModifiers();
-        }
-
-        /**
-         * 用刚写进 spec 的新数值重建本地玩家身上本库效果的属性修饰符。
-         *
-         * <p>必须手动重放：效果修饰符只在「施加 / 等级变化」时写入，
-         * {@code acceptConfig} 改了配置值也不会去动已经挂在玩家身上的修饰符，
-         * 不重放的话本局会一直用进服那一刻的旧数值。效果的
-         * {@code addAttributeModifiers} 会先按 UUID 移除旧修饰符再按新值重建，不会叠加。</p>
-         */
-        private static void refreshLocalPlayerModifiers() {
-            LocalPlayer player = Minecraft.getInstance().player;
-            if (player == null) {
-                // 说明玩家已经离开世界（断开 / 退主菜单 / 被踢），而不是"登录早期"：
-                // 服务端在 PlayerLoggedInEvent 发包，一定晚于 join game，正常进服时 player 必然已就位。
-                // 这里为 null 只可能是包里还在队列里、主线程执行前 clearLevel() 已经把 player 置空了。
-                // 此时没有"玩家身上的效果"需要重放，跳过是正确行为：配置已写进 spec，
-                // tooltip 立刻正确，效果下次被施加时自然读到新值。
-                return;
-            }
-            List<MobEffectInstance> active = new ArrayList<>(player.getActiveEffects());
-            for (MobEffectInstance instance : active) {
-                if (instance == null || !LibEffectValues.isLibEffect(instance.getEffect())) {
-                    continue;
-                }
-                instance.getEffect().addAttributeModifiers(player, player.getAttributes(), instance.getAmplifier());
-            }
-        }
     }
 }
