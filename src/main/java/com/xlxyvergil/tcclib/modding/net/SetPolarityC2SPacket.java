@@ -9,7 +9,7 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * 客户端 → 服务端（包 id 1）：请求把当前泰辛商店菜单里武器的某个空槽设置为指定极性。
+ * 客户端 → 服务端（包 id 1）：请求把当前泰辛商店菜单里武器的某个槽位设置为指定极性（可已安装改装件）。
  *
  * <p>只表达意图，不带武器/等级/成本/材料数/NBT。字段约束在 encode 侧由规范构造器保证、在 decode 侧再次校验：</p>
  * <ul>
@@ -95,7 +95,7 @@ public record SetPolarityC2SPacket(int requestId, int containerId, ResourceLocat
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player != null) {
-                // 处理器为空实现；服务端仍会重新校验占用/材料/状态
+                // 服务端会重新校验材料/状态并权威裁决
                 ModdingServerHandler.handleSetPolarity(player, packet.requestId(), packet.containerId(),
                         packet.group(), packet.index(), packet.polarityId());
             }

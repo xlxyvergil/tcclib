@@ -43,7 +43,7 @@ public record ModdingResultS2CPacket(int requestId, int action, int containerId,
         ALREADY_CATALYZED,
         /** 背包里没有奥罗金催化剂。 */
         NO_CATALYST,
-        /** 目标槽已有改装件，必须先卸下。 */
+        /** 历史状态：目标槽已有改装件（新服务端不再返回，保留枚举序号兼容旧协议）。 */
         SLOT_OCCUPIED,
         /** 背包里没有 Forma。 */
         NO_FORMA,

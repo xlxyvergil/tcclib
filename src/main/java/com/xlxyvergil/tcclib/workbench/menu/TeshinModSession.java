@@ -377,6 +377,47 @@ public final class TeshinModSession {
         if (freeSlot < 0) {
             return false;
         }
+        ItemStack removed = this.removeInstalled(ordinal);
+        if (removed == null) {
+            return false;
+        }
+        inventory.setItem(freeSlot, removed);
+        return true;
+    }
+
+    /**
+     * 卸载指定已安装槽并把原物还给玩家：优先放进主背包/快捷栏（0..35，可并入已有同类堆或空格），
+     * 背包放不下时掉落在玩家身边（绝不静默销毁）。点击事务内调用时只修改会话视图，由本次点击统一写回并校验；
+     * 事务外调用走普通写回校验（失败恢复视图，不返还物品）。
+     *
+     * @return true 表示该槽现在为空且原物已归还（槽位本来为空也返回 true）；ordinal 无效、玩家为空或写回失败返回 false
+     */
+    public boolean uninstallInstalledOrDrop(int ordinal, @Nullable Player player) {
+        if (this.clientSide || player == null || ordinal < 0 || ordinal >= this.containerSlots) {
+            return false;
+        }
+        if (this.modsContainer.getItem(ordinal).isEmpty()) {
+            return true;
+        }
+        ItemStack removed = this.removeInstalled(ordinal);
+        if (removed == null) {
+            return false;
+        }
+        if (!player.getInventory().add(removed)) {
+            player.drop(removed, false);
+        }
+        return true;
+    }
+
+    /**
+     * 从会话视图移除指定已安装槽并返回其副本；事务外写回校验失败时视图保持原样并返回 null。
+     */
+    @Nullable
+    private ItemStack removeInstalled(int ordinal) {
+        ItemStack stack = this.modsContainer.getItem(ordinal);
+        if (stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
         ItemStack removed = stack.copy();
         if (this.clickActive) {
             boolean prevApplying = this.applying;
@@ -393,11 +434,10 @@ public final class TeshinModSession {
             // 事务外：listener 会立即写回并校验；失败时视图恢复为旧内容，不能再返还物品。
             this.modsContainer.setItem(ordinal, ItemStack.EMPTY);
             if (!this.modsContainer.getItem(ordinal).isEmpty()) {
-                return false;
+                return null;
             }
         }
-        inventory.setItem(freeSlot, removed);
-        return true;
+        return removed;
     }
 
     /** 点击前玩家主背包 + 快捷栏（0..35）的空格数；不在点击事务中返回 0。 */

@@ -67,7 +67,7 @@ import java.util.Set;
  *   <li>{@link #renderTooltip}：极性格 / Catalyst 按钮 / 容量汇总的说明提示（z≈550；文字全部来自现有 lang 键）。</li>
  *   <li>{@link #mouseClicked}：Catalyst 按钮点击（主背包 36 格材料与 pending 校验通过才发
  *       {@code ModdingNet.sendCatalyze(requestId, containerId)}）；极性格命中区消费点击并交给
- *       {@link #handlePolarityIconClick}（损坏态/已占用槽给动作栏提示；空槽打开极性选择弹层）。</li>
+ *       {@link #handlePolarityIconClick}（损坏态给动作栏提示；任意槽位（含已安装改装件）都可打开极性选择弹层）。</li>
  *   <li>生命周期：菜单实例变化、切离/进入改装页、界面关闭时清理弹层与全部待回请求。</li>
  * </ul>
  *
@@ -76,7 +76,7 @@ import java.util.Set;
  *
  * <p><b>极性选择弹层（模态，OVERLAY_Z=600）：</b></p>
  * <ul>
- *   <li>点击任一空槽上方极性格打开；状态只存在客户端：{@code openTargetOrdinal/group/index}、当前极性、
+ *   <li>点击任一槽位上方极性格打开（已安装改装件的槽位同样可更换极性）；状态只存在客户端：{@code openTargetOrdinal/group/index}、当前极性、
  *       选中极性（初值 = 当前，空白槽为 none）与 {@code pendingPolarityRequestId}（等待服务端结果）。</li>
  *   <li>2 列 × 3 行仅六个有效极性（Madurai/Vazarin/Naramon/Zenurik/Unairu/Umbra，按枚举顺序，没有 none），
  *       显示当前/选中/悬停与实时 Forma 持有数；确认可用才发 {@link ModdingNet#sendSetPolarity}，进入 awaiting 防连点。</li>
@@ -893,8 +893,8 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 极性格点击处理：损坏态给无效提示；已占用槽（菜单已安装视图或武器 NBT 任一非空）给动作栏“请先卸下”且不开弹层；
-     * 空槽打开极性选择弹层（初值：current = 该槽当前极性，selected = current；空白槽均为 none）。
+     * 极性格点击处理：损坏态给无效提示；任意槽位（含已安装改装件的槽位）都可打开极性选择弹层
+     * （初值：current = 该槽当前极性，selected = current；空白槽均为 none）。
      * 返回 true 表示这次点击归扩展处理。
      */
     private boolean handlePolarityIconClick(TeshinShopMenu menu, int ordinal) {
@@ -905,10 +905,6 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         WeaponModdingState state = ModdingStateNbt.read(weapon);
         if (!state.isValid()) {
             ModdingClientHandler.showActionBar(Component.translatable("tcclib.modding.msg.invalid"));
-            return true;
-        }
-        if (!isSlotEmptyForClient(menu, ordinal, weapon)) {
-            ModdingClientHandler.showActionBar(Component.translatable("tcclib.modding.msg.slot_occupied"));
             return true;
         }
         if (isPolarityPending(menu)) {
@@ -1075,8 +1071,8 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
 
     /**
      * 确认按钮可用条件（全部实时只读）：非 awaiting、选中项为六种有效极性之一且不等于当前极性、
-     * 主背包 Forma ≥ 1、武器仍非空且 TCC 状态合法、目标槽仍为空（菜单已安装视图 + 可写时 NBT 视图均为空）。
-     * 服务端仍会独立重查占用/材料/状态并权威裁决。
+     * 主背包 Forma ≥ 1、武器仍非空且 TCC 状态合法（目标槽已安装改装件也不阻止确认）。
+     * 服务端仍会独立重查材料/状态并权威裁决；改后容量不足时由服务端自动卸下该槽改装件。
      */
     private static boolean canConfirmPolarity(@Nullable TeshinShopMenu menu, @Nullable ItemStack weapon,
                                                @Nullable WeaponModdingState state, long heldForma,
@@ -1097,32 +1093,6 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         }
         if (heldForma < 1L) {
             return false;
-        }
-        return isSlotEmptyForClient(menu, active.ordinal, weapon);
-    }
-
-    /**
-     * 客户端只读占用检查：菜单已安装视图为空；若武器 NBT 可写则其槽位视图也必须为空（损坏/只读的 tcclib_mods
-     * 不据此误判为空，交给服务端 READ_ONLY_MODS 拒绝）。绝不改 NBT。
-     */
-    private static boolean isSlotEmptyForClient(@Nullable TeshinShopMenu menu, int ordinal,
-                                                @Nullable ItemStack weapon) {
-        if (menu == null || weapon == null || weapon.isEmpty()) {
-            return false;
-        }
-        if (ordinal < 0 || ordinal >= WeaponMods.slotCount()) {
-            return false;
-        }
-        ItemStack installed = menu.installedMod(ordinal);
-        if (installed != null && !installed.isEmpty()) {
-            return false;
-        }
-        WeaponMods.ReadView view = WeaponMods.read(weapon);
-        if (view.writable()) {
-            ItemStack[] slots = view.slots();
-            if (ordinal < slots.length && slots[ordinal] != null && !slots[ordinal].isEmpty()) {
-                return false;
-            }
         }
         return true;
     }
@@ -1183,7 +1153,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      *   <li>{@code OK}：动作栏绿字 {@code tcc.modding.msg.polarized}（带目标极性名）并关弹层；物品 NBT/背包由服务端同步；</li>
      *   <li>{@code NO_CHANGE}：关弹层、不扣料，动作栏提示；</li>
      *   <li>{@code NO_FORMA}：动作栏红字、不扣料；弹层保留，并在弹层信息行位置显示红字直到玩家改选/取消；</li>
-     *   <li>{@code SLOT_OCCUPIED}：关弹层、不扣料，提示先卸下；</li>
+     *   <li>{@code SLOT_OCCUPIED}：历史状态（新服务端不再返回，旧服务端兼容），关弹层、不扣料并提示；</li>
      *   <li>其他失败/未知状态：关弹层、不扣料，红字通用失败提示。</li>
      * </ul>
      * 本方法只清 pending / 关弹层 / 提示，不写任何 NBT、不扣物预测。
