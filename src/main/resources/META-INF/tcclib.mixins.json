@@ -4,7 +4,7 @@
   "package": "com.xlxyvergil.tcclib.mixin",
   "compatibilityLevel": "JAVA_21",
   "refmap": "tcclib.refmap.json",
-  "mixins": [ "LivingEntityActiveEffectsGuardMixin" ],
+  "mixins": [ "LivingEntityActiveEffectsGuardMixin", "CombatMixins$HealthId", "CombatMixins$Living", "CombatMixins$PlayerDamage", "CombatMixins$Data" ],
   "client": [],
   "injectors": { "defaultRequire": 1 }
 }

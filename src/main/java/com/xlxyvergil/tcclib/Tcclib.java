@@ -87,6 +87,7 @@ public class Tcclib {
         NeoForge.EVENT_BUS.register(WeaponModAttributeHandler.class);
         // 通用持有者效果分派（onHurt / onLivingDeath）：不依赖任何枪械模组，始终注册。
         NeoForge.EVENT_BUS.register(OwnerEffectHandler.class);
+        NeoForge.EVENT_BUS.register(com.xlxyvergil.tcclib.combat.CombatEvents.class);
         // TaCZ 可选接入：仅在检测到 tacz 时注册枪械事件分派与主手缓存刷新，未安装时核心卡槽/属性和谐运行。
         if (net.neoforged.fml.ModList.get().isLoaded("tacz")) {
             NeoForge.EVENT_BUS.register(WeaponModEffectHandler.class);
