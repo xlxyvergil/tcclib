@@ -8,9 +8,17 @@ import java.util.Objects;
  */
 public record FxRenderContext(long frameId, long clientTick, float partialTick, FxMat4 modelView,
                               FxMat4 projection, FxVec3 cameraPosition, int framebufferWidth,
-                              int framebufferHeight) {
+                              int framebufferHeight, FxVec3 vertexOrigin) {
+
+    /** Original callers supply a full world-to-view matrix and do not rebase vertices. */
+    public FxRenderContext(long frameId, long clientTick, float partialTick, FxMat4 modelView,
+                           FxMat4 projection, FxVec3 cameraPosition, int framebufferWidth, int framebufferHeight) {
+        this(frameId, clientTick, partialTick, modelView, projection, cameraPosition,
+                framebufferWidth, framebufferHeight, new FxVec3(0f, 0f, 0f));
+    }
 
     public FxRenderContext {
+        Objects.requireNonNull(vertexOrigin, "vertexOrigin");
         Objects.requireNonNull(modelView, "modelView");
         Objects.requireNonNull(projection, "projection");
         Objects.requireNonNull(cameraPosition, "cameraPosition");
