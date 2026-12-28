@@ -403,11 +403,18 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
 
     // ------------------------------------------------------------------ main geometry pass
 
+    // Colour and both emission-mask variants must agree with the very same terrain depth.
+    private static void setSceneTransform(FxGlProgram program, FxRenderContext context) {
+        var origin = context.vertexOrigin();
+        program.u3f("uVertexOrigin", origin.x(), origin.y(), origin.z());
+        program.mat4("uModelView", context.modelView().elements());
+        program.mat4("uProjection", context.projection().elements());
+    }
+
     private void drawMainPass(FxFrameGeometry geometry, FxRenderContext context, RenderTarget target, FxBloomSettings settings) {
         FxGlProgram world = programs.get("world");
         world.use();
-        world.mat4("uModelView", context.modelView().elements());
-        world.mat4("uProjection", context.projection().elements());
+        setSceneTransform(world, context);
         world.u1i("uTex", 0);
         for (FxGeometryBatch batch : geometry.batches()) {
             drawBatch(world, batch, context, false, null);
@@ -566,8 +573,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
         RenderSystem.depthFunc(FxGl.LEQUAL);
         RenderSystem.depthMask(false);
         mask.use();
-        mask.mat4("uModelView", context.modelView().elements());
-        mask.mat4("uProjection", context.projection().elements());
+        setSceneTransform(mask, context);
         mask.u1i("uTex", 0);
         GlStateManager._glBindVertexArray(meshVao);
         for (FxGeometryBatch batch : geometry.batches()) {
@@ -702,8 +708,7 @@ public final class FxRenderBackendImpl implements FxRenderBackend, FxRenderServi
         RenderSystem.depthFunc(FxGl.LEQUAL);
         RenderSystem.depthMask(false);
         mask.use();
-        mask.mat4("uModelView", context.modelView().elements());
-        mask.mat4("uProjection", context.projection().elements());
+        setSceneTransform(mask, context);
         mask.u1i("uTex", 0);
         GlStateManager._glBindVertexArray(meshVao);
         for (FxGeometryBatch batch : geometry.batches()) {

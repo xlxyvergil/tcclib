@@ -28,7 +28,7 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import org.joml.Vector3f;
+import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +60,10 @@ public final class FxClientRuntime {
     private final FxRenderBackendImpl backend;
     private final WorkbenchFxClientAdapter bridge;
 
+    // Forge AFTER_LEVEL receives the projection-building stack, not LevelRenderer's view.
+    // Copy the real view before the shader pack finishes; never hold the event or its pose stack.
+    private final Matrix4f sceneView = new Matrix4f();
+    private boolean sceneViewReady;
     private ClientLevel trackedLevel;
     private boolean hadLevel;
     private boolean closed;
@@ -176,13 +180,18 @@ public final class FxClientRuntime {
 
     @SubscribeEvent
     public void onRenderLevelStage(RenderLevelStageEvent event) {
-        // Fabulous composites translucency back into the main target, clearing its terrain depth.
-        // Draw both FX geometry and its bloom while the original main-target depth is still intact.
-        var stage = Minecraft.useShaderTransparency()
-                ? RenderLevelStageEvent.Stage.AFTER_PARTICLES : RenderLevelStageEvent.Stage.AFTER_LEVEL;
-        if (event.getStage() != stage) return;
-        if (Thread.currentThread() != ownerThread) return;
-        if (closed) return;
+        if (Thread.currentThread() != ownerThread || closed) return;
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            sceneView.set(event.getPoseStack().last().pose());
+            sceneViewReady = true;
+            // Vanilla Fabulous composites over the terrain depth. Shader packs instead finish
+            // their colour pass at LevelRenderer return, so wait until AFTER_LEVEL in normal mode.
+            if (!Minecraft.useShaderTransparency()) return;
+        } else if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            return;
+        }
+        if (!sceneViewReady) return;
+        sceneViewReady = false;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null || mc.player == null) return;
         if (mc.level != trackedLevel || service.world() == null) {
@@ -201,17 +210,23 @@ public final class FxClientRuntime {
         lastW = w;
         lastH = h;
         Camera camera = event.getCamera();
-        float[] mv = cameraViewMatrix(camera);
-        float[] proj = event.getProjectionMatrix().get(new float[16]);
-        Vec3 cam = camera.getPosition();
         float partial = event.getPartialTick();
-        FxRenderContext ctx = new FxRenderContext(++frameId, mc.level.getGameTime(), partial,
-                new FxMat4(mv), new FxMat4(proj), new FxVec3((float) cam.x, (float) cam.y, (float) cam.z), w, h);
         FxFrameSnapshot snapshot = service.capture(partial);
         if (Boolean.getBoolean("tcclib.fxWbCalibration.bloomOff")) snapshot = new BloomOffDiagnosticSnapshot(snapshot);
         if (Boolean.getBoolean("tcclib.fxWbCalibration.sparkOnly")) snapshot = new SparkOnlyDiagnosticSnapshot(snapshot);
         if (Boolean.getBoolean("tcclib.fxWbCalibration.rivenSpiralOnly")) snapshot = new RivenSpiralOnlyDiagnosticSnapshot(snapshot);
         if (Boolean.getBoolean("tcclib.fxWbCalibration.suppressFx")) snapshot = new EmptyDiagnosticSnapshot(snapshot);
+        if (snapshot.particles().isEmpty() && snapshot.ribbons().isEmpty() && snapshot.beams().isEmpty()) return;
+        // Iris/Oculus move bobbing and hurt transforms from projection to model-view. A basis
+        // reconstructed from camera direction misses them and tests depth at the wrong pixels.
+        Vec3 cam = camera.getPosition();
+        FxVec3 origin = new FxVec3((float) cam.x, (float) cam.y, (float) cam.z);
+        // Subtract the coarse origin before multiplying vertices; retain the sub-float eye offset.
+        Matrix4f view = new Matrix4f(sceneView).translate(
+                (float) (origin.x() - cam.x), (float) (origin.y() - cam.y), (float) (origin.z() - cam.z));
+        FxRenderContext ctx = new FxRenderContext(++frameId, mc.level.getGameTime(), partial,
+                new FxMat4(view.get(new float[16])), new FxMat4(event.getProjectionMatrix().get(new float[16])),
+                origin, w, h, origin);
         boolean hasBloomProfile = snapshot.bloomProfile().isPresent();
         backend.renderWorld(snapshot, ctx);
         renderCalls++;
@@ -226,6 +241,7 @@ public final class FxClientRuntime {
     public void onResourceReload() {
         requireClientThread("onResourceReload");
         if (closed) return;
+        sceneViewReady = false;
         service.onResourceReload();
         backend.onResourceReload(FxReloadKind.ALL);
         trackedLevel = null;
@@ -371,30 +387,4 @@ public final class FxClientRuntime {
         @Override public FxRuntimeStats stats() { return delegate.stats(); }
     }
 
-    /** World-to-view matrix from the Camera look/up/left vectors and eye position (column-major). */
-    private static float[] cameraViewMatrix(Camera camera) {
-        Vector3f l = camera.getLeftVector();
-        Vector3f u = camera.getUpVector();
-        Vector3f f = camera.getLookVector();
-        float rx = -l.x, ry = -l.y, rz = -l.z;
-        float ux = u.x, uy = u.y, uz = u.z;
-        float fx = f.x, fy = f.y, fz = f.z;
-        float rl = (float) Math.sqrt(rx * rx + ry * ry + rz * rz);
-        float ul = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
-        float fl = (float) Math.sqrt(fx * fx + fy * fy + fz * fz);
-        if (rl > 1e-6f) { rx /= rl; ry /= rl; rz /= rl; }
-        if (ul > 1e-6f) { ux /= ul; uy /= ul; uz /= ul; }
-        if (fl > 1e-6f) { fx /= fl; fy /= fl; fz /= fl; }
-        Vec3 cam = camera.getPosition();
-        float cx = (float) cam.x, cy = (float) cam.y, cz = (float) cam.z;
-        float[] m = new float[16];
-        m[0] = rx; m[1] = ux; m[2] = -fx; m[3] = 0f;
-        m[4] = ry; m[5] = uy; m[6] = -fy; m[7] = 0f;
-        m[8] = rz; m[9] = uz; m[10] = -fz; m[11] = 0f;
-        m[12] = -(rx * cx + ry * cy + rz * cz);
-        m[13] = -(ux * cx + uy * cy + uz * cz);
-        m[14] = fx * cx + fy * cy + fz * cz;
-        m[15] = 1f;
-        return m;
-    }
 }
