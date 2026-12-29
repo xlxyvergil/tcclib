@@ -4,7 +4,7 @@
   "package": "com.xlxyvergil.xlvlib.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "xlvlib.refmap.json",
-  "mixins": [ "LivingEntityActiveEffectsGuardMixin", "CombatMixins$HealthId", "CombatMixins$Living", "CombatMixins$PlayerDamage", "CombatMixins$Data" ],
+  "mixins": [ "ArrowSnapshotMixin", "BowItemMixin", "CrossbowItemMixin", "LivingCrossbowDurationMixin", "LivingEntityActiveEffectsGuardMixin", "QiXiZheBiMixin", "CombatMixins$HealthId", "CombatMixins$Living", "CombatMixins$PlayerDamage", "CombatMixins$Data" ],
   "client": [],
   "injectors": { "defaultRequire": 1 }
 }
