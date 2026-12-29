@@ -64,14 +64,20 @@ The field is optional; an empty array is valid. The host must call `StaticAttrib
 | 字段 / Field | 规则与用途 / Rules and purpose |
 | --- | --- |
 | `id` | 完整资源 ID，同数组内唯一。 / Namespaced resource ID, unique within the array. |
-| `type` | `on_owner_kill` 持有者击杀，`on_headshot` 枪械爆头，`on_gun_kill` 枪械击杀；后两者需要 TaCZ。 / Owner kill, gun headshot, or gun kill; the last two require TaCZ. |
-| `effect` | 已注册的状态效果 ID。 / Registered status effect ID. |
+| `type` | 触发类型 ID。内置：`on_owner_kill` 持有者击杀（通用击杀事件），`on_owner_hurt` 持有者造成伤害（通用伤害事件），`on_equip` 玩家服务端主手切换/装备到带安装卡的物品时，`on_headshot` 枪械爆头，`on_headshot_kill` 枪械爆头击杀，`on_gun_kill` 枪械击杀；后三者需要 TaCZ。内容模组可注册额外的带命名空间类型。 / Trigger type ID. Built-in: owner kill, owner damage, player main-hand equip/switch (server-side), gun headshot, gun headshot kill, and gun kill; the last three require TaCZ. Content mods may register additional namespaced types. |
+| `effect` | 已注册的状态效果 ID，可以是原版、XLVLib 或内容模组注册的自定义状态效果。 / Registered status effect ID, including vanilla, XLVLib, or content-mod custom status effects. |
 | `baseLevel`, `levelsPerRank` | 基础显示等级 `1–128`，每级融合增加 `0–127`，均为整数。实际等级为 `min(128, baseLevel + rank × levelsPerRank)`。 / Integer starting level `1–128` and per-rank increment `0–127`; the formula gives the displayed effect level. |
 | `params.durationSeconds` | 持续秒数，整数 `1–107374182`；不随融合等级变化。 / Duration in whole seconds (`1–107374182`), independent of fusion rank. |
 
-整个字段可省略；填了就必须提供表中所有字段，不允许额外字段。任一条有误（包括未知效果 ID），整组都不执行。示例在融合 3 级触发时给予力量 IV，持续 9 秒。
+整个字段可省略；填了就必须提供表中所有字段，不允许额外字段。任一条有误（包括未知效果 ID 或未注册的类型），整组都不执行。示例在融合 3 级触发时给予力量 IV，持续 9 秒。
 
-Omit the whole field if unused. When present, each entry must have all listed fields and no extras. One invalid entry, including an unknown effect, disables the entire array. At fusion rank 3, the example grants Strength IV for nine seconds.
+Omit the whole field if unused. When present, each entry must have all listed fields and no extras. One invalid entry, including an unknown effect or an unregistered type, disables the entire array. At fusion rank 3, the example grants Strength IV for nine seconds.
+
+### 注册自定义触发类型 / Registering custom trigger types
+
+通用事件（`on_owner_kill`、`on_owner_hurt`、`on_equip`、`on_headshot`、`on_headshot_kill`、`on_gun_kill`）由 XLVLib 内置并分发，数据包可直接使用。内容模组专属事件在模组构造期调用 `TriggeredEffects.registerType(String typeId, Component displayName)` 注册带命名空间的类型 ID（重复注册相同显示名为幂等，冲突的重复注册抛出异常），并在自己的事件入口对实际安装卡栈调用 `TriggeredEffects.apply(LivingEntity owner, ItemStack modStack, String typeId)`；JSON 中未注册的 `type` 会使整组定义失效。弓/弩命中与爆头属于内容模组专属类型：注册类型后，通用命中事件调用 `BowEngine.registerHitTriggerType(typeId)`，爆头事件调用 `BowEngine.registerHeadshotTriggerType(typeId)`（一个类型只归入一个类别）；弓弩引擎在开火时从开火武器已安装卡中快照匹配定义的最终效果、等级与时长，经箭矢 NBT 持久化，并在服务端成功命中（命中类别）或确认爆头（爆头类别）时由库里统一施加给实际射手，内容模组无需自行编写命中/爆头触发逻辑。
+
+General events (`on_owner_kill`, `on_owner_hurt`, `on_equip`, `on_headshot`, `on_headshot_kill`, `on_gun_kill`) are built into XLVLib and dispatched by the library, so datapacks can use them directly. For content-mod exclusive events, call `TriggeredEffects.registerType(String typeId, Component displayName)` during mod construction (same display name is idempotent; a conflicting duplicate throws), then call `TriggeredEffects.apply(LivingEntity owner, ItemStack modStack, String typeId)` from the mod's own event entry with the real installed card stack. An unregistered JSON `type` invalidates the entire array. Bow/crossbow hit and headshot are exclusive content-mod trigger categories: after registering a type, call `BowEngine.registerHitTriggerType(typeId)` for every successful hit or `BowEngine.registerHeadshotTriggerType(typeId)` for headshot-only (a type belongs to one category). At shot time the bow engine snapshots the final effect, level and duration of matching definitions from the firing weapon's installed cards, persists them in the arrow NBT, and the library applies them to the actual shooter on a successful server-side hit or confirmed headshot respectively; content mods write no hit/headshot trigger logic themselves.
 
 ## 裂罅池 / Riven pools
 

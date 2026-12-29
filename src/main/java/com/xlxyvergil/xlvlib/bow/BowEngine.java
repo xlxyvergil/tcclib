@@ -1,7 +1,17 @@
 package com.xlxyvergil.xlvlib.bow;
 
+import com.xlxyvergil.xlvlib.effect.TriggeredEffects;
+import com.xlxyvergil.xlvlib.fusion.FusionData;
+import com.xlxyvergil.xlvlib.weapon.WeaponModNbt;
+import com.xlxyvergil.xlvlib.weapon.WeaponMods;
+import com.xlxyvergil.xlvlib.weapon.api.InstalledWeaponMod;
 import java.util.Objects;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.nbt.CompoundTag;
@@ -21,6 +31,8 @@ public final class BowEngine {
     private static final CopyOnWriteArrayList<BowContracts.HitCallback> HIT_CALLBACKS = new CopyOnWriteArrayList<>();
     private static final CopyOnWriteArrayList<BowContracts.CritCallback> CRIT_CALLBACKS = new CopyOnWriteArrayList<>();
     private static final CopyOnWriteArrayList<BowContracts.DamageModifier> DAMAGE_MODIFIERS = new CopyOnWriteArrayList<>();
+    private static final Set<String> HIT_TRIGGER_TYPES = ConcurrentHashMap.newKeySet();
+    private static final Set<String> HEADSHOT_TRIGGER_TYPES = ConcurrentHashMap.newKeySet();
 
     private static final ThreadLocal<ArrayDeque<ShotScope>> SHOTS = ThreadLocal.withInitial(ArrayDeque::new);
 
@@ -110,6 +122,68 @@ public final class BowEngine {
         DAMAGE_MODIFIERS.addIfAbsent(Objects.requireNonNull(modifier));
     }
 
+    /**
+     * Marks an already registered {@link TriggeredEffects} type as fired by the bow/crossbow engine on
+     * every successful server-side arrow hit (a headshot is also a hit). Content mods register their
+     * own exclusive type via {@link TriggeredEffects#registerType(String, net.minecraft.network.chat.Component)}
+     * and assign it to exactly one bow trigger category by calling this or
+     * {@link #registerHeadshotTriggerType(String)} during mod construction; the engine stays card- and
+     * effect-agnostic.
+     */
+    public static void registerHitTriggerType(String typeId) {
+        if (!TriggeredEffects.isRegisteredType(typeId)) {
+            throw new IllegalArgumentException("trigger type is not registered: " + typeId);
+        }
+        if (HEADSHOT_TRIGGER_TYPES.contains(typeId)) {
+            throw new IllegalStateException("trigger type already registered for bow headshot: " + typeId);
+        }
+        HIT_TRIGGER_TYPES.add(typeId);
+    }
+
+    /**
+     * Marks an already registered {@link TriggeredEffects} type as fired by the bow/crossbow engine on a
+     * successful server-side arrow headshot only. See {@link #registerHitTriggerType(String)} for the
+     * every-hit category; a type belongs to one category. The engine stays card- and effect-agnostic.
+     */
+    public static void registerHeadshotTriggerType(String typeId) {
+        if (!TriggeredEffects.isRegisteredType(typeId)) {
+            throw new IllegalArgumentException("trigger type is not registered: " + typeId);
+        }
+        if (HIT_TRIGGER_TYPES.contains(typeId)) {
+            throw new IllegalStateException("trigger type already registered for bow hit: " + typeId);
+        }
+        HEADSHOT_TRIGGER_TYPES.add(typeId);
+    }
+
+    /**
+     * Resolves the firing weapon's installed cards at shot time into final amplifier/duration specs for
+     * every registered bow hit/headshot trigger type. The firing weapon stack is only read here; the
+     * result is persisted in the arrow snapshot, so later weapon/card changes cannot alter an in-flight
+     * arrow. The engine itself only dispatches the generic hit/headshot events; content mods own the
+     * type ids and effect values.
+     */
+    private static List<BowContracts.TriggeredEffect> resolveTriggeredEffects(ItemStack firingWeapon) {
+        if (firingWeapon == null || firingWeapon.isEmpty()
+                || (HIT_TRIGGER_TYPES.isEmpty() && HEADSHOT_TRIGGER_TYPES.isEmpty())) return List.of();
+        List<BowContracts.TriggeredEffect> effects = new ArrayList<>();
+        for (InstalledWeaponMod installed : WeaponMods.readInstalled(firingWeapon)) {
+            ItemStack card = installed.stack();
+            ResourceLocation variantId = WeaponModNbt.readVariantId(card);
+            if (variantId == null) continue;
+            int rank = FusionData.from(card).level();
+            for (TriggeredEffects.Definition definition : TriggeredEffects.resolve(variantId).definitions()) {
+                boolean headshotOnly;
+                if (HEADSHOT_TRIGGER_TYPES.contains(definition.typeId())) headshotOnly = true;
+                else if (HIT_TRIGGER_TYPES.contains(definition.typeId())) headshotOnly = false;
+                else continue;
+                effects.add(new BowContracts.TriggeredEffect(definition.effectId(),
+                        TriggeredEffects.displayLevel(definition, rank) - 1, TriggeredEffects.durationTicks(definition),
+                        headshotOnly));
+            }
+        }
+        return effects.isEmpty() ? List.of() : List.copyOf(effects);
+    }
+
     private static double attribute(LivingEntity shooter, Holder<Attribute> attribute, double fallback) {
         return shooter != null && shooter.getAttribute(attribute) != null ? shooter.getAttributeValue(attribute) : fallback;
     }
@@ -128,7 +202,7 @@ public final class BowEngine {
                 s.drawSpeedBonus() + attribute(shooter, LibAttributes.BOW_DRAW_SPEED, 1) - 1,
                 s.extraArrows(), s.penetration() + attribute(shooter, LibAttributes.BOW_PIERCE, 0),
                 s.headshotBonus() + attribute(shooter, LibAttributes.BOW_HEADSHOT_DAMAGE, 0),
-                s.extras()));
+                s.extras(), resolveTriggeredEffects(firingWeapon)));
     }
 
     public static double drawSpeed(ItemStack weapon, LivingEntity shooter) {

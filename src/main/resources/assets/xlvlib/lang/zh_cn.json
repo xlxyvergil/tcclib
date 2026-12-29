@@ -227,5 +227,11 @@
   "tooltip.xlvlib.restricted_gun_types.line2": "%s",
   "tooltip.xlvlib.restricted_melee.line1": "§7限定：",
   "tooltip.xlvlib.restricted_melee.line2": "近战武器",
-  "tooltip.xlvlib.riven.rolls": "§8循环次数：%s"
+  "tooltip.xlvlib.riven.rolls": "§8循环次数：%s",
+  "xlvlib.triggered_effect.on_owner_kill": "持有者击杀",
+  "xlvlib.triggered_effect.on_owner_hurt": "持有者造成伤害",
+  "xlvlib.triggered_effect.on_headshot": "爆头",
+  "xlvlib.triggered_effect.on_headshot_kill": "爆头击杀",
+  "xlvlib.triggered_effect.on_gun_kill": "枪械击杀",
+  "xlvlib.triggered_effect.on_equip": "装备时"
 }
