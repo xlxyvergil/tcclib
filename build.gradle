@@ -102,6 +102,9 @@ repositories {
 
 }
 
+apply from: 'gradle/fusedcrit.gradle'
+def fusedCritFileId = project.ext.resolveFusedCritFileId()
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
@@ -112,10 +115,10 @@ dependencies {
     // 官方 1.4.10 提供 getEffectiveCapacity；固定 fileId，避免命中同名旧二进制。
     compileOnly fg.deobf("curse.maven:taczattributeadd-1393583:10550785")
     // Fused Critical Core（modId: fusedcritical）：硬依赖，按原设计以 jarJar 内嵌进本库产物，
-    // 玩家/下游不需要单独安装 fusedcritical（fileId 见 gradle.properties 的 fusedcrit_file）。
+    // 玩家/下游不需要单独安装 fusedcritical。
     // 编译期仍走 fg.deobf 取 official 映射；写法与 SimpleBedrockModel 一致，
     // 版本范围 [1.0.3,2.0.0) 与 mods.toml 的 mandatory 声明一致。
-    implementation fg.deobf(jarJar("curse.maven:fused-critical-1859610:${fusedcrit_file}")) {
+    implementation fg.deobf(jarJar("curse.maven:fused-critical-1859610:${fusedCritFileId}")) {
         transitive = false
         jarJar.ranged(it, '[1.0.3,2.0.0)')
     }

@@ -39,8 +39,7 @@ versionRange="[1.4.10,)"
 ordering="AFTER"
 side="BOTH"
 
-# Fused Critical Core（modId: fusedcritical）：自 0.1.5 起**不再 jarJar 内嵌**，
-# 改为独立必需依赖（构建期从 CurseForge 取，运行期由玩家/整合包装）。
+# Fused Critical Core 由本库 JarJar 内嵌，加载器仍需检查其版本。
 [[dependencies.xlvlib]]
 modId="fusedcritical"
 mandatory=true
