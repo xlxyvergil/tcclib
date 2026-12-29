@@ -6,7 +6,6 @@ import com.xlxyvergil.xlvlib.weapon.WeaponModNbt;
 import com.xlxyvergil.xlvlib.weapon.WeaponMods;
 import com.xlxyvergil.xlvlib.weapon.api.InstalledWeaponMod;
 import java.util.Objects;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -14,9 +13,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.Level;
-import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -32,77 +28,7 @@ public final class BowEngine {
     private static final Set<String> HIT_TRIGGER_TYPES = ConcurrentHashMap.newKeySet();
     private static final Set<String> HEADSHOT_TRIGGER_TYPES = ConcurrentHashMap.newKeySet();
 
-    private static final ThreadLocal<ArrayDeque<ShotScope>> SHOTS = ThreadLocal.withInitial(ArrayDeque::new);
-
     private BowEngine() { }
-
-    /** One independent scope per firing action, including nested and same-tick shots. */
-    public static final class ShotScope implements AutoCloseable {
-        private final LivingEntity shooter;
-        private final BowContracts.Snapshot snapshot;
-        private boolean closed;
-        private boolean extrasAttempted;
-        private ShotScope(ItemStack weapon, LivingEntity shooter) {
-            this.shooter = shooter;
-            this.snapshot = resolve(weapon, shooter);
-        }
-        @Override public void close() {
-            if (closed) throw new IllegalStateException("shot scope already closed");
-            ArrayDeque<ShotScope> stack = SHOTS.get();
-            if (stack.peek() != this) throw new IllegalStateException("shot scope out of order");
-            stack.pop();
-            closed = true;
-            if (stack.isEmpty()) SHOTS.remove();
-        }
-    }
-
-    public static ShotScope beginShot(ItemStack weapon, LivingEntity shooter) {
-        ShotScope scope = new ShotScope(weapon, shooter);
-        SHOTS.get().push(scope);
-        return scope;
-    }
-
-    /** Called at the vanilla server-side spawn site, before the projectile enters the world. */
-    public static void prepareProjectile(Entity entity) {
-        ArrayDeque<ShotScope> stack = SHOTS.get();
-        ShotScope scope = stack.peek();
-        if (scope == null) { SHOTS.remove(); return; }
-        if (!(entity instanceof AbstractArrow arrow) || arrow.getOwner() != scope.shooter || scope.snapshot == null) return;
-        BowContracts.Snapshot s = scope.snapshot;
-        ((BowSnapshotHolder) arrow).xlvlib$setBowSnapshot(s);
-        arrow.setDeltaMovement(arrow.getDeltaMovement().scale(Math.max(0.0, 1.0 + s.projectileSpeedBonus())));
-        arrow.setPierceLevel((byte) BowMath.pierceLevel(arrow.getPierceLevel(), s.penetration()));
-    }
-
-    /** Duplicate only the first successfully spawned arrow in this firing action. */
-    public static void spawnExtras(Level level, Entity entity) {
-        if (level.isClientSide) return;
-        ArrayDeque<ShotScope> stack = SHOTS.get();
-        ShotScope scope = stack.peek();
-        if (scope == null) { SHOTS.remove(); return; }
-        if (scope.extrasAttempted || scope.snapshot == null || !(entity instanceof AbstractArrow arrow)
-                || arrow.getOwner() != scope.shooter) return;
-        scope.extrasAttempted = true;
-        if (!(scope.snapshot.extraArrows() > 0.0)) return;
-        int count = Math.min(16, BowMath.extraArrows(scope.snapshot.extraArrows(), level.random.nextDouble()));
-        if (count == 0) return;
-        CompoundTag saved = arrow.saveWithoutId(new CompoundTag());
-        for (int i = 0; i < count; i++) {
-            Entity copy = arrow.getType().create(level);
-            if (!(copy instanceof AbstractArrow extra)) continue;
-            extra.load(saved.copy());
-            extra.setUUID(UUID.randomUUID());
-            extra.setOwner(scope.shooter);
-            // Alternate symmetric yaw offsets while retaining exact speed magnitude.
-            double angle = Math.toRadians(((i & 1) == 0 ? -1 : 1) * (3.0 + (i / 2) * 3.0));
-            net.minecraft.world.phys.Vec3 motion = extra.getDeltaMovement();
-            extra.setDeltaMovement(motion.x * Math.cos(angle) - motion.z * Math.sin(angle),
-                    motion.y, motion.x * Math.sin(angle) + motion.z * Math.cos(angle));
-            extra.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
-            ((BowSnapshotHolder) extra).xlvlib$setBowSnapshot(scope.snapshot);
-            level.addFreshEntity(extra);
-        }
-    }
 
     public static void addProvider(BowContracts.SnapshotProvider<ItemStack> provider) {
         PROVIDERS.addIfAbsent(Objects.requireNonNull(provider));
