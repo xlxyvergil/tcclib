@@ -25,8 +25,9 @@ import net.neoforged.neoforge.entity.PartEntity;
  * 客户端调试叠加层：仅当原版 F3+B 碰撞箱调试开启时，在实体原版白色碰撞箱之外用黄色线框叠加当前
  * 生效的爆头/弱点区域，不与原版碰撞箱绘制互相干扰。
  *
- * <p>绘制规则完全来自 {@link HeadshotRules} 的只读调试视图，与命中判定使用同一份规则表和同一套
- * 坐标约定：</p>
+ * <p>绘制规则来自 {@link HeadshotRules} 的只读调试视图（{@code displayRanges}/{@code hasConfiguredRanges}/
+ * {@code isWeakPointPart}）：客户端保存了服务端同步的生效规则表快照时以该快照为准（与服务端判定所用规则
+ * 一致）；尚未收到快照或断开连接已被清除时回退到客户端本地规则表。无论采用哪份快照，坐标约定相同：</p>
  * <ul>
  *   <li>非部件实体若配置了非空 {@code head_ranges}，逐个绘制其范围盒：{@code aabb} 盒按目标真实
  *       {@code getBoundingBox()} 的归一化比例换算；{@code local} 盒以实体脚底为原点，按

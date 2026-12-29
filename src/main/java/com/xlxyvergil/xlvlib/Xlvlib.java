@@ -5,6 +5,7 @@ import com.xlxyvergil.xlvlib.attribute.LibAttributes;
 import com.xlxyvergil.xlvlib.config.LibConfig;
 import com.xlxyvergil.xlvlib.modding.ModdingInstallValidator;
 import com.xlxyvergil.xlvlib.modding.net.ModdingNet;
+import com.xlxyvergil.xlvlib.net.HeadshotRuleSyncHandler;
 import com.xlxyvergil.xlvlib.net.LibNet;
 import com.xlxyvergil.xlvlib.net.LibNetSync;
 import com.xlxyvergil.xlvlib.net.VariantSyncHandler;
@@ -119,6 +120,8 @@ public class Xlvlib {
         // 槽组不再有数据包重载监听器：旧 data/<ns>/weapon_mod_slots/*.json 不会被读取，/reload 不改变槽组注册表。
         // 数据包重载完成 / 玩家登录时，把服务端的变体定义表下发给客户端
         NeoForge.EVENT_BUS.addListener(VariantSyncHandler::onDatapackSync);
+        // 同一时机把服务端生效的爆头/弱点规则表发给玩家，仅用于客户端 F3+B 调试叠加层。
+        NeoForge.EVENT_BUS.addListener(HeadshotRuleSyncHandler::onDatapackSync);
 
         // 创造页填充分配表（BuildCreativeModeTabContentsEvent 在 1.21.1 是 mod 总线事件）
         modEventBus.register(TabFillingRegistry.class);
