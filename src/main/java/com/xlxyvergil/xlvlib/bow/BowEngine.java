@@ -19,6 +19,8 @@ import com.xlxyvergil.xlvlib.mixin.ArrowPierceAccessor;
 public final class BowEngine {
     private static final CopyOnWriteArrayList<BowContracts.SnapshotProvider<ItemStack>> PROVIDERS = new CopyOnWriteArrayList<>();
     private static final CopyOnWriteArrayList<BowContracts.HitCallback> HIT_CALLBACKS = new CopyOnWriteArrayList<>();
+    private static final CopyOnWriteArrayList<BowContracts.CritCallback> CRIT_CALLBACKS = new CopyOnWriteArrayList<>();
+    private static final CopyOnWriteArrayList<BowContracts.DamageModifier> DAMAGE_MODIFIERS = new CopyOnWriteArrayList<>();
 
     private static final ThreadLocal<ArrayDeque<ShotScope>> SHOTS = ThreadLocal.withInitial(ArrayDeque::new);
 
@@ -100,6 +102,14 @@ public final class BowEngine {
         HIT_CALLBACKS.addIfAbsent(Objects.requireNonNull(callback));
     }
 
+    public static void addCritCallback(BowContracts.CritCallback callback) {
+        CRIT_CALLBACKS.addIfAbsent(Objects.requireNonNull(callback));
+    }
+
+    public static void addDamageModifier(BowContracts.DamageModifier modifier) {
+        DAMAGE_MODIFIERS.addIfAbsent(Objects.requireNonNull(modifier));
+    }
+
     private static double attribute(LivingEntity shooter, Holder<Attribute> attribute, double fallback) {
         return shooter != null && shooter.getAttribute(attribute) != null ? shooter.getAttributeValue(attribute) : fallback;
     }
@@ -112,14 +122,13 @@ public final class BowEngine {
             BowContracts.Snapshot candidate = BowSnapshotData.sanitize(provider.resolve(firingWeapon, shooter.getUUID()));
             if (candidate != null && shooter.getUUID().equals(candidate.shooter())) { s = candidate; break; }
         }
-        if (s == null) s = new BowContracts.Snapshot(shooter.getUUID(), 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0, 0);
+        if (s == null) s = new BowContracts.Snapshot(shooter.getUUID(), 0, 0, 0, 0, 0, 0, java.util.Map.of());
         return BowSnapshotData.sanitize(new BowContracts.Snapshot(s.shooter(), s.damageBonus(),
                 s.projectileSpeedBonus() + attribute(shooter, LibAttributes.BOW_PROJECTILE_SPEED, 1) - 1,
                 s.drawSpeedBonus() + attribute(shooter, LibAttributes.BOW_DRAW_SPEED, 1) - 1,
                 s.extraArrows(), s.penetration() + attribute(shooter, LibAttributes.BOW_PIERCE, 0),
                 s.headshotBonus() + attribute(shooter, LibAttributes.BOW_HEADSHOT_DAMAGE, 0),
-                s.primaryCritBonus(), s.broadheadActive(), s.broadheadDistance(), s.spectralBonus(),
-                s.harmfulEffectBonus(), s.tempoSpeed(), s.tempoTicks()));
+                s.extras()));
     }
 
     public static double drawSpeed(ItemStack weapon, LivingEntity shooter) {
@@ -135,8 +144,29 @@ public final class BowEngine {
         return net.minecraft.world.item.CrossbowItem.getChargeDuration(weapon, shooter);
     }
 
-    public static void notifyHit(BowContracts.Snapshot snapshot, BowContracts.Hit hit) {
+    public static void notifyHit(BowContracts.Snapshot snapshot, BowContracts.Hit hit, LivingEntity shooter) {
         if (snapshot == null || hit == null) return;
-        for (BowContracts.HitCallback callback : HIT_CALLBACKS) callback.onHit(snapshot, hit);
+        for (BowContracts.HitCallback callback : HIT_CALLBACKS) callback.onHit(snapshot, hit, shooter);
+    }
+
+    public static double applyDamageModifiers(BowContracts.Snapshot snapshot, BowContracts.Hit hit,
+                                              AbstractArrow arrow, LivingEntity shooter, Entity target, double factor) {
+        if (snapshot == null || hit == null) return factor;
+        double current = factor;
+        for (BowContracts.DamageModifier modifier : DAMAGE_MODIFIERS) {
+            double next = modifier.apply(snapshot, hit, arrow, shooter, target, current);
+            if (Double.isFinite(next)) current = next;
+        }
+        return current;
+    }
+
+    public static double modifyCritChance(BowContracts.Snapshot snapshot, BowContracts.Hit hit, double baseChance, double currentChance) {
+        if (snapshot == null || hit == null) return currentChance;
+        double current = currentChance;
+        for (BowContracts.CritCallback callback : CRIT_CALLBACKS) {
+            double next = callback.chance(snapshot, hit, baseChance, current);
+            if (Double.isFinite(next)) current = next;
+        }
+        return current;
     }
 }
