@@ -38,6 +38,11 @@ public final class LibAttributes {
     public static final RegistryObject<Attribute> BOW_HEADSHOT_DAMAGE = ATTRIBUTES.register("bow_headshot_damage",
             () -> new RangedAttribute("attribute.name.xlvlib.bow_headshot_damage", 0.0D, 0.0D, 100.0D).setSyncable(true));
 
+    public static final RegistryObject<Attribute> INITIAL_COMBO = ATTRIBUTES.register("initial_combo",
+            () -> new RangedAttribute("attribute.name.xlvlib.initial_combo", 0.0D, 0.0D, Double.MAX_VALUE).setSyncable(true));
+    public static final RegistryObject<Attribute> COMBO_DURATION = ATTRIBUTES.register("combo_duration",
+            () -> new RangedAttribute("attribute.name.xlvlib.combo_duration", 2.0D, 0.0D, Double.MAX_VALUE).setSyncable(true));
+
     private LibAttributes() {}
 
     /** 由主类在构造器里调用，把 DeferredRegister 挂到 mod 事件总线。 */
@@ -51,6 +56,8 @@ public final class LibAttributes {
      * 缺少属性的生物（狼、僵尸、骷髅…）会在读属性时抛 {@code Can't find attribute}。</p>
      */
     public static void injectIntoEntities(EntityAttributeModificationEvent event) {
+        event.add(net.minecraft.world.entity.EntityType.PLAYER, INITIAL_COMBO.get());
+        event.add(net.minecraft.world.entity.EntityType.PLAYER, COMBO_DURATION.get());
         event.getTypes().forEach(type -> {
             event.add(type, LIFE_STEAL.get());
             event.add(type, OVERHEAL.get());

@@ -2,6 +2,8 @@
   "item.xlvlib.rift_silver": "§d裂罅碎银",
   "item.xlvlib.rift_silver.usage": "使用后随机获得1个改装件。",
   "item.xlvlib.rift_silver.empty": "裂罅碎银：没有可抽取的有效条目。",
+  "attribute.name.xlvlib.initial_combo": "初始连击",
+  "attribute.name.xlvlib.combo_duration": "连击持续时间",
   "attribute.name.xlvlib.life_steal": "生命偷取",
   "attribute.name.xlvlib.life_steal.desc": "造成伤害时按比例转化为自身治疗",
   "attribute.name.xlvlib.overheal": "过量治疗",

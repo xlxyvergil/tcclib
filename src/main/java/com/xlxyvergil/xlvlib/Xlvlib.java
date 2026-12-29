@@ -55,6 +55,9 @@ public class Xlvlib {
 
         // 属性（LibAttributes 内部已有自己的注册逻辑）
         LibAttributes.register(modBus);
+        modBus.addListener(com.xlxyvergil.xlvlib.combo.ComboStorage::register);
+        MinecraftForge.EVENT_BUS.addGenericListener(net.minecraft.world.entity.Entity.class,
+                com.xlxyvergil.xlvlib.combo.ComboStorage::attach);
         // 属性注入所有实体类型：不用 @Mod.EventBusSubscriber（注解写错 modid 时 Forge 静默跳过注册），显式 addListener
         modBus.addListener(LibAttributes::injectIntoEntities);
         // 改装件变体定义数据源 data/<ns>/weapon_mods/*.json（通用，跨所有命名空间扫描）
