@@ -152,19 +152,19 @@ When the vanilla F3+B hitbox debug overlay is enabled on the client (`shouldRend
   The shipped rule intentionally names only the concrete head class instead of the abstract base `twilightforest.entity.boss.HydraPart`, because other parts also extend that base and would all become weak points. Users who want a looser rule can configure the base class themselves in their own data pack, or use `indices` to pick elements of the parent's part array.
 
 - 内置原版生物规则 / Built-in vanilla mob rules：库为原版生物内置了以下规则，每种实体一个文件 `data/xlvlib/xlvlib_headshot/minecraft_<实体>.json`，两个游戏版本的字节一致。 / The library ships the following built-in rules for vanilla mobs, one file per entity under `data/xlvlib/xlvlib_headshot/minecraft_<entity>.json`, byte-identical across both game versions.
-  - **全身弱点 / Whole-body weak points**：`head_ranges` 为 `{"min": [0, 0, 0], "max": [1, 1, 1]}`，省略 `space`（默认 `"aabb"`），真实碰撞箱内任意命中点都算爆头。覆盖 `slime`、`shulker`、`ghast`、`guardian`、`elder_guardian`、`cod`、`salmon`、`tropical_fish`、`pufferfish`、`silverfish`、`vex`、`endermite`、`cave_spider`、`pig`、`chicken`、`rabbit`、`cat`、`ocelot`、`wolf`、`fox`、`parrot`、`bat`、`bee`、`allay`、`axolotl`、`frog`、`tadpole`、`dolphin`、`squid`、`glow_squid`，共 30 种：所列整体弱点生物，以及基础碰撞箱宽 < 1 且高 < 1 的被动/中立生物。 / `head_ranges` is `{"min": [0, 0, 0], "max": [1, 1, 1]}` with `space` omitted (default `"aabb"`), so any hit inside the real collision box counts. Covers the 30 entities listed: the listed whole-body mobs plus passive/neutral mobs whose base collision box has width < 1 and height < 1.
-  - **前向头部局部盒 / Front-located local head boxes**：`"space": "local"`，头部盒放在实体实际头部位置，而不是通用上部 1/3。以牛为例： / `"space": "local"` places the head box at the entity's actual head instead of the generic upper third. For example, the cow:
+  - **全身弱点 / Whole-body weak points**：`head_ranges` 为 `{"min": [0, 0, 0], "max": [1, 1, 1]}`，省略 `space`（默认 `"aabb"`），真实碰撞箱内任意命中点都算爆头。覆盖 `slime`、`shulker`、`ghast`、`guardian`、`elder_guardian`、`cod`、`salmon`、`tropical_fish`、`pufferfish`、`silverfish`、`vex`、`endermite`、`cave_spider`、`chicken`、`rabbit`、`cat`、`ocelot`、`wolf`、`fox`、`parrot`、`bat`、`bee`、`allay`、`axolotl`、`frog`、`tadpole`、`dolphin`、`squid`、`glow_squid`，共 29 种：所列整体弱点生物与小体型被动/中立生物。 / `head_ranges` is `{"min": [0, 0, 0], "max": [1, 1, 1]}` with `space` omitted (default `"aabb"`), so any hit inside the real collision box counts. Covers the 29 entities listed: whole-body weak-point mobs and small passive/neutral mobs.
+  - **前向头部局部盒 / Front-located local head boxes**：`"space": "local"`，头部盒放在实体实际头部位置，而不是通用上部 1/3。以山羊为例： / `"space": "local"` places the head box at the entity's actual head instead of the generic upper third. For example, the goat:
 
 ```json
 {
-  "entity": "minecraft:cow",
+  "entity": "minecraft:goat",
   "head_ranges": [
-    { "space": "local", "min": [-0.30, 1.00, 0.45], "max": [0.30, 1.40, 0.90] }
+    { "space": "local", "min": [-0.28, 0.90, 0.35], "max": [0.28, 1.30, 0.90] }
   ]
 }
 ```
 
-  覆盖 `cow`、`mooshroom`、`sheep`、`goat`、`horse`、`donkey`、`mule`、`skeleton_horse`、`zombie_horse`、`camel`、`llama`、`trader_llama`、`villager`、`wandering_trader`、`piglin`、`zombified_piglin`、`enderman`、`iron_golem`、`snow_golem`、`polar_bear`、`panda`、`turtle`、`strider`、`sniffer`、`spider`、`ravager`、`hoglin`，共 27 种。盒坐标以实体脚底为原点、+Z 为身体朝向、+X 为侧向，并随 `getYRot()` 旋转，因此生物转向时头部盒始终跟随实际头部；规则存在时通用上部 1/3 不再兜底。 / Covers the 27 entities listed. Box coordinates are relative to the entity's feet with +Z along the body facing direction and +X to the side, rotated by `getYRot()`, so the head box follows the actual head as the mob turns; the generic upper-third fallback does not apply while this rule exists.
+  覆盖 `goat`、`villager`、`wandering_trader`、`piglin`、`zombified_piglin`、`enderman`、`iron_golem`、`snow_golem`、`polar_bear`、`panda`、`turtle`、`strider`、`sniffer`、`spider`，共 14 种。盒坐标以实体脚底为原点、+Z 为身体朝向、+X 为侧向，并随 `getYRot()` 旋转，因此生物转向时头部盒始终跟随实际头部；规则存在时通用上部 1/3 不再兜底。未列入上表的原版生物没有内置规则文件，按默认判定：命中真实碰撞箱上部 1/3 即为爆头。 / Covers the 14 entities listed. Box coordinates are relative to the entity's feet with +Z along the body facing direction and +X to the side, rotated by `getYRot()`, so the head box follows the actual head as the mob turns; the generic upper-third fallback does not apply while this rule exists. Vanilla mobs not listed above ship without a built-in rule and use the default rule: a hit in the upper third of the real collision box is a headshot.
   - **多方块部件 / Multipart parts**：`minecraft_ender_dragon.json`（`parts.names: ["head"]`）与 `twilightforest_hydra.json`（`parts.classes: ["twilightforest.entity.boss.HydraHead"]`）保持不变；部件仍只按部件启发式与 `parts` 选择器判定，`head_ranges`（含 `local` 盒）对部件不生效。 / The ender dragon and hydra part rules are unchanged; parts are still classified only by the part heuristic and `parts` selectors, and `head_ranges` (including `local` boxes) do not apply to parts.
 
 - 自定义归一化范围盒 / Custom normalized range box（`example:custom_mob`）：
