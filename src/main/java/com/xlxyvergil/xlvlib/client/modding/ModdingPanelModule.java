@@ -727,7 +727,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             int visual = layout.iconAt(relX, relY);
             int ordinal = xlccOrdinal(visual);
             if (visual >= 0 && ordinal >= 0) {
-                lines = polarityTooltip(menu, hud.state(), ordinal, visual);
+                lines = polarityTooltip(hud.state(), ordinal, visual);
             }
         }
         if (lines == null) {
@@ -741,8 +741,8 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         }
     }
 
-    /** 悬停极性格：极性名/未设置 → 点击说明 → 有卡提示先卸下 → 赋能槽附不参与容量结算。 */
-    private static List<Component> polarityTooltip(TeshinShopMenu menu, WeaponModdingState state, int ordinal,
+    /** 悬停极性格：极性名/未设置 → 点击说明 → 赋能槽附不参与容量结算。 */
+    private static List<Component> polarityTooltip(WeaponModdingState state, int ordinal,
                                                    int visualIndex) {
         List<Component> lines = new ArrayList<>(4);
         ModdingPolarity polarity = ModdingSlots.slotPolarity(state, ordinal);
@@ -757,10 +757,6 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         boolean counted = ModdingSlots.isCountedRole(role);
         if (counted) {
             lines.add(Component.translatable("xlvlib.tooltip.click_set"));
-        }
-        ItemStack installed = menu.installedMod(ordinal);
-        if (installed != null && !installed.isEmpty()) {
-            lines.add(Component.translatable("xlvlib.tooltip.unequip_first"));
         }
         if (!counted) {
             lines.add(Component.translatable("xlvlib.tooltip.arcane_exempt"));
