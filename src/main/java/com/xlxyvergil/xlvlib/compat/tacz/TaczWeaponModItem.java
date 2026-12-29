@@ -5,6 +5,8 @@ import com.xlxyvergil.xlvlib.weapon.api.GunHeadshotContext;
 import com.xlxyvergil.xlvlib.weapon.api.GunHurtContext;
 import com.xlxyvergil.xlvlib.weapon.api.GunKillContext;
 import com.xlxyvergil.xlvlib.weapon.api.WeaponModItem;
+import com.xlxyvergil.xlvlib.weapon.StackEffectHandler;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 
 /**
@@ -53,6 +55,10 @@ public class TaczWeaponModItem extends WeaponModItem {
         }
         com.xlxyvergil.xlvlib.effect.TriggeredEffects.apply(ctx.attacker(), ctx.modStack(),
                 com.xlxyvergil.xlvlib.effect.TriggeredEffects.ON_HEADSHOT);
+        if (ctx.attacker() instanceof ServerPlayer player) {
+            StackEffectHandler.applyCard(player, ctx.modStack(),
+                    com.xlxyvergil.xlvlib.effect.TriggeredEffects.ON_HEADSHOT);
+        }
         this.onGunHeadshot(ctx);
     }
 
@@ -64,9 +70,17 @@ public class TaczWeaponModItem extends WeaponModItem {
         }
         com.xlxyvergil.xlvlib.effect.TriggeredEffects.apply(ctx.attacker(), ctx.modStack(),
                 com.xlxyvergil.xlvlib.effect.TriggeredEffects.ON_GUN_KILL);
+        if (ctx.attacker() instanceof ServerPlayer player) {
+            StackEffectHandler.applyCard(player, ctx.modStack(),
+                    com.xlxyvergil.xlvlib.effect.TriggeredEffects.ON_GUN_KILL);
+        }
         if (ctx.headshot()) {
             com.xlxyvergil.xlvlib.effect.TriggeredEffects.apply(ctx.attacker(), ctx.modStack(),
                     com.xlxyvergil.xlvlib.effect.TriggeredEffects.ON_HEADSHOT_KILL);
+            if (ctx.attacker() instanceof ServerPlayer player) {
+                StackEffectHandler.applyCard(player, ctx.modStack(),
+                        com.xlxyvergil.xlvlib.effect.TriggeredEffects.ON_HEADSHOT_KILL);
+            }
         }
         this.onGunKill(ctx);
     }
