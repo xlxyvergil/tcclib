@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:zombified_piglin",
+  "head_ranges": [
+    {
+      "space": "local",
+      "min": [-0.25, 1.45, -0.25],
+      "max": [0.25, 1.95, 0.30]
+    }
+  ]
+}

@@ -35,18 +35,22 @@ import net.minecraftforge.fml.common.Mod;
  * Server-side headshot / weak-point rules for the bow engine, evaluated on the reconstructed arrow
  * entry point by {@link BowImpact}. Rules are data-driven and may be extended by server data packs
  * under {@code data/<namespace>/xlvlib_headshot/<path>.json}; the library ships baseline rules for
- * {@code twilightforest:hydra} and {@code minecraft:ender_dragon}.
+ * vanilla mobs plus the multipart weak points of {@code twilightforest:hydra} and
+ * {@code minecraft:ender_dragon}.
  *
  * <p>Evaluation order:</p>
  * <ol>
  *   <li>If the hit target is a {@link PartEntity}, only the built-in part heuristic and the
  *       configured part selectors for the parent entity type (falling back to the part's own
  *       entity type) can make it a weak point. A part that matches neither is never a weak point,
- *       even when it sits in the top third of the parent.</li>
+ *       even when it sits in the top third of the parent. {@code head_ranges} never apply to
+ *       parts.</li>
  *   <li>Otherwise, if a rule for the target's entity type provides a non-empty
- *       {@code head_ranges} list, the hit point is normalized into the entity's real bounding box
- *       and must fall inside one of the configured boxes; a miss is not a weak point (the rule
- *       overrides the generic rule).</li>
+ *       {@code head_ranges} list, the hit point must fall inside one of the configured boxes in
+ *       that box's coordinate space: {@code aabb} (the default) boxes are normalized [0, 1]
+ *       fractions of the entity's real bounding box, while {@code local} boxes are block offsets
+ *       relative to the entity's feet position, rotated around Y by the entity's yaw so +Z is the
+ *       body facing direction. A miss is not a weak point (the rule overrides the generic rule).</li>
  *   <li>Otherwise the generic rule applies: the upper third of the entity's collision box is a
  *       weak point ({@code hitY - box.minY >= box.height * 2/3}).</li>
  * </ol>
@@ -58,13 +62,22 @@ public final class HeadshotRules {
 
     private static final Set<String> ROOT_KEYS = Set.of("entity", "parts", "head_ranges");
     private static final Set<String> PART_KEYS = Set.of("names", "classes", "indices");
-    private static final Set<String> RANGE_KEYS = Set.of("min", "max");
+    private static final Set<String> RANGE_KEYS = Set.of("min", "max", "space");
+    /** Maximum absolute coordinate of a local-space box corner, in blocks. */
+    private static final double LOCAL_BOUND = 64.0D;
 
     /** Reload listener exposing the server data pack rules; replaced atomically on every reload. */
     public static final Listener LISTENER = new Listener();
 
     /** Immutable rule table keyed by entity type registry id. */
     private static volatile Map<ResourceLocation, EntityRule> rules = Map.of();
+
+    /** Generic fallback weak-point region: the upper third of the entity's real bounding box. */
+    private static final HeadRange GENERIC_UPPER_THIRD =
+            new HeadRange(Space.AABB, 0.0D, 2.0D / 3.0D, 0.0D, 1.0D, 1.0D, 1.0D);
+
+    /** Immutable singleton list returned by {@link #displayRanges(Entity)} when no ranges exist. */
+    private static final List<HeadRange> GENERIC_UPPER_THIRD_RANGES = List.of(GENERIC_UPPER_THIRD);
 
     /** Cached reflective lookup of the public part name field per part class hierarchy. */
     private static final ClassValue<NameAccessor> NAME_ACCESSORS = new ClassValue<NameAccessor>() {
@@ -97,9 +110,55 @@ public final class HeadshotRules {
         EntityRule rule = snapshot.get(registryId(target));
         AABB box = target.getBoundingBox();
         if (rule != null && !rule.headRanges().isEmpty()) {
-            return insideAnyRange(rule.headRanges(), box, hitPoint);
+            return insideAnyRange(rule.headRanges(), box, target, hitPoint);
         }
         return inGenericUpperThird(box, hitPoint);
+    }
+
+    // ------------------------------------------------------------------ client debug view
+
+    /**
+     * Read-only view of the boxes that decide headshots for {@code target}, used by the client
+     * hitbox debug overlay. The result mirrors {@link #isHeadshot(Entity, Vec3)} without
+     * evaluating a hit point and has no effect on classification:
+     * <ul>
+     *   <li>for a {@link PartEntity} the list is always empty, because parts are classified by
+     *       {@link #isWeakPointPart(PartEntity)} and never by {@code head_ranges};</li>
+     *   <li>for any other entity whose rule has a non-empty {@code head_ranges} list, the
+     *       configured ranges in their declared order and coordinate spaces;</li>
+     *   <li>otherwise a single generic normalized {@code aabb} range covering the upper third of
+     *       the real bounding box: {@code [0, 2/3, 0]} to {@code [1, 1, 1]}.</li>
+     * </ul>
+     * The returned list is immutable.
+     */
+    public static List<HeadRange> displayRanges(Entity target) {
+        if (target == null || target instanceof PartEntity<?>) return List.of();
+        Map<ResourceLocation, EntityRule> snapshot = rules;
+        EntityRule rule = snapshot.get(registryId(target));
+        if (rule != null && !rule.headRanges().isEmpty()) return rule.headRanges();
+        return GENERIC_UPPER_THIRD_RANGES;
+    }
+
+    /**
+     * Whether {@code target} is a non-part entity with an explicit, non-empty {@code head_ranges}
+     * configuration. The debug overlay uses this to draw the generic upper third only for living
+     * entities, plus non-living entities that carry configured ranges.
+     */
+    public static boolean hasConfiguredRanges(Entity target) {
+        if (target == null || target instanceof PartEntity<?>) return false;
+        EntityRule rule = rules.get(registryId(target));
+        return rule != null && !rule.headRanges().isEmpty();
+    }
+
+    /**
+     * Public read-only classification of a multipart part for the client debug overlay: true when
+     * the part is a weak point by the built-in part heuristic or by the current datapack part
+     * selectors. Equivalent to the part branch of {@link #isHeadshot(Entity, Vec3)} and
+     * independent of any hit position.
+     */
+    public static boolean isWeakPointPart(PartEntity<?> part) {
+        if (part == null) return false;
+        return isPartWeakPoint(part, Vec3.ZERO, rules);
     }
 
     private static boolean isPartWeakPoint(PartEntity<?> part, Vec3 hitPoint, Map<ResourceLocation, EntityRule> snapshot) {
@@ -148,13 +207,30 @@ public final class HeadshotRules {
         return lower.contains("head") || lower.contains("core");
     }
 
-    private static boolean insideAnyRange(List<HeadRange> ranges, AABB box, Vec3 hitPoint) {
-        if (box == null) return false;
-        double fx = fraction(hitPoint.x, box.minX, box.maxX);
-        double fy = fraction(hitPoint.y, box.minY, box.maxY);
-        double fz = fraction(hitPoint.z, box.minZ, box.maxZ);
-        if (Double.isNaN(fx) || Double.isNaN(fy) || Double.isNaN(fz)) return false;
+    private static boolean insideAnyRange(List<HeadRange> ranges, AABB box, Entity target, Vec3 hitPoint) {
+        double fx = Double.NaN;
+        double fy = Double.NaN;
+        double fz = Double.NaN;
+        boolean fractionsReady = false;
+        double[] local = null;
         for (HeadRange range : ranges) {
+            if (range.space() == Space.LOCAL) {
+                if (local == null) local = toLocal(target, hitPoint);
+                if (local[0] >= range.minX() && local[0] <= range.maxX()
+                        && local[1] >= range.minY() && local[1] <= range.maxY()
+                        && local[2] >= range.minZ() && local[2] <= range.maxZ()) {
+                    return true;
+                }
+                continue;
+            }
+            if (box == null) continue;
+            if (!fractionsReady) {
+                fractionsReady = true;
+                fx = fraction(hitPoint.x, box.minX, box.maxX);
+                fy = fraction(hitPoint.y, box.minY, box.maxY);
+                fz = fraction(hitPoint.z, box.minZ, box.maxZ);
+            }
+            if (Double.isNaN(fx) || Double.isNaN(fy) || Double.isNaN(fz)) continue;
             if (fx >= range.minX() && fx <= range.maxX()
                     && fy >= range.minY() && fy <= range.maxY()
                     && fz >= range.minZ() && fz <= range.maxZ()) {
@@ -162,6 +238,26 @@ public final class HeadshotRules {
             }
         }
         return false;
+    }
+
+    /**
+     * Converts a world-space hit point into the entity's local block frame: origin at
+     * {@code entity.position()} (feet center), +Y up, +Z along the body facing direction (yaw 0
+     * faces +Z) and +X to the body's side. The world offset is rotated around Y by the entity's
+     * yaw ({@code getYRot()}).
+     */
+    private static double[] toLocal(Entity target, Vec3 hitPoint) {
+        double dx = hitPoint.x - target.getX();
+        double dy = hitPoint.y - target.getY();
+        double dz = hitPoint.z - target.getZ();
+        double yaw = Math.toRadians(target.getYRot());
+        double cos = Math.cos(yaw);
+        double sin = Math.sin(yaw);
+        return new double[] {
+            dx * cos + dz * sin,
+            dy,
+            -dx * sin + dz * cos
+        };
     }
 
     /** Normalizes a world coordinate into [0, 1] along one axis of the entity's collision box. */
@@ -240,8 +336,25 @@ public final class HeadshotRules {
 
     // ------------------------------------------------------------------ datapack parsing
 
-    /** Immutable closed axis-aligned box in normalized bounding-box fractions (bounds inclusive). */
-    public record HeadRange(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) { }
+    /** Coordinate space of a {@link HeadRange}. */
+    public enum Space {
+        /** Normalized [0, 1] fractions of the entity's actual bounding box. */
+        AABB,
+        /** Block offsets relative to the entity's feet center, yaw-rotated so +Z is body forward. */
+        LOCAL
+    }
+
+    /**
+     * Immutable closed axis-aligned box (bounds inclusive). AABB ranges are normalized
+     * bounding-box fractions in [0, 1]; LOCAL ranges are block coordinates relative to the
+     * entity's position, with +Y up, +Z along the body facing direction and +X to the side.
+     */
+    public record HeadRange(Space space, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        /** Backward-compatible constructor for a normalized ({@link Space#AABB}) range. */
+        public HeadRange(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+            this(Space.AABB, minX, minY, minZ, maxX, maxY, maxZ);
+        }
+    }
 
     /** Merged selectors and ranges for one entity type; every list keeps deterministic order. */
     public record EntityRule(List<String> partNames, List<String> partClasses, List<Integer> partIndices,
@@ -322,17 +435,28 @@ public final class HeadshotRules {
         if (!range.has("min") || !range.has("max")) {
             throw new IllegalArgumentException("head_ranges entry requires both 'min' and 'max'");
         }
-        double[] min = parseVector(range.get("min"), "head_ranges[].min");
-        double[] max = parseVector(range.get("max"), "head_ranges[].max");
+        Space space = range.has("space") ? parseSpace(range.get("space")) : Space.AABB;
+        double[] min = parseVector(range.get("min"), "head_ranges[].min", space);
+        double[] max = parseVector(range.get("max"), "head_ranges[].max", space);
         for (int axis = 0; axis < 3; axis++) {
             if (min[axis] > max[axis]) {
                 throw new IllegalArgumentException("head_ranges min must be <= max on every axis");
             }
         }
-        return new HeadRange(min[0], min[1], min[2], max[0], max[1], max[2]);
+        return new HeadRange(space, min[0], min[1], min[2], max[0], max[1], max[2]);
     }
 
-    private static double[] parseVector(JsonElement element, String label) {
+    private static Space parseSpace(JsonElement element) {
+        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+            throw new IllegalArgumentException("'space' must be a string: \"aabb\" or \"local\"");
+        }
+        String text = element.getAsString();
+        if ("aabb".equals(text)) return Space.AABB;
+        if ("local".equals(text)) return Space.LOCAL;
+        throw new IllegalArgumentException("'space' must be \"aabb\" or \"local\"");
+    }
+
+    private static double[] parseVector(JsonElement element, String label, Space space) {
         if (element == null || !element.isJsonArray()) {
             throw new IllegalArgumentException(label + " must be an array of 3 numbers");
         }
@@ -351,7 +475,13 @@ public final class HeadshotRules {
                 throw new IllegalArgumentException(label + " contains an unreadable number");
             }
             if (!Double.isFinite(value)) throw new IllegalArgumentException(label + " must contain finite numbers");
-            if (value < 0.0D || value > 1.0D) throw new IllegalArgumentException(label + " values must be within [0, 1]");
+            if (space == Space.LOCAL) {
+                if (Math.abs(value) > LOCAL_BOUND) {
+                    throw new IllegalArgumentException(label + " local values must be within [-64, 64]");
+                }
+            } else if (value < 0.0D || value > 1.0D) {
+                throw new IllegalArgumentException(label + " values must be within [0, 1]");
+            }
             vector[axis] = value;
         }
         return vector;

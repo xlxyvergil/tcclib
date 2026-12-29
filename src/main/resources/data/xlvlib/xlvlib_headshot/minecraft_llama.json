@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:llama",
+  "head_ranges": [
+    {
+      "space": "local",
+      "min": [-0.25, 1.40, 0.30],
+      "max": [0.25, 1.85, 0.75]
+    }
+  ]
+}

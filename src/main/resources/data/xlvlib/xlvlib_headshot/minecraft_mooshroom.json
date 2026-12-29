@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:mooshroom",
+  "head_ranges": [
+    {
+      "space": "local",
+      "min": [-0.30, 1.00, 0.45],
+      "max": [0.30, 1.40, 0.90]
+    }
+  ]
+}

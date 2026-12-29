@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:panda",
+  "head_ranges": [
+    {
+      "space": "local",
+      "min": [-0.30, 0.75, 0.40],
+      "max": [0.30, 1.25, 0.95]
+    }
+  ]
+}

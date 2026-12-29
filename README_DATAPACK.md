@@ -105,21 +105,35 @@ This is a server data pack listener: every reload (including `/reload`) reads al
 | `parts.names` | 可选字符串数组。与受击部件的名称忽略大小写完全相等时命中；部件名称取自部件类继承链上声明的公有实例 String 字段 `name` 或 `partName`（`null` 视为无名称）。 / Optional string array. Matches when a value equals the part's name ignoring case; the name is read from the public instance String field `name` or `partName` declared on the part class hierarchy (`null` means no name). |
 | `parts.classes` | 可选字符串数组。部件类的完整类名，匹配该类本身及任意父类（因此可写抽象基类以覆盖全部子类）。 / Optional string array of full class names; matches the part class or any superclass (so naming an abstract base covers all subclasses). |
 | `parts.indices` | 可选非负整数数组。以下标访问父实体的 `getParts()` 数组，仅当该下标的元素正是本次受击部件时命中。 / Optional array of non-negative integers indexing the parent entity's `getParts()` array; matches only when that element is the hit part itself. |
-| `head_ranges` | 可选数组，仅对非部件实体生效。每项是只含 `min`、`max` 的对象，各为恰好 3 个 `[0,1]` 内的有限数字，且逐轴 `min <= max`。命中点按目标 `getBoundingBox()` 的真实碰撞箱换算为 x/y/z 比例（越界坐标截断到 `[0,1]`），落在任一范围盒内（各轴 `min <= 比例 <= max`）即爆头。 / Optional array, only effective for non-part entities. Each entry is an object with only `min` and `max`, each an array of exactly three finite numbers within `[0,1]` and `min <= max` per axis. The hit point is converted to x/y/z fractions of the target's real `getBoundingBox()` collision box (out-of-range coordinates are clamped to `[0,1]`); it is a headshot when it lies inside any range box (`min <= fraction <= max` on every axis). |
+| `head_ranges` | 可选数组，仅对非部件实体生效。每项是含 `min`、`max` 和可选 `space` 的对象；`min`、`max` 各为恰好 3 个有限数字，且逐轴 `min <= max`，允许范围取决于 `space`。命中点落在任一范围盒内（各轴 `min <= 坐标 <= max`）即爆头。 / Optional array, only effective for non-part entities. Each entry is an object with `min`, `max` and optional `space`; `min` and `max` are arrays of exactly three finite numbers with `min <= max` per axis, and the allowed range depends on `space`. It is a headshot when the hit lies inside any range box (`min <= coordinate <= max` on every axis). |
+| `head_ranges[].space` | 可选字符串，默认 `"aabb"`，只允许 `"aabb"` 或 `"local"`。`"aabb"`：`min`/`max` 为 `[0,1]` 内的归一化比例，按目标 `getBoundingBox()` 的真实碰撞箱换算 x/y/z 比例（越界坐标截断到 `[0,1]`）。`"local"`：`min`/`max` 为相对于实体 `position()`（脚底中心）的局部方块坐标，各分量在 `[-64,64]` 内，+Y 向上、+Z 为实体身体朝向、+X 为侧向；判定时先求命中点相对脚底的偏移 `dx/dy/dz`，再按实体偏航角 `getYRot()` 绕 Y 轴旋转：`lx = dx*cos(yaw) + dz*sin(yaw)`、`ly = dy`、`lz = -dx*sin(yaw) + dz*cos(yaw)`，其中 `yaw = toRadians(getYRot())`，身体正前方的命中点得到局部 `+Z`。`"local"` 盒不按碰撞箱归一化，也不受碰撞箱范围限制；`head_ranges` 整体对 `PartEntity` 不生效。 / Optional string, default `"aabb"`; only `"aabb"` or `"local"` is accepted. `"aabb"`: `min`/`max` are normalized fractions within `[0,1]`, obtained as x/y/z fractions of the target's real `getBoundingBox()` collision box (out-of-range coordinates are clamped to `[0,1]`). `"local"`: `min`/`max` are local block coordinates relative to the entity's `position()` (feet center), each component within `[-64,64]`, with +Y up, +Z along the body facing direction and +X to the side; the hit offset `dx/dy/dz` from the feet is rotated around Y by the entity's yaw `getYRot()`: `lx = dx*cos(yaw) + dz*sin(yaw)`, `ly = dy`, `lz = -dx*sin(yaw) + dz*cos(yaw)` where `yaw = toRadians(getYRot())`, so a hit straight in front of the body maps to local `+Z`. `"local"` boxes are not normalized to or clamped by the collision box; `head_ranges` as a whole do not apply to `PartEntity`. |
 
-根对象只允许 `entity`、`parts`、`head_ranges`；`parts` 只允许 `names`、`classes`、`indices`；范围对象只允许 `min`、`max`。未知字段、类型错误、负数或非整数下标、非有限数值、长度不是 3 的向量、超出 `[0,1]` 的坐标以及 `min > max` 都会使整个文件无效并被跳过（记录一条警告），其余文件照常生效。针对同一实体的多个有效文件会合并：部件选择器与范围取并集，按文件资源位置排序后依次合并。同一资源路径可被更高优先级资源包覆盖，遵循数据包常规覆盖规则；不同路径则合并。
+根对象只允许 `entity`、`parts`、`head_ranges`；`parts` 只允许 `names`、`classes`、`indices`；范围对象只允许 `min`、`max`、`space`。未知字段、类型错误、负数或非整数下标、非有限数值、长度不是 3 的向量、`aabb` 坐标超出 `[0,1]`、`local` 坐标绝对值超过 `64`、`space` 不是 `"aabb"`/`"local"` 字符串以及 `min > max` 都会使整个文件无效并被跳过（记录一条警告），其余文件照常生效。针对同一实体的多个有效文件会合并：部件选择器与范围取并集，按文件资源位置排序后依次合并。同一资源路径可被更高优先级资源包覆盖，遵循数据包常规覆盖规则；不同路径则合并。
 
-The root object allows only `entity`, `parts` and `head_ranges`; `parts` allows only `names`, `classes` and `indices`; a range object allows only `min` and `max`. Unknown fields, wrong types, negative or non-integer indices, non-finite numbers, vectors not of length three, coordinates outside `[0,1]`, or `min > max` invalidate and skip the whole file with one warning while other files still apply. Multiple valid files for the same entity are merged as a union of their part selectors and ranges in resource-location order. The same resource path can be overridden by a higher-priority resource pack as usual; different paths merge.
+The root object allows only `entity`, `parts` and `head_ranges`; `parts` allows only `names`, `classes` and `indices`; a range object allows only `min`, `max` and `space`. Unknown fields, wrong types, negative or non-integer indices, non-finite numbers, vectors not of length three, `aabb` coordinates outside `[0,1]`, `local` coordinates with absolute value above `64`, a `space` that is not the string `"aabb"`/`"local"`, or `min > max` invalidate and skip the whole file with one warning while other files still apply. Multiple valid files for the same entity are merged as a union of their part selectors and ranges in resource-location order. The same resource path can be overridden by a higher-priority resource pack as usual; different paths merge.
 
 判定顺序（服务端；弓弩的命中点为由箭矢 tick 线段与目标包围箱裁切出的真实入射点，TaCZ 枪械子弹的命中点为 TACZ 返回的子弹命中位置）/ Evaluation order (server side; for bows the hit point is the real entry point clipped from the arrow's tick segment against the target's bounding box, while TaCZ gun bullets use the bullet hit position returned by TaCZ):
 
 1. 受击目标是多方块部件（`PartEntity`）时，仅以下两种方式可判为爆头/弱点：内置启发式——从部件类继承链提取的部件名称或部件类简单名包含 `head` 或 `core`（忽略大小写）；或针对该部件父实体类型配置的 `parts` 选择器命中。查找规则时先取 `getParent()` 返回的父实体注册 ID，父实体不可用时回退到部件自身的 `getType()`；部件自身注册了独立实体类型时也可直接按该类型配置规则。两者都不匹配的部分（例如身体、翅膀、尾巴）一律不是爆头，不会回退到通用顶部判定。`head_ranges` 对部件不生效。
-2. 受击目标不是部件时：若该实体类型存在任一有效规则且其 `head_ranges` 非空，则只按范围盒判定；未命中任何范围盒就不是爆头（规则覆盖通用规则）。若规则只有 `parts` 选择器或 `head_ranges` 为空数组，则继续使用通用规则。
+2. 受击目标不是部件时：若该实体类型存在任一有效规则且其 `head_ranges` 非空，则只按范围盒判定，每个范围盒按自身的 `space` 检查：`aabb` 盒把命中点按真实碰撞箱换算为截断到 `[0,1]` 的比例；`local` 盒把命中点相对实体脚底 `position()` 的偏移按 `getYRot()` 绕 Y 轴旋转到局部坐标（+Z 为身体朝向）后与方块坐标范围比较。未命中任何范围盒就不是爆头（规则覆盖通用规则）。若规则只有 `parts` 选择器或 `head_ranges` 为空数组，则继续使用通用规则。
 3. 其余情况使用通用规则：命中目标真实碰撞箱的上部 1/3 即 `命中点y - 碰撞箱minY >= 碰撞箱高度 × 2/3`。旧版的视线高度带（`eyeHeight ± 0.25`）已移除。
 
 1. When the hit target is a multipart `PartEntity`, only two things can mark it as a headshot/weak point: the built-in heuristic (the part name extracted from the part class hierarchy, or the part class simple name, contains `head` or `core`, case-insensitive); or a matching `parts` selector configured for the part's parent entity type. Rules are looked up by the registry ID of the parent returned by `getParent()`, falling back to the part's own `getType()` when no parent is available; a part that is itself registered as a distinct entity type can also be configured directly under that type. Parts that match neither (body, wings, tail, ...) are never headshots and never fall through to the generic upper-third rule. `head_ranges` do not apply to parts.
-2. When the hit target is not a part: if any valid rule for that entity type provides a non-empty `head_ranges`, only the range boxes decide; missing all of them means no headshot (the rule overrides the generic rule). A rule with only `parts` selectors or an empty `head_ranges` array keeps the generic rule.
+2. When the hit target is not a part: if any valid rule for that entity type provides a non-empty `head_ranges`, only the range boxes decide, each checked in its own `space`: an `aabb` box converts the hit into clamped `[0,1]` fractions of the real collision box, while a `local` box rotates the hit offset from the entity's feet `position()` around Y by `getYRot()` into local coordinates (+Z is body forward) before comparing with the block bounds. Missing all of them means no headshot (the rule overrides the generic rule). A rule with only `parts` selectors or an empty `head_ranges` array keeps the generic rule.
 3. Everything else uses the generic rule: the upper third of the target's real collision box, `hitY - box.minY >= box.height × 2/3`. The old eye-height band (`eyeHeight ± 0.25`) is gone.
+
+### 调试可视化（F3+B） / Debug visualization (F3+B)
+
+客户端开启原版 F3+B 调试碰撞箱（`shouldRenderHitBoxes()` 为 true）且未开启精简调试信息（`showOnlyReducedInfo()` 为 false）时，XLVLib 在可见实体的原版白色碰撞箱之外再绘制一组黄色 RGBA `(1, 1, 0, 1)` 线框，标出当前生效的爆头/弱点区域；只画线框边、不填充面，原版碰撞箱渲染保持不变。实体不可见（`isInvisible()`）时不绘制。
+
+When the vanilla F3+B hitbox debug overlay is enabled on the client (`shouldRenderHitBoxes()` is true) and reduced debug info is off (`showOnlyReducedInfo()` is false), XLVLib draws an additional set of yellow RGBA `(1, 1, 0, 1)` wireframes beyond the vanilla white hitboxes of visible entities to mark the active headshot/weak-point regions; only box edges are drawn, no faces are filled, and vanilla hitbox rendering is left untouched. Invisible entities (`isInvisible()`) are skipped.
+
+- **`aabb` 范围盒 / `aabb` ranges**：把 `min`/`max` 比例换算到目标真实 `getBoundingBox()` 的对应坐标（通用兜底为 `min = [0, 2/3, 0]`、`max = [1, 1, 1]`，即真实碰撞箱上部 1/3 的黄色盒）。 / Fractions `min`/`max` are mapped onto the target's real `getBoundingBox()` (the generic fallback is `min = [0, 2/3, 0]`, `max = [1, 1, 1]`, i.e. a yellow box over the upper third of the real collision box).
+- **`local` 范围盒 / `local` ranges**：以实体脚底 `position()` 为原点的局部方块坐标盒，按 `getYRot()` 绕 Y 轴随身体朝向旋转（与判定用的 `toLocal` 互为逆变换，局部 `+Z` 始终为身体前方），因此盒子贴合实际头部。 / Feet-relative block boxes rotated around Y by `getYRot()` with the body facing direction (the inverse of the `toLocal` used for classification, so local `+Z` always means the front of the body); the boxes follow the actual head.
+- **多方块部件 / Multipart parts**：只有 `isWeakPointPart` 判定为弱点的部件（内置 `head`/`core` 名称启发式或数据包 `parts.names`/`parts.classes`/`parts.indices` 命中）才绘制该部件自身的碰撞箱；身体、翅膀、尾巴等非弱点部件不绘制，也不回退到通用上部 1/3。 / Only parts classified as weak points by `isWeakPointPart` (built-in `head`/`core` name heuristic or datapack `parts.names`/`parts.classes`/`parts.indices` selectors) draw their own bounding box; non-weak-point parts such as body, wings or tail draw nothing and never fall back to the generic upper third.
+- **绘制范围 / What is drawn**：非部件实体若配置了非空 `head_ranges`，逐个绘制全部配置盒（`aabb` 与 `local` 可混用）；没有配置范围盒的生物（`LivingEntity`）绘制通用上部 1/3；没有配置范围盒的非生物（物品、弹射物等）不绘制。 / A non-part entity with a non-empty configured `head_ranges` list draws every configured box (`aabb` and `local` may be mixed); living entities (`LivingEntity`) without configured ranges draw the generic upper third; non-living entities without configured ranges (items, projectiles, ...) draw nothing.
+
+叠加层读取的规则表与判定相同（当前进程已加载的规则，随 `/reload` 整体替换）：单人/局域网主机中客户端与服务端同进程，直接反映服务端的内置与数据包规则；远程多人服务器的数据包规则不会自动同步到客户端，未加载规则时按空规则表回退显示（生物为通用上部 1/3，部件仅保留内置名称/类启发式）。 / The overlay reads the same rule table as classification (the rules loaded in the current process, atomically replaced on every `/reload`): in single-player or on a LAN host the client shares the server process and therefore shows the server's built-in and datapack rules directly; datapack rules on a remote multiplayer server are not synced to the client automatically, so with no loaded rules the overlay falls back as if the table were empty (generic upper third for living entities, built-in name/class heuristic only for parts).
 
 ### 示例 / Examples
 
@@ -137,18 +151,36 @@ The root object allows only `entity`, `parts` and `head_ranges`; `parts` allows 
 
   The shipped rule intentionally names only the concrete head class instead of the abstract base `twilightforest.entity.boss.HydraPart`, because other parts also extend that base and would all become weak points. Users who want a looser rule can configure the base class themselves in their own data pack, or use `indices` to pick elements of the parent's part array.
 
-- 自定义范围盒 / Custom range boxes（蜘蛛头部 / spider head）：
+- 内置原版生物规则 / Built-in vanilla mob rules：库为原版生物内置了以下规则，每种实体一个文件 `data/xlvlib/xlvlib_headshot/minecraft_<实体>.json`，两个游戏版本的字节一致。 / The library ships the following built-in rules for vanilla mobs, one file per entity under `data/xlvlib/xlvlib_headshot/minecraft_<entity>.json`, byte-identical across both game versions.
+  - **全身弱点 / Whole-body weak points**：`head_ranges` 为 `{"min": [0, 0, 0], "max": [1, 1, 1]}`，省略 `space`（默认 `"aabb"`），真实碰撞箱内任意命中点都算爆头。覆盖 `slime`、`shulker`、`ghast`、`guardian`、`elder_guardian`、`cod`、`salmon`、`tropical_fish`、`pufferfish`、`silverfish`、`vex`、`endermite`、`cave_spider`、`pig`、`chicken`、`rabbit`、`cat`、`ocelot`、`wolf`、`fox`、`parrot`、`bat`、`bee`、`allay`、`axolotl`、`frog`、`tadpole`、`dolphin`、`squid`、`glow_squid`，共 30 种：所列整体弱点生物，以及基础碰撞箱宽 < 1 且高 < 1 的被动/中立生物。 / `head_ranges` is `{"min": [0, 0, 0], "max": [1, 1, 1]}` with `space` omitted (default `"aabb"`), so any hit inside the real collision box counts. Covers the 30 entities listed: the listed whole-body mobs plus passive/neutral mobs whose base collision box has width < 1 and height < 1.
+  - **前向头部局部盒 / Front-located local head boxes**：`"space": "local"`，头部盒放在实体实际头部位置，而不是通用上部 1/3。以牛为例： / `"space": "local"` places the head box at the entity's actual head instead of the generic upper third. For example, the cow:
 
 ```json
 {
-  "entity": "minecraft:spider",
+  "entity": "minecraft:cow",
   "head_ranges": [
-    { "min": [0.25, 0.6667, 0.25], "max": [0.75, 1.0, 0.75] }
+    { "space": "local", "min": [-0.30, 1.00, 0.45], "max": [0.30, 1.40, 0.90] }
   ]
 }
 ```
 
-  命中点先减去蜘蛛碰撞箱的最小角并除以碰撞箱各轴长度，得到 `[0,1]` 比例；只有比例落在上述盒子内才算爆头，规则存在时顶部 1/3 通用规则不再兜底。 / The hit point is normalized into the spider's collision box; only fractions inside the box count as a headshot, and the generic upper-third fallback no longer applies while the rule exists.
+  覆盖 `cow`、`mooshroom`、`sheep`、`goat`、`horse`、`donkey`、`mule`、`skeleton_horse`、`zombie_horse`、`camel`、`llama`、`trader_llama`、`villager`、`wandering_trader`、`piglin`、`zombified_piglin`、`enderman`、`iron_golem`、`snow_golem`、`polar_bear`、`panda`、`turtle`、`strider`、`sniffer`、`spider`、`ravager`、`hoglin`，共 27 种。盒坐标以实体脚底为原点、+Z 为身体朝向、+X 为侧向，并随 `getYRot()` 旋转，因此生物转向时头部盒始终跟随实际头部；规则存在时通用上部 1/3 不再兜底。 / Covers the 27 entities listed. Box coordinates are relative to the entity's feet with +Z along the body facing direction and +X to the side, rotated by `getYRot()`, so the head box follows the actual head as the mob turns; the generic upper-third fallback does not apply while this rule exists.
+  - **多方块部件 / Multipart parts**：`minecraft_ender_dragon.json`（`parts.names: ["head"]`）与 `twilightforest_hydra.json`（`parts.classes: ["twilightforest.entity.boss.HydraHead"]`）保持不变；部件仍只按部件启发式与 `parts` 选择器判定，`head_ranges`（含 `local` 盒）对部件不生效。 / The ender dragon and hydra part rules are unchanged; parts are still classified only by the part heuristic and `parts` selectors, and `head_ranges` (including `local` boxes) do not apply to parts.
+
+- 自定义归一化范围盒 / Custom normalized range box（`example:custom_mob`）：
+
+```json
+{
+  "entity": "example:custom_mob",
+  "head_ranges": [
+    { "space": "aabb", "min": [0.25, 0.6667, 0.25], "max": [0.75, 1.0, 0.75] }
+  ]
+}
+```
+
+  命中点先减去该实体碰撞箱的最小角并除以碰撞箱各轴长度，得到 `[0,1]` 比例（越界截断）；只有比例落在上述盒子内才算爆头，规则存在时顶部 1/3 通用规则不再兜底。`"space": "aabb"` 是默认值，可以省略。 / The hit point is normalized into the entity's collision box as `[0,1]` fractions (clamped); only fractions inside the box count as a headshot, and the generic upper-third fallback no longer applies while the rule exists. `"space": "aabb"` is the default and may be omitted.
+
+- 自定义局部范围盒 / Custom local range box：在自定义实体的 `head_ranges` 中写 `"space": "local"` 与相对脚底的 `min`/`max` 方块坐标，即可把弱点放在模型的实际部位；命中偏移会按实体偏航角旋转，+Z 始终表示身体前方。 / Write `"space": "local"` with feet-relative block `min`/`max` in a custom entity's `head_ranges` to place weak points on the model's actual part; the hit offset is rotated by the entity's yaw so +Z always means the front of the body.
 
 ## 裂罅池 / Riven pools
 
