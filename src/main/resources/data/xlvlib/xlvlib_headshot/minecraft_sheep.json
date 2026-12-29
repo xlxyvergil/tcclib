@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:sheep",
+  "head_ranges": [
+    {
+      "space": "local",
+      "min": [-0.25, 1.00, 0.35],
+      "max": [0.25, 1.30, 0.90]
+    }
+  ]
+}

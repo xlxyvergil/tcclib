@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:enderman",
+  "head_ranges": [
+    {
+      "space": "local",
+      "min": [-0.25, 2.40, -0.25],
+      "max": [0.25, 2.90, 0.25]
+    }
+  ]
+}

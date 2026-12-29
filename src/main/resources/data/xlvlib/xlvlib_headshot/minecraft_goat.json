@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:goat",
+  "head_ranges": [
+    {
+      "space": "local",
+      "min": [-0.28, 0.90, 0.35],
+      "max": [0.28, 1.30, 0.90]
+    }
+  ]
+}

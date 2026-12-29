@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:snow_golem",
+  "head_ranges": [
+    {
+      "space": "local",
+      "min": [-0.30, 1.40, -0.30],
+      "max": [0.30, 1.90, 0.30]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entity": "minecraft:cave_spider",
+  "head_ranges": [
+    {
+      "min": [0, 0, 0],
+      "max": [1, 1, 1]
+    }
+  ]
+}
