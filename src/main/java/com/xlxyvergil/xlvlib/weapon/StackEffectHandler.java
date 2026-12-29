@@ -23,10 +23,15 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
  * 通用 JSON 驱动的可叠层药水效果：内容模组只需注册 MobEffect 与属性模板，
  * 并在任意武器改装件 JSON 顶层写 {@code xlvlib_stack_effects} 数组即可。
  *
- * <p>每条：{@code trigger}(melee_kill / owner_kill / melee_hurt / owner_hurt)、
+ * <p>每条：{@code trigger}(melee_kill / owner_kill / melee_hurt / owner_hurt /
+ * on_headshot / on_gun_kill / on_headshot_kill)、
  * {@code effect}、{@code duration_seconds}、{@code max_stacks}、
  * {@code per_rank}[每级每层 amplifier 单位数]，可选 {@code hidden}。
  * amplifier = 单位数 × 层数 − 1，层数由当前效果 amplifier 反推后 +1 并封顶。</p>
+ *
+ * <p>枪械触发（on_headshot / on_gun_kill / on_headshot_kill）由可选 TaCZ 接入的
+ * {@code TaczWeaponModItem} 桥按安装项分派到 {@link #applyCard(ServerPlayer, ItemStack, String)}，
+ * 每个安装项只扫描自身卡牌堆，不会重复遍历整把武器；其余触发由本类事件订阅处理。</p>
  */
 @EventBusSubscriber(modid = "xlvlib")
 public final class StackEffectHandler {
@@ -51,19 +56,29 @@ public final class StackEffectHandler {
     private static void apply(ServerPlayer player, String trigger) {
         ItemStack weapon = player.getMainHandItem();
         for (InstalledWeaponMod installed : WeaponMods.readInstalled(weapon)) {
-            ItemStack card = installed.stack();
-            ResourceLocation variant = WeaponModNbt.readVariantId(card);
-            if (variant == null) continue;
-            JsonObject raw = ItemVariantDatapackSource.findRawJson(variant);
-            if (raw == null || !raw.has("xlvlib_stack_effects") || !raw.get("xlvlib_stack_effects").isJsonArray()) continue;
-            FusionData fusion = FusionData.from(card);
-            int rank = fusion.level();
-            if (rank < 0 || rank > fusion.maxLevel()) continue;
-            for (JsonElement entry : raw.getAsJsonArray("xlvlib_stack_effects")) {
-                if (entry == null || !entry.isJsonObject()) continue;
-                JsonObject spec = entry.getAsJsonObject();
-                if (trigger.equals(text(spec.get("trigger")))) applySpec(player, spec, rank, fusion.maxLevel());
-            }
+            applyCard(player, installed.stack(), trigger);
+        }
+    }
+
+    /**
+     * 对单个已安装卡牌堆施加匹配 {@code xlvlib_stack_effects} 的条目（仅服务端生效）。
+     * 枪械触发由 {@code TaczWeaponModItem} 的桥按安装项逐个调用，只扫描传入的这张卡牌；
+     * {@code apply} 复用本方法处理近战与持有者触发。
+     */
+    public static void applyCard(ServerPlayer player, ItemStack card, String trigger) {
+        if (player == null || player.level().isClientSide) return;
+        if (card == null || card.isEmpty() || trigger == null) return;
+        ResourceLocation variant = WeaponModNbt.readVariantId(card);
+        if (variant == null) return;
+        JsonObject raw = ItemVariantDatapackSource.findRawJson(variant);
+        if (raw == null || !raw.has("xlvlib_stack_effects") || !raw.get("xlvlib_stack_effects").isJsonArray()) return;
+        FusionData fusion = FusionData.from(card);
+        int rank = fusion.level();
+        if (rank < 0 || rank > fusion.maxLevel()) return;
+        for (JsonElement entry : raw.getAsJsonArray("xlvlib_stack_effects")) {
+            if (entry == null || !entry.isJsonObject()) continue;
+            JsonObject spec = entry.getAsJsonObject();
+            if (trigger.equals(text(spec.get("trigger")))) applySpec(player, spec, rank, fusion.maxLevel());
         }
     }
 
