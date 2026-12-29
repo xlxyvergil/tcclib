@@ -232,6 +232,8 @@ public class WeaponModItem extends Item {
                 || ctx.installed().stack().getItem() != this) {
             return;
         }
+        com.xlxyvergil.xlvlib.effect.TriggeredEffects.apply(ctx.attacker(), ctx.modStack(),
+                com.xlxyvergil.xlvlib.effect.TriggeredEffects.ON_OWNER_HURT);
         this.onHurt(ctx);
     }
 
@@ -242,7 +244,7 @@ public class WeaponModItem extends Item {
             return;
         }
         com.xlxyvergil.xlvlib.effect.TriggeredEffects.apply(ctx.attacker(), ctx.modStack(),
-                com.xlxyvergil.xlvlib.effect.TriggeredEffects.Type.ON_OWNER_KILL);
+                com.xlxyvergil.xlvlib.effect.TriggeredEffects.ON_OWNER_KILL);
         this.onLivingDeath(ctx);
     }
 

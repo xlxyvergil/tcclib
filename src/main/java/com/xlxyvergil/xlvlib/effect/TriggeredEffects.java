@@ -8,27 +8,89 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** Strict decoder for the synchronized variant data, shared by execution and tooltips. */
 public final class TriggeredEffects {
     public static final String KEY = "xlvlib_triggered_effects";
+
+    /** Built-in trigger types dispatched by the library itself. */
+    public static final String ON_OWNER_KILL = "on_owner_kill";
+    public static final String ON_OWNER_HURT = "on_owner_hurt";
+    public static final String ON_HEADSHOT = "on_headshot";
+    public static final String ON_HEADSHOT_KILL = "on_headshot_kill";
+    public static final String ON_GUN_KILL = "on_gun_kill";
+    public static final String ON_EQUIP = "on_equip";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(TriggeredEffects.class);
     private static final Set<String> DIAGNOSTICS = new HashSet<>();
     private static final int MAX_DIAGNOSTICS = 256;
+    private static final int MAX_TYPE_ID_LENGTH = 128;
+    private static final Pattern TYPE_ID = Pattern.compile("[a-z0-9_.-]+(:[a-z0-9_./-]+)?");
+    private static final ConcurrentHashMap<String, Component> TYPES = new ConcurrentHashMap<>();
+
+    static {
+        registerBuiltin(ON_OWNER_KILL, "xlvlib.triggered_effect.on_owner_kill");
+        registerBuiltin(ON_OWNER_HURT, "xlvlib.triggered_effect.on_owner_hurt");
+        registerBuiltin(ON_HEADSHOT, "xlvlib.triggered_effect.on_headshot");
+        registerBuiltin(ON_HEADSHOT_KILL, "xlvlib.triggered_effect.on_headshot_kill");
+        registerBuiltin(ON_GUN_KILL, "xlvlib.triggered_effect.on_gun_kill");
+        registerBuiltin(ON_EQUIP, "xlvlib.triggered_effect.on_equip");
+    }
+
     private TriggeredEffects() {}
 
     public enum Status { ABSENT, VALID, INVALID }
-    public enum Type { ON_HEADSHOT, ON_GUN_KILL, ON_OWNER_KILL }
-    public record Definition(ResourceLocation id, Type type, ResourceLocation effectId, MobEffect effect,
+    public record Definition(ResourceLocation id, String typeId, ResourceLocation effectId, MobEffect effect,
                              int baseLevel, int levelsPerRank, int durationSeconds) {}
     public record Parsed(Status status, List<Definition> definitions) {
         public Parsed { definitions = List.copyOf(definitions); }
+    }
+
+    /**
+     * Registers a trigger type id usable in JSON {@code type} fields. Built-in types are registered
+     * automatically. Thread-safe; repeating the same registration with an equal display name is a no-op,
+     * while a conflicting duplicate is rejected.
+     */
+    public static void registerType(String typeId, Component displayName) {
+        if (typeId == null || typeId.length() > MAX_TYPE_ID_LENGTH || !TYPE_ID.matcher(typeId).matches()) {
+            throw new IllegalArgumentException("invalid trigger type id: " + typeId);
+        }
+        if (displayName == null) {
+            throw new IllegalArgumentException("trigger display name required: " + typeId);
+        }
+        Component previous = TYPES.putIfAbsent(typeId, displayName);
+        if (previous != null && !previous.equals(displayName)) {
+            throw new IllegalStateException("trigger type already registered: " + typeId);
+        }
+    }
+
+    public static boolean isRegisteredType(String typeId) {
+        return typeId != null && TYPES.containsKey(typeId);
+    }
+
+    public static Set<String> registeredTypeIds() {
+        return Set.copyOf(TYPES.keySet());
+    }
+
+    public static Component typeDisplayName(String typeId) {
+        Component name = typeId == null ? null : TYPES.get(typeId);
+        return name != null ? name : Component.literal(String.valueOf(typeId));
+    }
+
+    private static void registerBuiltin(String typeId, String translationKey) {
+        TYPES.put(typeId, Component.translatable(translationKey));
     }
 
     public static Parsed resolve(ResourceLocation variantId) {
@@ -48,7 +110,7 @@ public final class TriggeredEffects {
             for (Spec spec : specs) {
                 MobEffect effect = resolver.apply(spec.effectId());
                 if (effect == null) throw new IllegalArgumentException("unknown effect " + spec.effectId() + " for " + spec.id());
-                definitions.add(new Definition(spec.id(), spec.type(), spec.effectId(), effect,
+                definitions.add(new Definition(spec.id(), spec.typeId(), spec.effectId(), effect,
                         spec.baseLevel(), spec.levelsPerRank(), spec.durationSeconds()));
             }
             return new Parsed(Status.VALID, definitions);
@@ -58,7 +120,7 @@ public final class TriggeredEffects {
         }
     }
 
-    record Spec(ResourceLocation id, Type type, ResourceLocation effectId,
+    record Spec(ResourceLocation id, String typeId, ResourceLocation effectId,
                 int baseLevel, int levelsPerRank, int durationSeconds) {}
 
     /** Decode structure before touching the game registry. */
@@ -72,12 +134,8 @@ public final class TriggeredEffects {
             fields(entry, Set.of("id", "type", "effect", "baseLevel", "levelsPerRank", "params"));
             ResourceLocation id = id(entry, "id");
             if (!ids.add(id)) throw new IllegalArgumentException("duplicate id " + id);
-            Type type = switch (string(entry, "type")) {
-                case "on_headshot" -> Type.ON_HEADSHOT;
-                case "on_gun_kill" -> Type.ON_GUN_KILL;
-                case "on_owner_kill" -> Type.ON_OWNER_KILL;
-                default -> throw new IllegalArgumentException("unknown type for " + id);
-            };
+            String typeId = string(entry, "type");
+            if (!TYPES.containsKey(typeId)) throw new IllegalArgumentException("unknown type " + typeId + " for " + id);
             ResourceLocation effectId = id(entry, "effect");
             int base = integer(entry, "baseLevel", 1, 128);
             int increment = integer(entry, "levelsPerRank", 0, 127);
@@ -86,26 +144,40 @@ public final class TriggeredEffects {
             JsonObject params = paramsValue.getAsJsonObject();
             fields(params, Set.of("durationSeconds"));
             int duration = integer(params, "durationSeconds", 1, Integer.MAX_VALUE / 20);
-            definitions.add(new Spec(id, type, effectId, base, increment, duration));
+            definitions.add(new Spec(id, typeId, effectId, base, increment, duration));
         }
         return List.copyOf(definitions);
     }
 
-    public static void apply(net.minecraft.world.entity.LivingEntity owner, net.minecraft.world.item.ItemStack stack, Type type) {
-        if (owner.level().isClientSide) return;
+    /** Applies every definition of the given trigger type from a card stack to the owner (server-side). */
+    public static void apply(LivingEntity owner, ItemStack stack, String typeId) {
+        if (owner == null || stack == null || stack.isEmpty() || typeId == null || owner.level().isClientSide) return;
         ResourceLocation variantId = com.xlxyvergil.xlvlib.weapon.WeaponModNbt.readVariantId(stack);
         if (variantId == null) return;
         List<Definition> definitions = resolve(variantId).definitions();
         if (definitions.isEmpty()) return;
         int rank = com.xlxyvergil.xlvlib.fusion.FusionData.from(stack).level();
         for (Definition definition : definitions) {
-            if (definition.type() == type) owner.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                    definition.effect(), definition.durationSeconds() * 20, displayLevel(definition, rank) - 1, false, false, true));
+            if (!definition.typeId().equals(typeId)) continue;
+            applyEffect(owner, definition.effectId(), displayLevel(definition, rank) - 1, durationTicks(definition));
         }
+    }
+
+    /** Applies one already-resolved effect (for snapshots that carry their own level/duration). */
+    public static void applyEffect(LivingEntity owner, ResourceLocation effectId, int amplifier, int durationTicks) {
+        if (owner == null || owner.level().isClientSide || effectId == null || durationTicks <= 0) return;
+        if (!BuiltInRegistries.MOB_EFFECT.containsKey(effectId)) return;
+        MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(effectId);
+        if (effect == null) return;
+        owner.addEffect(new MobEffectInstance(effect, durationTicks, Math.max(0, amplifier), false, false, true));
     }
 
     public static int displayLevel(Definition definition, int rank) {
         return (int) Math.min(128L, (long) definition.baseLevel() + (long) Math.max(0, rank) * definition.levelsPerRank());
+    }
+
+    public static int durationTicks(Definition definition) {
+        return definition.durationSeconds() * 20;
     }
 
     private static void fields(JsonObject object, Set<String> allowed) {

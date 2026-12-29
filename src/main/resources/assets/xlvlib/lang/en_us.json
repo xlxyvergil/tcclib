@@ -227,5 +227,11 @@
   "tooltip.xlvlib.restricted_gun_types.line2": "%s",
   "tooltip.xlvlib.restricted_melee.line1": "§7Restricted:",
   "tooltip.xlvlib.restricted_melee.line2": "Melee weapons",
-  "tooltip.xlvlib.riven.rolls": "§8Cycles: %s"
+  "tooltip.xlvlib.riven.rolls": "§8Cycles: %s",
+  "xlvlib.triggered_effect.on_owner_kill": "Owner kill",
+  "xlvlib.triggered_effect.on_owner_hurt": "Owner damage",
+  "xlvlib.triggered_effect.on_headshot": "Headshot",
+  "xlvlib.triggered_effect.on_headshot_kill": "Headshot Kill",
+  "xlvlib.triggered_effect.on_gun_kill": "Gun kill",
+  "xlvlib.triggered_effect.on_equip": "Equip"
 }

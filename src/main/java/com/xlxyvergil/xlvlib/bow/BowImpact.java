@@ -2,6 +2,7 @@ package com.xlxyvergil.xlvlib.bow;
 
 import java.util.ArrayDeque;
 import com.xlxyvergil.fusedcritcore.event.CritParametersEvent;
+import com.xlxyvergil.xlvlib.effect.TriggeredEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -74,6 +75,14 @@ public final class BowImpact {
         if (success && c != null && c.arrow() == arrow && c.target() == target && c.snapshot() != null) {
             LivingEntity shooter = arrow.getOwner() instanceof LivingEntity living
                     && living.getUUID().equals(c.snapshot().shooter()) ? living : null;
+            // Generic bow hit / headshot trigger dispatch: every-hit types fire on any successful hit,
+            // headshot-only types fire only when the engine's headshot test matched.
+            if (shooter != null && !shooter.level().isClientSide) {
+                for (BowContracts.TriggeredEffect effect : c.snapshot().triggeredEffects()) {
+                    if (effect.headshotOnly() && !c.hit().headshot()) continue;
+                    TriggeredEffects.applyEffect(shooter, effect.effectId(), effect.amplifier(), effect.durationTicks());
+                }
+            }
             BowEngine.notifyHit(c.snapshot(), c.hit(), shooter);
         }
     }
