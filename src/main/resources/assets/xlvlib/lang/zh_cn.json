@@ -208,7 +208,6 @@
   "xlvlib.tooltip.mod_slot": "§7槽位：§f%s",
   "xlvlib.tooltip.modding_invalid": "§c元数据缺失或非法",
   "xlvlib.tooltip.polarity_empty": "§7极性：§8未设置",
-  "xlvlib.tooltip.unequip_first": "§c请先卸下改装件",
   "tooltip.minecraft.rarity.common": "§7稀有度：§9常见",
   "tooltip.minecraft.rarity.epic": "§7稀有度：§f传说",
   "tooltip.minecraft.rarity.rare": "§7稀有度：§6稀有",

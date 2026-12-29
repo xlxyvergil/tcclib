@@ -208,7 +208,6 @@
   "xlvlib.tooltip.mod_slot": "§7Slot: §f%s",
   "xlvlib.tooltip.modding_invalid": "§cMetadata missing or invalid",
   "xlvlib.tooltip.polarity_empty": "§7Polarity: §8Not set",
-  "xlvlib.tooltip.unequip_first": "§cUnequip the installed mod first",
   "tooltip.minecraft.rarity.common": "§7Rarity: §9Common",
   "tooltip.minecraft.rarity.epic": "§7Rarity: §fLegendary",
   "tooltip.minecraft.rarity.rare": "§7Rarity: §6Rare",
