@@ -197,7 +197,8 @@ jar {
                 "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
                 // 1.21.1 的 NeoForge 仍靠 MANIFEST 属性发现 mixin 配置：缺这一行，
                 // resources 里的 xlvlib.mixins.json 会被打进 jar 但永远不会被加载（运行期静默失效）。
-                "MixinConfigs"            : "META-INF/xlvlib.mixins.json"
+                // 第二个配置为可选 TaCZ 兼容：未安装 tacz 时由 XlvlibTaczMixinPlugin 跳过其中全部 mixin。
+                "MixinConfigs"            : "META-INF/xlvlib.mixins.json,META-INF/xlvlib.tacz.mixins.json"
         ])
     }
 }

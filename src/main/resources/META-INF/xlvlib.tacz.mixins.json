@@ -1,0 +1,11 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.xlxyvergil.xlvlib.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "xlvlib.refmap.json",
+  "plugin": "com.xlxyvergil.xlvlib.mixin.XlvlibTaczMixinPlugin",
+  "mixins": [ "TaczEntityUtilMixin" ],
+  "client": [],
+  "injectors": { "defaultRequire": 1 }
+}

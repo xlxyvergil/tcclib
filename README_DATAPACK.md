@@ -81,9 +81,9 @@ General events (`on_owner_kill`, `on_owner_hurt`, `on_equip`, `on_headshot`, `on
 
 ## 爆头与弱点规则 / Headshot and weak-point rules
 
-位置 / Location: `data/<namespace>/xlvlib_headshot/<path>.json`。这是服务端数据包监听器：每次数据包重载（包括 `/reload`）都会读取全部命名空间的全部文件，并用全部有效文件整体替换规则表；语法或字段有误的文件会被跳过并记录一条警告，不影响其他文件。规则只影响携带 XLVLib 弓弩快照的箭矢命中结算（爆头伤害加成、爆头暴击回调与仅爆头触发的效果）。
+位置 / Location: `data/<namespace>/xlvlib_headshot/<path>.json`。这是服务端数据包监听器：每次数据包重载（包括 `/reload`）都会读取全部命名空间的全部文件，并用全部有效文件整体替换规则表；语法或字段有误的文件会被跳过并记录一条警告，不影响其他文件。这些规则用于携带 XLVLib 弓弩快照的箭矢命中结算（爆头伤害加成、爆头暴击回调与仅爆头触发的效果）；安装 TaCZ 时，TaCZ 枪械子弹在服务端也使用同一套规则判定爆头，影响 TaCZ 的爆头事件标记（`EntityHurtByGunEvent.Pre`/`Post`、`EntityKillByGunEvent`）与爆头伤害倍率，在此期间 TACZ 自带的 `HeadShotAABB` 配置不再决定爆头判定。未安装 TaCZ 时，该可选兼容 Mixin 及其配置会被跳过，不加载任何 TaCZ 类，也不影响数据包规则的其余用途。
 
-This is a server data pack listener: every reload (including `/reload`) reads all files from all namespaces and replaces the whole rule table with the valid files. A file with invalid syntax or fields is skipped with one warning and never affects other files. The rules only affect hit settlement for arrows carrying an XLVLib bow snapshot (headshot damage bonus, headshot crit callback and headshot-only triggered effects).
+This is a server data pack listener: every reload (including `/reload`) reads all files from all namespaces and replaces the whole rule table with the valid files. A file with invalid syntax or fields is skipped with one warning and never affects other files. The rules classify hits for arrows carrying an XLVLib bow snapshot (headshot damage bonus, headshot crit callback and headshot-only triggered effects). When TaCZ is installed, TaCZ gun bullets on the server are also classified with the same rules, which drives TaCZ's headshot event flags (`EntityHurtByGunEvent.Pre`/`Post`, `EntityKillByGunEvent`) and headshot damage multiplier; while this compatibility applies, TaCZ's built-in `HeadShotAABB` config no longer decides headshot classification. When TaCZ is absent, the optional compatibility mixin and its config are skipped, no TaCZ class is loaded, and nothing else in this datapack reference changes.
 
 ```json
 {
@@ -111,7 +111,7 @@ This is a server data pack listener: every reload (including `/reload`) reads al
 
 The root object allows only `entity`, `parts` and `head_ranges`; `parts` allows only `names`, `classes` and `indices`; a range object allows only `min` and `max`. Unknown fields, wrong types, negative or non-integer indices, non-finite numbers, vectors not of length three, coordinates outside `[0,1]`, or `min > max` invalidate and skip the whole file with one warning while other files still apply. Multiple valid files for the same entity are merged as a union of their part selectors and ranges in resource-location order. The same resource path can be overridden by a higher-priority resource pack as usual; different paths merge.
 
-判定顺序（服务端，命中点为由箭矢 tick 线段与目标包围箱裁切出的真实入射点）/ Evaluation order (server side, on the real entry point clipped from the arrow's tick segment against the target's bounding box):
+判定顺序（服务端；弓弩的命中点为由箭矢 tick 线段与目标包围箱裁切出的真实入射点，TaCZ 枪械子弹的命中点为 TACZ 返回的子弹命中位置）/ Evaluation order (server side; for bows the hit point is the real entry point clipped from the arrow's tick segment against the target's bounding box, while TaCZ gun bullets use the bullet hit position returned by TaCZ):
 
 1. 受击目标是多方块部件（`PartEntity`）时，仅以下两种方式可判为爆头/弱点：内置启发式——从部件类继承链提取的部件名称或部件类简单名包含 `head` 或 `core`（忽略大小写）；或针对该部件父实体类型配置的 `parts` 选择器命中。查找规则时先取 `getParent()` 返回的父实体注册 ID，父实体不可用时回退到部件自身的 `getType()`；部件自身注册了独立实体类型时也可直接按该类型配置规则。两者都不匹配的部分（例如身体、翅膀、尾巴）一律不是爆头，不会回退到通用顶部判定。`head_ranges` 对部件不生效。
 2. 受击目标不是部件时：若该实体类型存在任一有效规则且其 `head_ranges` 非空，则只按范围盒判定；未命中任何范围盒就不是爆头（规则覆盖通用规则）。若规则只有 `parts` 选择器或 `head_ranges` 为空数组，则继续使用通用规则。
