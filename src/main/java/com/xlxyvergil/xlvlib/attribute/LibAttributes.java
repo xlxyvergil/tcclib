@@ -28,6 +28,15 @@ public final class LibAttributes {
     public static final DeferredHolder<Attribute, Attribute> OVERHEAL = ATTRIBUTES.register("overheal",
             () -> new RangedAttribute("attribute.name.xlvlib.overheal", 0.0D, 0.0D, 10.0D).setSyncable(true));
 
+    public static final DeferredHolder<Attribute, Attribute> BOW_DRAW_SPEED = ATTRIBUTES.register("bow_draw_speed",
+            () -> new RangedAttribute("attribute.name.xlvlib.bow_draw_speed", 1.0D, 0.05D, 21.0D).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> BOW_PROJECTILE_SPEED = ATTRIBUTES.register("bow_projectile_speed",
+            () -> new RangedAttribute("attribute.name.xlvlib.bow_projectile_speed", 1.0D, 0.0D, 21.0D).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> BOW_PIERCE = ATTRIBUTES.register("bow_pierce",
+            () -> new RangedAttribute("attribute.name.xlvlib.bow_pierce", 0.0D, 0.0D, 127.0D).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> BOW_HEADSHOT_DAMAGE = ATTRIBUTES.register("bow_headshot_damage",
+            () -> new RangedAttribute("attribute.name.xlvlib.bow_headshot_damage", 0.0D, 0.0D, 100.0D).setSyncable(true));
+
     private LibAttributes() {}
 
     /** 由主类在构造器里调用，把 DeferredRegister 挂到 mod 事件总线。 */
@@ -49,6 +58,10 @@ public final class LibAttributes {
         event.getTypes().forEach(type -> {
             event.add(type, LIFE_STEAL);
             event.add(type, OVERHEAL);
+            event.add(type, BOW_DRAW_SPEED);
+            event.add(type, BOW_PROJECTILE_SPEED);
+            event.add(type, BOW_PIERCE);
+            event.add(type, BOW_HEADSHOT_DAMAGE);
         });
     }
 }
