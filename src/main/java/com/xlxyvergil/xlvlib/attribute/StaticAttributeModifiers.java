@@ -27,13 +27,15 @@ public final class StaticAttributeModifiers {
     public static final String FIELD = "xlvlib_attribute_modifiers";
     public enum Status { ABSENT, VALID, INVALID }
     public enum Operation { ADD_VALUE, ADD_MULTIPLIED_BASE, ADD_MULTIPLIED_TOTAL }
-    public enum Scaling { FLAT, FUSION_RANK }
+    public enum Scaling { FLAT, FUSION_RANK, PER_RANK }
     /** 显示颜色白名单（GENERIC_STATIC_PLAN §2.2），宿主侧再映射到具体样式。 */
     public enum Color { GOLD, WHITE, GRAY, BLUE, AQUA, LIGHT_PURPLE, DARK_PURPLE }
     /** 可选 tooltip 呈现元数据：format/color 走白名单、scale 有限且 >0、absolute/hidden 布尔。 */
     public record Display(@Nullable String format, double scale, @Nullable Color color, boolean absolute, boolean hidden) { }
     public record Declaration(ResourceLocation id, String key, ResourceLocation attributeId,
-                              Operation operation, double base, Scaling scaling, @Nullable Display display) { }
+                              Operation operation, double base, Scaling scaling, List<Double> perRank, @Nullable Display display) {
+        public Declaration { perRank = List.copyOf(perRank); }
+    }
     public record Resolved(Declaration declaration, double amount) { }
     public record Result(Status status, List<Resolved> modifiers, @Nullable String error) {
         public Result { modifiers = List.copyOf(modifiers); }
@@ -53,7 +55,7 @@ public final class StaticAttributeModifiers {
     };
     // GENERIC_STATIC_PLAN §3 — 条目 7 字段（6 必需 + 可选 "display"）；display 对象只允许
     //   DISPLAY_FIELDS，format/color 走白名单、scale 有限且 >0、absolute/hidden 布尔、未知键 INVALID。
-    private static final Set<String> FIELDS = Set.of("id", "key", "attribute", "operation", "base", "scaling", "display");
+    private static final Set<String> FIELDS = Set.of("id", "key", "attribute", "operation", "base", "scaling", "display", "per_rank");
     private static final Set<String> DISPLAY_FIELDS = Set.of("format", "scale", "color", "absolute", "hidden");
     private static final Set<String> FORMATS = Set.of("%.0f%%", "%.1f");
     private StaticAttributeModifiers() { }
@@ -67,9 +69,17 @@ public final class StaticAttributeModifiers {
         if (parsed.status() == Status.ABSENT) return new Result(Status.ABSENT, List.of(), null);
         List<Resolved> values = new ArrayList<>();
         for (Declaration declaration : parsed.declarations()) {
-            if (declaration.scaling() == Scaling.FUSION_RANK && fusion == null)
-                return invalid(variantId, "fusion_rank requires fusion data");
-            double amount = declaration.scaling() == Scaling.FLAT ? declaration.base() : fusion.getActualValue(declaration.base());
+            if (declaration.scaling() != Scaling.FLAT && fusion == null)
+                return invalid(variantId, "scaling requires fusion data");
+            double amount;
+            if (declaration.scaling() == Scaling.PER_RANK) {
+                if (fusion.level() < 0 || fusion.level() > fusion.maxLevel()
+                        || declaration.perRank().size() != (long) fusion.maxLevel() + 1)
+                    return invalid(variantId, "per_rank does not match fusion level or maxLevel");
+                amount = declaration.perRank().get(fusion.level());
+            } else {
+                amount = declaration.scaling() == Scaling.FLAT ? declaration.base() : fusion.getActualValue(declaration.base());
+            }
             if (!Double.isFinite(amount)) return invalid(variantId, "non-finite resolved amount for " + declaration.key());
             values.add(new Resolved(declaration, amount));
         }
@@ -139,13 +149,29 @@ public final class StaticAttributeModifiers {
                 Scaling scaling = switch (string(obj, "scaling")) {
                     case "flat" -> Scaling.FLAT;
                     case "fusion_rank" -> Scaling.FUSION_RANK;
+                    case "per_rank" -> Scaling.PER_RANK;
                     default -> throw new IllegalArgumentException("entry " + i + " invalid scaling");
                 };
-                JsonElement baseElement = obj.get("base");
-                if (!baseElement.isJsonPrimitive() || !baseElement.getAsJsonPrimitive().isNumber()) throw new IllegalArgumentException("entry " + i + " base must be a number");
-                double base = baseElement.getAsDouble();
-                if (!Double.isFinite(base)) throw new IllegalArgumentException("entry " + i + " base must be finite");
-                declarations.add(new Declaration(id, key, attr, operation, base, scaling, parseDisplay(obj, i)));
+                double base = 0;
+                List<Double> perRank = new ArrayList<>();
+                if (scaling == Scaling.PER_RANK) {
+                    if (obj.has("base") || !obj.has("per_rank") || !obj.get("per_rank").isJsonArray())
+                        throw new IllegalArgumentException("entry " + i + " requires per_rank array and no base");
+                    JsonArray ranks = obj.getAsJsonArray("per_rank");
+                    if (ranks.isEmpty()) throw new IllegalArgumentException("entry " + i + " empty per_rank");
+                    for (JsonElement value : ranks) {
+                        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber() || !Double.isFinite(value.getAsDouble()))
+                            throw new IllegalArgumentException("entry " + i + " per_rank must contain finite numbers");
+                        perRank.add(value.getAsDouble());
+                    }
+                } else {
+                    if (obj.has("per_rank")) throw new IllegalArgumentException("entry " + i + " unexpected per_rank");
+                    JsonElement baseElement = obj.get("base");
+                    if (baseElement == null || !baseElement.isJsonPrimitive() || !baseElement.getAsJsonPrimitive().isNumber()) throw new IllegalArgumentException("entry " + i + " base must be a number");
+                    base = baseElement.getAsDouble();
+                    if (!Double.isFinite(base)) throw new IllegalArgumentException("entry " + i + " base must be finite");
+                }
+                declarations.add(new Declaration(id, key, attr, operation, base, scaling, perRank, parseDisplay(obj, i)));
             }
             return new Parsed(Status.VALID, List.copyOf(declarations), null);
         } catch (IllegalArgumentException | IllegalStateException ex) {

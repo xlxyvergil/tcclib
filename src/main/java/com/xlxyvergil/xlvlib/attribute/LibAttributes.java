@@ -37,6 +37,11 @@ public final class LibAttributes {
     public static final DeferredHolder<Attribute, Attribute> BOW_HEADSHOT_DAMAGE = ATTRIBUTES.register("bow_headshot_damage",
             () -> new RangedAttribute("attribute.name.xlvlib.bow_headshot_damage", 0.0D, 0.0D, 100.0D).setSyncable(true));
 
+    public static final DeferredHolder<Attribute, Attribute> INITIAL_COMBO = ATTRIBUTES.register("initial_combo",
+            () -> new RangedAttribute("attribute.name.xlvlib.initial_combo", 0.0D, 0.0D, Double.MAX_VALUE).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> COMBO_DURATION = ATTRIBUTES.register("combo_duration",
+            () -> new RangedAttribute("attribute.name.xlvlib.combo_duration", 2.0D, 0.0D, Double.MAX_VALUE).setSyncable(true));
+
     private LibAttributes() {}
 
     /** 由主类在构造器里调用，把 DeferredRegister 挂到 mod 事件总线。 */
@@ -55,6 +60,8 @@ public final class LibAttributes {
      * {@link DeferredHolder} 本身就是 {@code Holder}，直接传，不要再 {@code .get()}。</p>
      */
     public static void injectIntoEntities(EntityAttributeModificationEvent event) {
+        event.add(net.minecraft.world.entity.EntityType.PLAYER, INITIAL_COMBO);
+        event.add(net.minecraft.world.entity.EntityType.PLAYER, COMBO_DURATION);
         event.getTypes().forEach(type -> {
             event.add(type, LIFE_STEAL);
             event.add(type, OVERHEAL);

@@ -62,6 +62,7 @@ public class Xlvlib {
         // mod bus（IEventBus）：模组生命周期事件与 DeferredRegister 的注册挂载点。
         // game bus（NeoForge.EVENT_BUS）：游戏运行期事件；@SubscribeEvent 方法所在对象需先注册。
         LibAttributes.register(modEventBus);
+        com.xlxyvergil.xlvlib.combo.ComboStorage.register(modEventBus);
         // 本库属性要注入所有实体类型，否则狼/僵尸/骷髅当攻击者时读属性会抛 Can't find attribute
         modEventBus.addListener(LibAttributes::injectIntoEntities);
 
