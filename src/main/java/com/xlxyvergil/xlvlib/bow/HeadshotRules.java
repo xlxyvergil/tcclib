@@ -54,6 +54,19 @@ import net.minecraftforge.fml.common.Mod;
  *   <li>Otherwise the generic rule applies: the upper third of the entity's collision box is a
  *       weak point ({@code hitY - box.minY >= box.height * 2/3}).</li>
  * </ol>
+ *
+ * <p><b>Server classification vs. client debug view.</b> The authoritative table for gameplay is
+ * the local {@code rules} map: the server loads it from the built-in files plus any enabled data
+ * packs and atomically replaces it on every reload. {@link #isHeadshot(Entity, Vec3)} reads only
+ * that local table. A remote client cannot read the server's data packs, so the server also sends
+ * a canonical snapshot of its effective table to each player on join and on {@code /reload}:
+ * {@link #exportRawForSync()} builds the payload, {@link #applySyncedRules(Map)} validates and
+ * stores it. That snapshot lives separately in {@code syncedRules} and is consulted only by the
+ * client debug view methods ({@link #displayRanges(Entity)}, {@link #hasConfiguredRanges(Entity)},
+ * {@link #isWeakPointPart(PartEntity)}): when a snapshot is present, including a valid empty
+ * table, it takes precedence over the local table for drawing, while
+ * {@link #clearSyncedRules()} removes it on disconnect so the debug view falls back to the local
+ * table until a new snapshot arrives. The synced snapshot never influences classification.
  */
 @Mod.EventBusSubscriber(modid = "xlvlib")
 public final class HeadshotRules {
@@ -66,11 +79,22 @@ public final class HeadshotRules {
     /** Maximum absolute coordinate of a local-space box corner, in blocks. */
     private static final double LOCAL_BOUND = 64.0D;
 
+    /** Compact Gson writer for canonical sync JSON; identical output on server and client. */
+    private static final Gson SYNC_GSON = new Gson();
+
     /** Reload listener exposing the server data pack rules; replaced atomically on every reload. */
     public static final Listener LISTENER = new Listener();
 
-    /** Immutable rule table keyed by entity type registry id. */
+    /** Immutable local rule table keyed by entity type registry id; the only table used for classification. */
     private static volatile Map<ResourceLocation, EntityRule> rules = Map.of();
+
+    /**
+     * Immutable snapshot of the server's effective rule table received over the network, consulted
+     * only by the client debug view. {@code null} means no server snapshot is present and the debug
+     * view falls back to {@link #rules}; a non-null map (including an empty one) is authoritative
+     * for the debug view. Never read by {@link #isHeadshot(Entity, Vec3)}.
+     */
+    private static volatile Map<ResourceLocation, EntityRule> syncedRules = null;
 
     /** Generic fallback weak-point region: the upper third of the entity's real bounding box. */
     private static final HeadRange GENERIC_UPPER_THIRD =
@@ -99,7 +123,8 @@ public final class HeadshotRules {
     /**
      * Classifies an arrow hit on the server. {@code hitPoint} is the reconstructed world-space entry
      * point; the bounding box used for range normalization is always the target's real collision
-     * box, never the inflated box used to clip the projectile segment.
+     * box, never the inflated box used to clip the projectile segment. Classification always uses
+     * the server's local rule table; the synced client debug snapshot is never consulted here.
      */
     public static boolean isHeadshot(Entity target, Vec3 hitPoint) {
         if (target == null || hitPoint == null) return false;
@@ -120,7 +145,8 @@ public final class HeadshotRules {
     /**
      * Read-only view of the boxes that decide headshots for {@code target}, used by the client
      * hitbox debug overlay. The result mirrors {@link #isHeadshot(Entity, Vec3)} without
-     * evaluating a hit point and has no effect on classification:
+     * evaluating a hit point and has no effect on classification. The rule table is the synced
+     * server snapshot when one is present, otherwise the local rule table:
      * <ul>
      *   <li>for a {@link PartEntity} the list is always empty, because parts are classified by
      *       {@link #isWeakPointPart(PartEntity)} and never by {@code head_ranges};</li>
@@ -133,7 +159,7 @@ public final class HeadshotRules {
      */
     public static List<HeadRange> displayRanges(Entity target) {
         if (target == null || target instanceof PartEntity<?>) return List.of();
-        Map<ResourceLocation, EntityRule> snapshot = rules;
+        Map<ResourceLocation, EntityRule> snapshot = debugSnapshot();
         EntityRule rule = snapshot.get(registryId(target));
         if (rule != null && !rule.headRanges().isEmpty()) return rule.headRanges();
         return GENERIC_UPPER_THIRD_RANGES;
@@ -142,23 +168,31 @@ public final class HeadshotRules {
     /**
      * Whether {@code target} is a non-part entity with an explicit, non-empty {@code head_ranges}
      * configuration. The debug overlay uses this to draw the generic upper third only for living
-     * entities, plus non-living entities that carry configured ranges.
+     * entities, plus non-living entities that carry configured ranges. Reads the synced server
+     * snapshot when one is present, otherwise the local rule table.
      */
     public static boolean hasConfiguredRanges(Entity target) {
         if (target == null || target instanceof PartEntity<?>) return false;
-        EntityRule rule = rules.get(registryId(target));
+        EntityRule rule = debugSnapshot().get(registryId(target));
         return rule != null && !rule.headRanges().isEmpty();
     }
 
     /**
      * Public read-only classification of a multipart part for the client debug overlay: true when
      * the part is a weak point by the built-in part heuristic or by the current datapack part
-     * selectors. Equivalent to the part branch of {@link #isHeadshot(Entity, Vec3)} and
+     * selectors of the debug snapshot (the synced server snapshot when present, otherwise the
+     * local rule table). Equivalent to the part branch of {@link #isHeadshot(Entity, Vec3)} and
      * independent of any hit position.
      */
     public static boolean isWeakPointPart(PartEntity<?> part) {
         if (part == null) return false;
-        return isPartWeakPoint(part, Vec3.ZERO, rules);
+        return isPartWeakPoint(part, Vec3.ZERO, debugSnapshot());
+    }
+
+    /** Rule table for the client debug view: synced server snapshot when present, else local rules. */
+    private static Map<ResourceLocation, EntityRule> debugSnapshot() {
+        Map<ResourceLocation, EntityRule> synced = syncedRules;
+        return synced != null ? synced : rules;
     }
 
     private static boolean isPartWeakPoint(PartEntity<?> part, Vec3 hitPoint, Map<ResourceLocation, EntityRule> snapshot) {
@@ -574,6 +608,133 @@ public final class HeadshotRules {
             }
         }
         rules = Collections.unmodifiableMap(next);
+    }
+
+    // ------------------------------------------------------------------ debug snapshot sync
+
+    /**
+     * Deterministic snapshot of the currently loaded local rule table as entity id to canonical
+     * JSON text, sorted by entity id. The result is meant for the server to client debug overlay
+     * sync and is not used for classification. Every produced object round-trips through the
+     * strict {@link #parse(JsonElement)}: {@code entity} is always present, {@code parts} carries
+     * only the non-empty selector arrays that exist, and each {@code head_ranges} entry states
+     * its {@code space} ({@code aabb} or {@code local}) explicitly together with {@code min} and
+     * {@code max}. The returned map is an unmodifiable ordered copy; later changes to the local
+     * table do not affect it.
+     */
+    public static Map<ResourceLocation, String> exportRawForSync() {
+        Map<ResourceLocation, EntityRule> snapshot = rules;
+        Map<ResourceLocation, String> raw = new LinkedHashMap<>();
+        for (Map.Entry<ResourceLocation, EntityRule> entry : new TreeMap<>(snapshot).entrySet()) {
+            raw.put(entry.getKey(), canonicalRuleJson(entry.getKey(), entry.getValue()));
+        }
+        return Collections.unmodifiableMap(raw);
+    }
+
+    /**
+     * Validates every entry of a received server snapshot with the strict {@link #parse(JsonElement)}
+     * and only then atomically replaces the stored debug snapshot. Any null map, null key or value,
+     * blank or malformed JSON, entity id mismatch, or parse failure rejects the whole snapshot with
+     * a single warning and leaves the previously stored snapshot untouched. A valid empty map is
+     * stored as an authoritative empty snapshot, distinct from the "no snapshot" state, so the
+     * debug view shows the server's empty table instead of falling back to local rules.
+     */
+    public static void applySyncedRules(Map<ResourceLocation, String> rawById) {
+        if (rawById == null) {
+            Xlvlib.LOGGER.warn("xlvlib: 忽略无效的爆头/弱点规则同步快照：快照为 null，保留原有调试快照");
+            return;
+        }
+        if (rawById.isEmpty()) {
+            syncedRules = Map.of();
+            return;
+        }
+        TreeMap<ResourceLocation, EntityRule> sorted = new TreeMap<>();
+        for (Map.Entry<ResourceLocation, String> entry : rawById.entrySet()) {
+            ResourceLocation id = entry.getKey();
+            String raw = entry.getValue();
+            if (id == null || raw == null || raw.isBlank()) {
+                Xlvlib.LOGGER.warn("xlvlib: 忽略无效的爆头/弱点规则同步快照：条目 id 或 JSON 文本为空（共 {} 条），保留原有调试快照",
+                        rawById.size());
+                return;
+            }
+            ParsedRule parsed;
+            try {
+                JsonElement element = SYNC_GSON.fromJson(raw, JsonElement.class);
+                parsed = parse(element);
+            } catch (RuntimeException | StackOverflowError ex) {
+                String reason = ex.getMessage();
+                Xlvlib.LOGGER.warn("xlvlib: 忽略无效的爆头/弱点规则同步快照：条目 {} 解析失败：{}，保留原有调试快照", id,
+                        reason == null || reason.isEmpty() ? ex.toString() : reason);
+                return;
+            }
+            if (!id.equals(parsed.entity())) {
+                Xlvlib.LOGGER.warn("xlvlib: 忽略无效的爆头/弱点规则同步快照：条目 {} 的 entity 为 {}，与键不一致，保留原有调试快照",
+                        id, parsed.entity());
+                return;
+            }
+            sorted.put(id, parsed.rule());
+        }
+        Map<ResourceLocation, EntityRule> next = new LinkedHashMap<>(sorted);
+        syncedRules = Collections.unmodifiableMap(next);
+        Xlvlib.LOGGER.debug("xlvlib: 已应用服务端爆头/弱点规则调试快照 {} 条", next.size());
+    }
+
+    /** Drops the synced server snapshot on disconnect; the debug view falls back to local rules. */
+    public static void clearSyncedRules() {
+        syncedRules = null;
+    }
+
+    /** Whether a server snapshot is currently stored for the client debug view. */
+    public static boolean hasSyncedRules() {
+        return syncedRules != null;
+    }
+
+    /** Builds the canonical sync JSON for one rule; field order and number formatting are stable. */
+    private static String canonicalRuleJson(ResourceLocation entityId, EntityRule rule) {
+        JsonObject root = new JsonObject();
+        root.addProperty("entity", entityId.toString());
+        boolean hasNames = !rule.partNames().isEmpty();
+        boolean hasClasses = !rule.partClasses().isEmpty();
+        boolean hasIndices = !rule.partIndices().isEmpty();
+        if (hasNames || hasClasses || hasIndices) {
+            JsonObject parts = new JsonObject();
+            if (hasNames) {
+                JsonArray names = new JsonArray();
+                for (String name : rule.partNames()) names.add(name);
+                parts.add("names", names);
+            }
+            if (hasClasses) {
+                JsonArray classes = new JsonArray();
+                for (String className : rule.partClasses()) classes.add(className);
+                parts.add("classes", classes);
+            }
+            if (hasIndices) {
+                JsonArray indices = new JsonArray();
+                for (int index : rule.partIndices()) indices.add(index);
+                parts.add("indices", indices);
+            }
+            root.add("parts", parts);
+        }
+        if (!rule.headRanges().isEmpty()) {
+            JsonArray ranges = new JsonArray();
+            for (HeadRange range : rule.headRanges()) {
+                JsonObject box = new JsonObject();
+                box.addProperty("space", range.space() == Space.LOCAL ? "local" : "aabb");
+                JsonArray min = new JsonArray();
+                min.add(range.minX());
+                min.add(range.minY());
+                min.add(range.minZ());
+                JsonArray max = new JsonArray();
+                max.add(range.maxX());
+                max.add(range.maxY());
+                max.add(range.maxZ());
+                box.add("min", min);
+                box.add("max", max);
+                ranges.add(box);
+            }
+            root.add("head_ranges", ranges);
+        }
+        return SYNC_GSON.toJson(root);
     }
 
     /** Server data pack listener for {@code data/<namespace>/xlvlib_headshot/<path>.json}. */

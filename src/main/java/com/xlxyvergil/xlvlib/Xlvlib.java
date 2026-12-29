@@ -5,6 +5,7 @@ import com.xlxyvergil.xlvlib.attribute.LibAttributes;
 import com.xlxyvergil.xlvlib.config.LibConfig;
 import com.xlxyvergil.xlvlib.modding.ModdingInstallValidator;
 import com.xlxyvergil.xlvlib.modding.net.ModdingNet;
+import com.xlxyvergil.xlvlib.net.HeadshotRuleSyncHandler;
 import com.xlxyvergil.xlvlib.net.LibNet;
 import com.xlxyvergil.xlvlib.net.LibNetSync;
 import com.xlxyvergil.xlvlib.net.VariantSyncHandler;
@@ -107,6 +108,8 @@ public class Xlvlib {
         // 变体定义同步（D6/D7）：登录与 /reload 时把服务端整张变体表（id → 原始 JSON）下发给玩家。
         // 客户端定义不再靠资源重载读取（客户端资源管理器读不到 data/），只走这条通道。
         MinecraftForge.EVENT_BUS.addListener(VariantSyncHandler::onDatapackSync);
+        // 爆头/弱点规则表同步：同一时机把服务端生效规则表发给玩家，仅用于客户端 F3+B 调试叠加层。
+        MinecraftForge.EVENT_BUS.addListener(HeadshotRuleSyncHandler::onDatapackSync);
 
         // 通用普通物品变体定义数据包加载：AddReloadListenerEvent 必须挂 game bus
         MinecraftForge.EVENT_BUS.addListener(ItemVariantDatapackSource::onAddReloadListener);
