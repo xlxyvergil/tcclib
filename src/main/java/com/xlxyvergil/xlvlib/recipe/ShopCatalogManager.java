@@ -2,6 +2,7 @@ package com.xlxyvergil.xlvlib.recipe;
 
 import com.xlxyvergil.xlvlib.recipe.ShopEntryRecipe;
 import com.xlxyvergil.xlvlib.registry.LibContent;
+import com.xlxyvergil.xlvlib.registry.LibRarities;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
@@ -23,8 +24,9 @@ import java.util.function.Supplier;
  * {@code data/xlcc/recipes/shop/*.json} 读取，并随原版配方同步到客户端，
  * 所以界面、服务端结算、JEI 三处读的是同一份数据。</p>
  *
- * <p>排序：<b>价格升序，同价按道具 id（注册名的 path，即 modid 之后那段）字典序</b>，
- * 再完全相同按配方 id 兜底。数据包里不需要也不存在手写的排序号。</p>
+ * <p>排序：<b>稀有度固定顺序（common → uncommon → rare → epic → rift_legacy → rift → 未知）</b>，
+ * 同稀有度按价格升序，同价按道具 id（注册名的 path，即 modid 之后那段）字典序，再完全相同按配方 id 兜底。
+ * 数据包里不需要也不存在手写的排序号。</p>
  *
  * <p>用 path 而不是完整注册名，是因为同 modid 的物品前缀一样，只比 path 才符合直觉；
  * 跨 modid 混排时也只按道具名比较。</p>
@@ -37,6 +39,10 @@ public final class ShopCatalogManager {
      * 同价时按道具 id 的 path 排序；path 相同（理论上不会）再用配方 id 兜底，保证稳定。
      */
     private static final Comparator<ShopEntryRecipe> ORDER = (a, b) -> {
+        int byRarity = Integer.compare(LibRarities.orderOf(a.stack()), LibRarities.orderOf(b.stack()));
+        if (byRarity != 0) {
+            return byRarity;
+        }
         int byPrice = Integer.compare(a.price(), b.price());
         if (byPrice != 0) {
             return byPrice;

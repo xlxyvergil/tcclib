@@ -11,7 +11,10 @@ import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
+import com.xlxyvergil.xlvlib.variant.plain.ItemVariantDefinition;
+import com.xlxyvergil.xlvlib.weapon.api.WeaponModItem;
 
 /**
  * 本库提供的自定义稀有度，以及稀有度「整行渲染」能力。
@@ -237,6 +240,62 @@ public final class LibRarities {
             return;
         }
         REGISTRY.put(id, new Entry(entry.rarity(), existingLangKey));
+    }
+
+    // ------------------------------------------------------------ 固定排序与字体颜色
+
+    /** 固定稀有度排序：common 0 → uncommon 1 → rare 2 → epic 3 → rift_legacy 4 → rift 5；未知排最后。 */
+    public static int order(@Nullable ResourceLocation id) {
+        if (COMMON_ID.equals(id)) return 0;
+        if (UNCOMMON_ID.equals(id)) return 1;
+        if (RARE_ID.equals(id)) return 2;
+        if (EPIC_ID.equals(id)) return 3;
+        if (RIFT_LEGACY_ID.equals(id)) return 4;
+        if (RIFT_ID.equals(id)) return 5;
+        return Integer.MAX_VALUE;
+    }
+
+    /** 稀有度对应的字体颜色（与 tooltip 稀有度整行一致）：常见蓝、罕见青、稀有金、传说白、裂罅紫、星辉青。 */
+    public static ChatFormatting color(@Nullable ResourceLocation id) {
+        if (COMMON_ID.equals(id)) return ChatFormatting.BLUE;
+        if (UNCOMMON_ID.equals(id)) return ChatFormatting.AQUA;
+        if (RARE_ID.equals(id)) return ChatFormatting.GOLD;
+        if (EPIC_ID.equals(id)) return ChatFormatting.WHITE;
+        if (RIFT_ID.equals(id)) return ChatFormatting.LIGHT_PURPLE;
+        if (RIFT_LEGACY_ID.equals(id)) return ChatFormatting.AQUA;
+        return ChatFormatting.WHITE;
+    }
+
+    /** 给组件应用稀有度颜色（返回副本，不修改入参）。 */
+    public static Component colorize(Component text, @Nullable ResourceLocation id) {
+        return text.copy().withStyle(color(id));
+    }
+
+    /** 取物品栈的稀有度 id：变体物品优先读定义上的 rarity；否则按物品当前 Rarity 反查已登记表。 */
+    @Nullable
+    public static ResourceLocation rarityIdOf(ItemStack stack) {
+        ItemVariantDefinition definition = WeaponModItem.definitionOf(stack);
+        if (definition != null && definition.rarityId() != null && isDeclared(definition.rarityId())) {
+            return definition.rarityId();
+        }
+        Rarity rarity = stack.getItem().getRarity(stack);
+        if (rarity == null) {
+            return null;
+        }
+        for (ResourceLocation id : declaredIds()) {
+            if (get(id) == rarity) {
+                return id;
+            }
+        }
+        return null;
+    }
+
+    public static int orderOf(ItemStack stack) {
+        return order(rarityIdOf(stack));
+    }
+
+    public static ChatFormatting colorOf(ItemStack stack) {
+        return color(rarityIdOf(stack));
     }
 
     /** 登记项。runtime 为 null 表示「只登记了行文本、没有 Rarity 实例」。 */
