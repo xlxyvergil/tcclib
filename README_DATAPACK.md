@@ -79,6 +79,77 @@ Omit the whole field if unused. When present, each entry must have all listed fi
 
 General events (`on_owner_kill`, `on_owner_hurt`, `on_equip`, `on_headshot`, `on_headshot_kill`, `on_gun_kill`) are built into XLVLib and dispatched by the library, so datapacks can use them directly. For content-mod exclusive events, call `TriggeredEffects.registerType(String typeId, Component displayName)` during mod construction (same display name is idempotent; a conflicting duplicate throws), then call `TriggeredEffects.apply(LivingEntity owner, ItemStack modStack, String typeId)` from the mod's own event entry with the real installed card stack. An unregistered JSON `type` invalidates the entire array. Bow/crossbow hit and headshot are exclusive content-mod trigger categories: after registering a type, call `BowEngine.registerHitTriggerType(typeId)` for every successful hit or `BowEngine.registerHeadshotTriggerType(typeId)` for headshot-only (a type belongs to one category). At shot time the bow engine snapshots the final effect, level and duration of matching definitions from the firing weapon's installed cards, persists them in the arrow NBT, and the library applies them to the actual shooter on a successful server-side hit or confirmed headshot respectively; content mods write no hit/headshot trigger logic themselves.
 
+## 爆头与弱点规则 / Headshot and weak-point rules
+
+位置 / Location: `data/<namespace>/xlvlib_headshot/<path>.json`。这是服务端数据包监听器：每次数据包重载（包括 `/reload`）都会读取全部命名空间的全部文件，并用全部有效文件整体替换规则表；语法或字段有误的文件会被跳过并记录一条警告，不影响其他文件。规则只影响携带 XLVLib 弓弩快照的箭矢命中结算（爆头伤害加成、爆头暴击回调与仅爆头触发的效果）。
+
+This is a server data pack listener: every reload (including `/reload`) reads all files from all namespaces and replaces the whole rule table with the valid files. A file with invalid syntax or fields is skipped with one warning and never affects other files. The rules only affect hit settlement for arrows carrying an XLVLib bow snapshot (headshot damage bonus, headshot crit callback and headshot-only triggered effects).
+
+```json
+{
+  "entity": "minecraft:spider",
+  "parts": {
+    "names": ["head"],
+    "classes": ["twilightforest.entity.boss.HydraPart"],
+    "indices": [0]
+  },
+  "head_ranges": [
+    { "min": [0.25, 0.6667, 0.25], "max": [0.75, 1.0, 0.75] }
+  ]
+}
+```
+
+| 字段 / Field | 规则与用途 / Rules and purpose |
+| --- | --- |
+| `entity` | 必填；受击目标实体的注册 ID（合法资源位置，省略命名空间时默认为 `minecraft`）。缺失或无效使整个文件被跳过。 / Required registry ID of the target entity (a valid resource location; a missing namespace defaults to `minecraft`). Missing or invalid skips the whole file. |
+| `parts.names` | 可选字符串数组。与受击部件的名称忽略大小写完全相等时命中；部件名称取自部件类继承链上声明的公有实例 String 字段 `name` 或 `partName`（`null` 视为无名称）。 / Optional string array. Matches when a value equals the part's name ignoring case; the name is read from the public instance String field `name` or `partName` declared on the part class hierarchy (`null` means no name). |
+| `parts.classes` | 可选字符串数组。部件类的完整类名，匹配该类本身及任意父类（因此可写抽象基类以覆盖全部子类）。 / Optional string array of full class names; matches the part class or any superclass (so naming an abstract base covers all subclasses). |
+| `parts.indices` | 可选非负整数数组。以下标访问父实体的 `getParts()` 数组，仅当该下标的元素正是本次受击部件时命中。 / Optional array of non-negative integers indexing the parent entity's `getParts()` array; matches only when that element is the hit part itself. |
+| `head_ranges` | 可选数组，仅对非部件实体生效。每项是只含 `min`、`max` 的对象，各为恰好 3 个 `[0,1]` 内的有限数字，且逐轴 `min <= max`。命中点按目标 `getBoundingBox()` 的真实碰撞箱换算为 x/y/z 比例（越界坐标截断到 `[0,1]`），落在任一范围盒内（各轴 `min <= 比例 <= max`）即爆头。 / Optional array, only effective for non-part entities. Each entry is an object with only `min` and `max`, each an array of exactly three finite numbers within `[0,1]` and `min <= max` per axis. The hit point is converted to x/y/z fractions of the target's real `getBoundingBox()` collision box (out-of-range coordinates are clamped to `[0,1]`); it is a headshot when it lies inside any range box (`min <= fraction <= max` on every axis). |
+
+根对象只允许 `entity`、`parts`、`head_ranges`；`parts` 只允许 `names`、`classes`、`indices`；范围对象只允许 `min`、`max`。未知字段、类型错误、负数或非整数下标、非有限数值、长度不是 3 的向量、超出 `[0,1]` 的坐标以及 `min > max` 都会使整个文件无效并被跳过（记录一条警告），其余文件照常生效。针对同一实体的多个有效文件会合并：部件选择器与范围取并集，按文件资源位置排序后依次合并。同一资源路径可被更高优先级资源包覆盖，遵循数据包常规覆盖规则；不同路径则合并。
+
+The root object allows only `entity`, `parts` and `head_ranges`; `parts` allows only `names`, `classes` and `indices`; a range object allows only `min` and `max`. Unknown fields, wrong types, negative or non-integer indices, non-finite numbers, vectors not of length three, coordinates outside `[0,1]`, or `min > max` invalidate and skip the whole file with one warning while other files still apply. Multiple valid files for the same entity are merged as a union of their part selectors and ranges in resource-location order. The same resource path can be overridden by a higher-priority resource pack as usual; different paths merge.
+
+判定顺序（服务端，命中点为由箭矢 tick 线段与目标包围箱裁切出的真实入射点）/ Evaluation order (server side, on the real entry point clipped from the arrow's tick segment against the target's bounding box):
+
+1. 受击目标是多方块部件（`PartEntity`）时，仅以下两种方式可判为爆头/弱点：内置启发式——从部件类继承链提取的部件名称或部件类简单名包含 `head` 或 `core`（忽略大小写）；或针对该部件父实体类型配置的 `parts` 选择器命中。查找规则时先取 `getParent()` 返回的父实体注册 ID，父实体不可用时回退到部件自身的 `getType()`；部件自身注册了独立实体类型时也可直接按该类型配置规则。两者都不匹配的部分（例如身体、翅膀、尾巴）一律不是爆头，不会回退到通用顶部判定。`head_ranges` 对部件不生效。
+2. 受击目标不是部件时：若该实体类型存在任一有效规则且其 `head_ranges` 非空，则只按范围盒判定；未命中任何范围盒就不是爆头（规则覆盖通用规则）。若规则只有 `parts` 选择器或 `head_ranges` 为空数组，则继续使用通用规则。
+3. 其余情况使用通用规则：命中目标真实碰撞箱的上部 1/3 即 `命中点y - 碰撞箱minY >= 碰撞箱高度 × 2/3`。旧版的视线高度带（`eyeHeight ± 0.25`）已移除。
+
+1. When the hit target is a multipart `PartEntity`, only two things can mark it as a headshot/weak point: the built-in heuristic (the part name extracted from the part class hierarchy, or the part class simple name, contains `head` or `core`, case-insensitive); or a matching `parts` selector configured for the part's parent entity type. Rules are looked up by the registry ID of the parent returned by `getParent()`, falling back to the part's own `getType()` when no parent is available; a part that is itself registered as a distinct entity type can also be configured directly under that type. Parts that match neither (body, wings, tail, ...) are never headshots and never fall through to the generic upper-third rule. `head_ranges` do not apply to parts.
+2. When the hit target is not a part: if any valid rule for that entity type provides a non-empty `head_ranges`, only the range boxes decide; missing all of them means no headshot (the rule overrides the generic rule). A rule with only `parts` selectors or an empty `head_ranges` array keeps the generic rule.
+3. Everything else uses the generic rule: the upper third of the target's real collision box, `hitY - box.minY >= box.height × 2/3`. The old eye-height band (`eyeHeight ± 0.25`) is gone.
+
+### 示例 / Examples
+
+- 末影龙 / Ender dragon：内置启发式已把名称含 `head` 的头部部件视为弱点。库内置 `data/xlvlib/xlvlib_headshot/minecraft_ender_dragon.json` 将这一点显式写成 `{"entity": "minecraft:ender_dragon", "parts": {"names": ["head"]}}`；`body`、`wing`、`tail` 等部件不会成为爆头。
+- 九头蛇 / Hydra：库内置 `data/xlvlib/xlvlib_headshot/twilightforest_hydra.json` 只配置实际头部类：
+
+```json
+{
+  "entity": "twilightforest:hydra",
+  "parts": { "classes": ["twilightforest.entity.boss.HydraHead"] }
+}
+```
+
+  这里有意不写抽象基类 `twilightforest.entity.boss.HydraPart`，因为颈部、小部件等也继承它，会被一并算作弱点。想要更宽松规则的用户可自行在数据包中配置该基类，或改用 `indices` 按父实体部件数组下标指定。
+
+  The shipped rule intentionally names only the concrete head class instead of the abstract base `twilightforest.entity.boss.HydraPart`, because other parts also extend that base and would all become weak points. Users who want a looser rule can configure the base class themselves in their own data pack, or use `indices` to pick elements of the parent's part array.
+
+- 自定义范围盒 / Custom range boxes（蜘蛛头部 / spider head）：
+
+```json
+{
+  "entity": "minecraft:spider",
+  "head_ranges": [
+    { "min": [0.25, 0.6667, 0.25], "max": [0.75, 1.0, 0.75] }
+  ]
+}
+```
+
+  命中点先减去蜘蛛碰撞箱的最小角并除以碰撞箱各轴长度，得到 `[0,1]` 比例；只有比例落在上述盒子内才算爆头，规则存在时顶部 1/3 通用规则不再兜底。 / The hit point is normalized into the spider's collision box; only fractions inside the box count as a headshot, and the generic upper-third fallback no longer applies while the rule exists.
+
 ## 裂罅池 / Riven pools
 
 位置 / Location: `data/<namespace>/riven_pools/<path>.json`.

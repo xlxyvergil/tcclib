@@ -1,0 +1,8 @@
+{
+  "entity": "minecraft:ender_dragon",
+  "parts": {
+    "names": [
+      "head"
+    ]
+  }
+}
