@@ -4,17 +4,6 @@ package com.xlxyvergil.xlvlib.bow;
 public final class BowMath {
     private BowMath() { }
 
-    /** Add bonuses before applying the optional independent broadhead factor. */
-    public static double damageFactor(double flatBonus, double spectralBonus,
-                                      double harmfulBonusPerType, int harmfulTypes,
-                                      boolean invisible, boolean broadheadActive,
-                                      double broadheadDistance, boolean attackerPresent,
-                                      double impactDistance) {
-        double additive = 1.0 + flatBonus + (invisible && attackerPresent ? spectralBonus : 0.0)
-                + harmfulBonusPerType * Math.max(0, harmfulTypes);
-        return additive * (attackerPresent && broadheadActive && impactDistance >= broadheadDistance ? 1.8 : 1.0);
-    }
-
     /** Fractions must be summed by the caller before this conversion. */
     public static int pierceLevel(int vanilla, double totalExtra) {
         int base = Math.max(0, Math.min(127, vanilla));
@@ -36,11 +25,4 @@ public final class BowMath {
         return Math.max(1, (int) Math.ceil(vanillaTicks / speedMultiplier));
     }
 
-    public static double critChance(double current, double base, double bonus, boolean headshot) {
-        return current + (headshot ? base * bonus : 0.0);
-    }
-
-    public static boolean fallbackHeadshot(double relativeY, double eyeHeight) {
-        return relativeY > eyeHeight - 0.25 && relativeY < eyeHeight + 0.25;
-    }
 }

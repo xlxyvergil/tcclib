@@ -1,10 +1,7 @@
 package com.xlxyvergil.xlvlib.bow;
 
-import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import com.xlxyvergil.fusedcritcore.event.CritParametersEvent;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -13,15 +10,11 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.registries.ForgeRegistries;
 
 /** Collision-scoped data, never indexed by tick or held weapon. */
 @Mod.EventBusSubscriber(modid = "xlvlib")
 public final class BowImpact {
     private static final ThreadLocal<ArrayDeque<Context>> HITS = ThreadLocal.withInitial(ArrayDeque::new);
-    private static volatile boolean reflectionChecked;
-    private static volatile Method headBoxMethod;
     private BowImpact() { }
 
     public record Context(AbstractArrow arrow, Entity target, BowContracts.Snapshot snapshot,
@@ -37,12 +30,18 @@ public final class BowImpact {
     public static Context begin(AbstractArrow arrow, EntityHitResult result) {
         Entity target = result.getEntity();
         BowContracts.Snapshot snapshot = ((BowSnapshotHolder) arrow).xlvlib$getBowSnapshot();
-        Vec3 p = result.getLocation();
+        Vec3 p = hitPoint(arrow, target, result);
         boolean head = isHeadshot(target, p.subtract(target.position()));
         BowContracts.Hit hit = new BowContracts.Hit(arrow.getUUID(), target.getUUID(), p.x, p.y, p.z, head);
         Context context = new Context(arrow, target, snapshot, hit);
         HITS.get().push(context);
         return context;
+    }
+
+    /** Reconstruct the real entry point on the projectile's tick segment, independent of vanilla's lossy hit result. */
+    private static Vec3 hitPoint(AbstractArrow arrow, Entity target, EntityHitResult result) {
+        AABB box = target.getBoundingBox().inflate(0.3D);
+        return box.clip(arrow.position(), arrow.position().add(arrow.getDeltaMovement())).orElse(result.getLocation());
     }
 
     private static Context current() {
@@ -53,28 +52,8 @@ public final class BowImpact {
     }
 
     private static boolean isHeadshot(Entity target, Vec3 relative) {
-        try {
-            if (!reflectionChecked) {
-                synchronized (BowImpact.class) {
-                    if (!reflectionChecked) {
-                        if (ModList.get().isLoaded("tacz")) {
-                            try { headBoxMethod = Class.forName("com.tacz.guns.config.util.HeadShotAABBConfigRead")
-                                    .getMethod("getAABB", ResourceLocation.class); }
-                            catch (ReflectiveOperationException | LinkageError ignored) { headBoxMethod = null; }
-                        }
-                        reflectionChecked = true;
-                    }
-                }
-            }
-            ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(target.getType());
-            if (headBoxMethod != null && id != null) {
-                Object box = headBoxMethod.invoke(null, id);
-                if (box instanceof AABB aabb) return aabb.contains(relative);
-            }
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
-            // Optional integration fails closed to the vanilla fallback.
-        }
-        return BowMath.fallbackHeadshot(relative.y, target.getEyeHeight());
+        double eyeHeight = target.getEyeHeight();
+        return relative.y > eyeHeight - 0.25D && relative.y < eyeHeight + 0.25D;
     }
 
     public static float damage(AbstractArrow arrow, Entity target, float amount) {
@@ -83,11 +62,8 @@ public final class BowImpact {
         BowContracts.Snapshot s = c.snapshot();
         Entity owner = arrow.getOwner();
         LivingEntity attacker = owner instanceof LivingEntity living && living.getUUID().equals(s.shooter()) ? living : null;
-        int harmful = target instanceof LivingEntity living ? (int) living.getActiveEffects().stream()
-                .filter(e -> e.getEffect().getCategory() == MobEffectCategory.HARMFUL).count() : 0;
-        double distance = attacker == null ? 0 : attacker.distanceTo(target);
-        double factor = BowMath.damageFactor(s.damageBonus(), s.spectralBonus(), s.harmfulEffectBonus(), harmful,
-                attacker != null && attacker.isInvisible(), s.broadheadActive(), s.broadheadDistance(), attacker != null, distance);
+        double factor = 1.0D + s.damageBonus();
+        factor = BowEngine.applyDamageModifiers(s, c.hit(), arrow, attacker, target, factor);
         if (c.hit().headshot()) factor *= 1.0 + s.headshotBonus();
         double result = amount * Math.max(0.0, factor);
         return (float) Math.min(Float.MAX_VALUE, Double.isFinite(result) ? result : Float.MAX_VALUE);
@@ -96,10 +72,9 @@ public final class BowImpact {
     public static void afterHurt(AbstractArrow arrow, Entity target, boolean success) {
         Context c = current();
         if (success && c != null && c.arrow() == arrow && c.target() == target && c.snapshot() != null) {
-            if (!arrow.level().isClientSide && c.hit().headshot() && arrow.getOwner() instanceof LivingEntity shooter
-                    && shooter.getUUID().equals(c.snapshot().shooter()))
-                BowTempo.apply(shooter, c.snapshot().tempoSpeed(), c.snapshot().tempoTicks());
-            BowEngine.notifyHit(c.snapshot(), c.hit());
+            LivingEntity shooter = arrow.getOwner() instanceof LivingEntity living
+                    && living.getUUID().equals(c.snapshot().shooter()) ? living : null;
+            BowEngine.notifyHit(c.snapshot(), c.hit(), shooter);
         }
     }
 
@@ -109,7 +84,7 @@ public final class BowImpact {
         if (c == null || c.snapshot() == null || !c.hit().headshot() || c.target() != event.getTarget()
                 || c.arrow() != event.getSource().getDirectEntity() || event.getAttacker() == null
                 || !c.snapshot().shooter().equals(event.getAttacker().getUUID())) return;
-        event.setCritChance(BowMath.critChance(event.getCritChance(), event.getBaseCritChance(),
-                c.snapshot().primaryCritBonus(), true));
+        event.setCritChance(BowEngine.modifyCritChance(c.snapshot(), c.hit(),
+                event.getBaseCritChance(), event.getCritChance()));
     }
 }
