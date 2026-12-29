@@ -83,6 +83,9 @@ repositories {
 //   公共签名里出现的类型 → api；只在实现内部用 → implementation；运行期由玩家自备 → compileOnly。
 // 版本号取本工程 gradle.properties 的真实值。
 // NeoForge 1.21.1 运行期就是官方映射（mojmap），mod jar 不需要 fg.deobf。
+apply from: 'gradle/fusedcrit.gradle'
+def fusedCritFileId = project.ext.resolveFusedCritFileId()
+
 dependencies {
     // TACZ（modId 仍为 tacz）：AmmoRegenHelper / GunTypeChecker 等公共签名涉及它的类型 → api
     compileOnly "curse.maven:timeless-and-classics-zero-1028108:${tacz_curse_version}"
@@ -91,10 +94,10 @@ dependencies {
     compileOnly "curse.maven:taczattributeadd-1393583:${taa_cf}"
 
     // Fused Critical Core（modId: fusedcritical）：硬依赖，0.2.0 起与 1.20.1 线一致改为
-    // jarJar 内嵌进本库产物（fileId 见 gradle.properties 的 fusedcrit_file），玩家/下游不需要
+    // jarJar 内嵌进本库产物，玩家/下游不需要
     // 单独安装 fusedcritical；neoforge.mods.toml 里仍声明为 required 供 FML 校验版本。
     // moddev 的 jarJar 会把内嵌件打进 build/libs 的生产 jar（META-INF/jarjar/**）。
-    implementation jarJar("curse.maven:fused-critical-1859610:${fusedcrit_file}") {
+    implementation jarJar("curse.maven:fused-critical-1859610:${fusedCritFileId}") {
         transitive = false
     }
 
@@ -199,7 +202,7 @@ jar {
     }
 }
 
-// 自 0.1.5 起不再 jarJar 内嵌 fusedcrit-core：jar 任务产出即 build/libs 下唯一的生产 jar。
+// 由 moddev 自动内嵌 fusedcritical：jar 任务产出即 build/libs 下唯一的生产 jar。
 // jarJar 任务不钉 jarFileName。
 
 // ── 发布到 maven 分支：给下游 xlcc / xlvergilbaubles 编译用 ───────────────────────

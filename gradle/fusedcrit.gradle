@@ -1,0 +1,83 @@
+import groovy.json.JsonSlurper
+import java.time.Instant
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+// CurseForge supplies metadata only. The existing CurseMaven repository downloads the jar.
+ext.resolveFusedCritFileId = {
+    String pin = providers.gradleProperty('fusedcrit_file').orNull?.trim()
+    if (pin && pin != 'latest') {
+        if (!(pin ==~ /[1-9][0-9]*/)) throw new GradleException('Use -Pfusedcrit_file=latest or a numeric CurseForge file ID')
+        logger.lifecycle("Fused Critical Core: pinned CurseForge file ${pin}")
+        return pin
+    }
+    String mc = project.minecraft_version.toString()
+    String loader = project.hasProperty('neo_version') ? 'NeoForge' : 'Forge'
+    int loaderType = loader == 'NeoForge' ? 6 : 1
+    def cache = new File(gradle.gradleUserHomeDir, "caches/xlvlib/1859610-${mc}-${loader}.id")
+    def fallback = { reason ->
+        String id = cache.isFile() ? cache.getText('UTF-8').trim() : ''
+        if (!(id ==~ /[1-9][0-9]*/)) {
+            throw new GradleException("Fused Critical Core ${mc} ${loader}: ${reason}; no cached file ID. Set CURSEFORGE_API_KEY or curseforgeApiKey in user Gradle properties, or pass -Pfusedcrit_file=<fileId>.")
+        }
+        logger.warn("Fused Critical Core ${mc} ${loader}: ${reason}; using cached CurseForge file ${id} (not checked for updates)")
+        return id
+    }
+    if (gradle.startParameter.offline) return fallback('offline')
+    String key = providers.environmentVariable('CURSEFORGE_API_KEY').orNull?.trim() ?: providers.gradleProperty('curseforgeApiKey').orNull?.trim()
+    if (!key) return fallback('missing CurseForge API key')
+
+    def latest = null
+    int index = 0
+    try {
+        while (true) {
+            def endpoint = "https://api.curseforge.com/v1/mods/1859610/files?gameVersion=${mc}&modLoaderType=${loaderType}&pageSize=50"
+            if (index > 0) endpoint += "&index=${index}"
+            def conn = new URI(endpoint).toURL().openConnection()
+            conn.useCaches = false
+            conn.setRequestProperty('Cache-Control', 'no-cache')
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 8000
+            conn.readTimeout = 12000
+            conn.setRequestProperty('Accept', 'application/json')
+            conn.setRequestProperty('x-api-key', key)
+            def page
+            try {
+                int status = conn.responseCode
+                if (status == 429 || status >= 500) return fallback("HTTP ${status}")
+                if (status != 200) throw new GradleException("Fused Critical Core: CurseForge HTTP ${status}; check CURSEFORGE_API_KEY and project access")
+                page = conn.inputStream.withCloseable { new JsonSlurper().parse(it, 'UTF-8') }
+            } finally {
+                conn.disconnect()
+            }
+            for (def f : page.data) {
+                if (f.modId != 1859610 || f.releaseType != 1 || !f.isAvailable ||
+                    !f.gameVersions.contains(mc) || !f.gameVersions.contains(loader)) continue
+                // Only stable production jars in the declared fusedcritical range [1.0.3,2.0.0).
+                def match = f.fileName =~ /^fusedcrit-core-1[.]([0-9]+)[.]([0-9]+)-([0-9.]+)[.]jar$/
+                if (!match.matches() || match.group(3) != mc) continue
+                if (match.group(1).toInteger() == 0 && match.group(2).toInteger() < 3) continue
+                def date = Instant.parse(f.fileDate)
+                if (latest == null || date > latest.date || (date == latest.date && f.id > latest.id)) {
+                    latest = [id: f.id, date: date, name: f.fileName]
+                }
+            }
+            index += page.data.size()
+            if (index >= page.pagination.totalCount) break
+            if (!page.data || index >= 10000) throw new GradleException('Incomplete CurseForge file listing')
+        }
+    } catch (IOException ex) {
+        return fallback("CurseForge ${ex.class.simpleName}")
+    }
+    if (!latest || !(latest.id.toString() ==~ /[1-9][0-9]*/)) throw new GradleException("No Fused Critical Core release for ${mc} ${loader}")
+    Files.createDirectories(cache.parentFile.toPath())
+    def tmp = Files.createTempFile(cache.parentFile.toPath(), 'fusedcrit-', '.tmp')
+    try {
+        Files.writeString(tmp, latest.id.toString())
+        Files.move(tmp, cache.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        Files.deleteIfExists(tmp)
+    }
+    logger.lifecycle("Fused Critical Core ${loader}: ${latest.name} (CurseForge ${latest.id})")
+    return latest.id.toString()
+}
