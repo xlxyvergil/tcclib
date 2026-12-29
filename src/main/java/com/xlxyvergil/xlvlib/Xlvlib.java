@@ -61,10 +61,7 @@ public class Xlvlib {
         // 槽组改为 common 代码注册：XLVLib 内置普通/特殊/赋能三组固定 8/1/1（不再从数据包读取）。
         // 第三方模组（如 XLVB）在自己的 common 构造期注册自有槽组；所有模组构造完成后冻结注册表。
         WeaponModSlotDefaults.registerBuiltins();
-        modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
-            WeaponModSlots.freeze();
-            LibMobEffects.bindAttributes();
-        }));
+        modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(WeaponModSlots::freeze));
 
         // 0.3.0 公共内容：融合容器 / 未识别裂罅 / 通用裂罅宿主 / 两个工作台方块、方块实体、菜单、
         // 配方类型与序列化器、set_fusion_count 战利品函数。全部注册在 xlvlib: 命名空间。
