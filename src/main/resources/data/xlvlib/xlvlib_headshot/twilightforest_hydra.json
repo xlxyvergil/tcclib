@@ -1,0 +1,8 @@
+{
+  "entity": "twilightforest:hydra",
+  "parts": {
+    "classes": [
+      "twilightforest.entity.boss.HydraHead"
+    ]
+  }
+}

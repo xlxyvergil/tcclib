@@ -1,0 +1,460 @@
+package com.xlxyvergil.xlvlib.bow;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.xlxyvergil.xlvlib.Xlvlib;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.entity.PartEntity;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+
+/**
+ * Server-side headshot / weak-point rules for the bow engine, evaluated on the reconstructed arrow
+ * entry point by {@link BowImpact}. Rules are data-driven and may be extended by server data packs
+ * under {@code data/<namespace>/xlvlib_headshot/<path>.json}; the library ships baseline rules for
+ * {@code twilightforest:hydra} and {@code minecraft:ender_dragon}.
+ *
+ * <p>Evaluation order:</p>
+ * <ol>
+ *   <li>If the hit target is a {@link PartEntity}, only the built-in part heuristic and the
+ *       configured part selectors for the parent entity type (falling back to the part's own
+ *       entity type) can make it a weak point. A part that matches neither is never a weak point,
+ *       even when it sits in the top third of the parent.</li>
+ *   <li>Otherwise, if a rule for the target's entity type provides a non-empty
+ *       {@code head_ranges} list, the hit point is normalized into the entity's real bounding box
+ *       and must fall inside one of the configured boxes; a miss is not a weak point (the rule
+ *       overrides the generic rule).</li>
+ *   <li>Otherwise the generic rule applies: the upper third of the entity's collision box is a
+ *       weak point ({@code hitY - box.minY >= box.height * 2/3}).</li>
+ * </ol>
+ */
+@EventBusSubscriber(modid = "xlvlib")
+public final class HeadshotRules {
+    /** Server data pack directory scanned for headshot rule files. */
+    public static final String DIRECTORY = "xlvlib_headshot";
+
+    private static final Set<String> ROOT_KEYS = Set.of("entity", "parts", "head_ranges");
+    private static final Set<String> PART_KEYS = Set.of("names", "classes", "indices");
+    private static final Set<String> RANGE_KEYS = Set.of("min", "max");
+
+    /** Reload listener exposing the server data pack rules; replaced atomically on every reload. */
+    public static final Listener LISTENER = new Listener();
+
+    /** Immutable rule table keyed by entity type registry id. */
+    private static volatile Map<ResourceLocation, EntityRule> rules = Map.of();
+
+    /** Cached reflective lookup of the public part name field per part class hierarchy. */
+    private static final ClassValue<NameAccessor> NAME_ACCESSORS = new ClassValue<NameAccessor>() {
+        @Override
+        protected NameAccessor computeValue(Class<?> type) {
+            return NameAccessor.find(type);
+        }
+    };
+
+    private HeadshotRules() { }
+
+    @SubscribeEvent
+    public static void onAddReloadListener(AddReloadListenerEvent event) {
+        event.addListener(LISTENER);
+    }
+
+    // ------------------------------------------------------------------ evaluation
+
+    /**
+     * Classifies an arrow hit on the server. {@code hitPoint} is the reconstructed world-space entry
+     * point; the bounding box used for range normalization is always the target's real collision
+     * box, never the inflated box used to clip the projectile segment.
+     */
+    public static boolean isHeadshot(Entity target, Vec3 hitPoint) {
+        if (target == null || hitPoint == null) return false;
+        Map<ResourceLocation, EntityRule> snapshot = rules;
+        if (target instanceof PartEntity<?> part) {
+            return isPartWeakPoint(part, hitPoint, snapshot);
+        }
+        EntityRule rule = snapshot.get(registryId(target));
+        AABB box = target.getBoundingBox();
+        if (rule != null && !rule.headRanges().isEmpty()) {
+            return insideAnyRange(rule.headRanges(), box, hitPoint);
+        }
+        return inGenericUpperThird(box, hitPoint);
+    }
+
+    private static boolean isPartWeakPoint(PartEntity<?> part, Vec3 hitPoint, Map<ResourceLocation, EntityRule> snapshot) {
+        String partName = extractPartName(part);
+        if (containsWeakToken(partName) || containsWeakToken(part.getClass().getSimpleName())) {
+            return true;
+        }
+        if (snapshot.isEmpty()) return false;
+        Entity parent = part.getParent();
+        ResourceLocation parentId = registryId(parent);
+        if (parentId != null) {
+            EntityRule rule = snapshot.get(parentId);
+            if (rule != null && matchesPartSelectors(rule, part, partName, parent)) return true;
+        }
+        // Parts that are registered as their own entity type can also be addressed directly.
+        ResourceLocation partId = registryId(part);
+        if (partId != null && !partId.equals(parentId)) {
+            EntityRule rule = snapshot.get(partId);
+            if (rule != null && matchesPartSelectors(rule, part, partName, parent)) return true;
+        }
+        return false;
+    }
+
+    private static boolean matchesPartSelectors(EntityRule rule, PartEntity<?> part, String partName, Entity parent) {
+        if (partName != null && rule.partNames().contains(partName.toLowerCase(Locale.ROOT))) return true;
+        if (!rule.partClasses().isEmpty()) {
+            for (Class<?> type = part.getClass(); type != null; type = type.getSuperclass()) {
+                if (rule.partClasses().contains(type.getName())) return true;
+            }
+        }
+        if (!rule.partIndices().isEmpty() && parent != null) {
+            PartEntity<?>[] parts = parent.getParts();
+            if (parts != null) {
+                for (int index : rule.partIndices()) {
+                    if (index >= 0 && index < parts.length && parts[index] == part) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Built-in heuristic: the part name or the part class simple name mentions head or core. */
+    private static boolean containsWeakToken(String text) {
+        if (text == null || text.isEmpty()) return false;
+        String lower = text.toLowerCase(Locale.ROOT);
+        return lower.contains("head") || lower.contains("core");
+    }
+
+    private static boolean insideAnyRange(List<HeadRange> ranges, AABB box, Vec3 hitPoint) {
+        if (box == null) return false;
+        double fx = fraction(hitPoint.x, box.minX, box.maxX);
+        double fy = fraction(hitPoint.y, box.minY, box.maxY);
+        double fz = fraction(hitPoint.z, box.minZ, box.maxZ);
+        if (Double.isNaN(fx) || Double.isNaN(fy) || Double.isNaN(fz)) return false;
+        for (HeadRange range : ranges) {
+            if (fx >= range.minX() && fx <= range.maxX()
+                    && fy >= range.minY() && fy <= range.maxY()
+                    && fz >= range.minZ() && fz <= range.maxZ()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Normalizes a world coordinate into [0, 1] along one axis of the entity's collision box. */
+    private static double fraction(double value, double min, double max) {
+        if (!Double.isFinite(value)) return Double.NaN;
+        double size = max - min;
+        if (!(size > 0.0D)) return value <= min ? 0.0D : 1.0D;
+        double normalized = (value - min) / size;
+        if (normalized < 0.0D) return 0.0D;
+        return Math.min(normalized, 1.0D);
+    }
+
+    private static boolean inGenericUpperThird(AABB box, Vec3 hitPoint) {
+        if (box == null) return false;
+        double relativeY = hitPoint.y - box.minY;
+        return relativeY >= box.getYsize() * (2.0D / 3.0D);
+    }
+
+    private static ResourceLocation registryId(Entity entity) {
+        if (entity == null) return null;
+        try {
+            EntityType<?> type = entity.getType();
+            return type == null ? null : BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------ part name reflection
+
+    private static String extractPartName(PartEntity<?> part) {
+        return NAME_ACCESSORS.get(part.getClass()).read(part);
+    }
+
+    /**
+     * Reads the part's declared public instance String field {@code name} or {@code partName} from
+     * the most derived class that declares one. Parts without such a field have no extracted name;
+     * only their class simple name is used by the heuristic then.
+     */
+    private record NameAccessor(Field field) {
+        static NameAccessor find(Class<?> type) {
+            for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+                Field candidate = null;
+                for (Field declared : current.getDeclaredFields()) {
+                    if (declared.getType() != String.class) continue;
+                    int modifiers = declared.getModifiers();
+                    if (!Modifier.isPublic(modifiers) || Modifier.isStatic(modifiers) || declared.isSynthetic()) continue;
+                    if ("name".equals(declared.getName())) {
+                        candidate = declared;
+                        break;
+                    }
+                    if ("partName".equals(declared.getName())) candidate = declared;
+                }
+                if (candidate != null) {
+                    try {
+                        candidate.trySetAccessible();
+                    } catch (RuntimeException ignored) {
+                        // Public access through Field#get still works when the declaring class is public.
+                    }
+                    return new NameAccessor(candidate);
+                }
+            }
+            return new NameAccessor(null);
+        }
+
+        String read(Entity part) {
+            if (field == null) return null;
+            try {
+                Object value = field.get(part);
+                return value instanceof String text ? text : null;
+            } catch (ReflectiveOperationException | RuntimeException ex) {
+                return null;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ datapack parsing
+
+    /** Immutable closed axis-aligned box in normalized bounding-box fractions (bounds inclusive). */
+    public record HeadRange(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) { }
+
+    /** Merged selectors and ranges for one entity type; every list keeps deterministic order. */
+    public record EntityRule(List<String> partNames, List<String> partClasses, List<Integer> partIndices,
+                             List<HeadRange> headRanges) {
+        public EntityRule {
+            partNames = List.copyOf(partNames);
+            partClasses = List.copyOf(partClasses);
+            partIndices = List.copyOf(partIndices);
+            headRanges = List.copyOf(headRanges);
+        }
+    }
+
+    record ParsedRule(ResourceLocation entity, EntityRule rule) { }
+
+    /**
+     * Validates one rule file strictly. Any unknown key, wrong type or out-of-range value rejects
+     * the whole file through {@link IllegalArgumentException} carrying the reason.
+     */
+    static ParsedRule parse(JsonElement rootElement) {
+        if (rootElement == null || !rootElement.isJsonObject()) {
+            throw new IllegalArgumentException("rule root must be a JSON object");
+        }
+        JsonObject root = rootElement.getAsJsonObject();
+        requireOnlyKeys(root, ROOT_KEYS, "rule");
+        if (!root.has("entity")) throw new IllegalArgumentException("missing required field 'entity'");
+        String entityText = requireString(root.get("entity"), "entity");
+        ResourceLocation entity;
+        try {
+            entity = ResourceLocation.tryParse(entityText);
+        } catch (RuntimeException ex) {
+            entity = null;
+        }
+        if (entity == null) throw new IllegalArgumentException("'entity' is not a valid resource location: " + entityText);
+
+        List<String> names = List.of();
+        List<String> classes = List.of();
+        List<Integer> indices = List.of();
+        if (root.has("parts")) {
+            JsonElement partsElement = root.get("parts");
+            if (partsElement == null || !partsElement.isJsonObject()) {
+                throw new IllegalArgumentException("'parts' must be an object");
+            }
+            JsonObject parts = partsElement.getAsJsonObject();
+            requireOnlyKeys(parts, PART_KEYS, "parts");
+            if (parts.has("names")) {
+                List<String> lowered = new ArrayList<>();
+                for (String name : parseStringArray(parts.get("names"), "parts.names")) {
+                    String normalized = name.toLowerCase(Locale.ROOT);
+                    if (!lowered.contains(normalized)) lowered.add(normalized);
+                }
+                names = List.copyOf(lowered);
+            }
+            if (parts.has("classes")) classes = dedupe(parseStringArray(parts.get("classes"), "parts.classes"));
+            if (parts.has("indices")) indices = dedupe(parseIndices(parts.get("indices"), "parts.indices"));
+        }
+
+        List<HeadRange> ranges = List.of();
+        if (root.has("head_ranges")) {
+            JsonElement rangesElement = root.get("head_ranges");
+            if (rangesElement == null || !rangesElement.isJsonArray()) {
+                throw new IllegalArgumentException("'head_ranges' must be an array");
+            }
+            List<HeadRange> parsed = new ArrayList<>();
+            for (JsonElement element : rangesElement.getAsJsonArray()) {
+                parsed.add(parseRange(element));
+            }
+            ranges = dedupe(parsed);
+        }
+        return new ParsedRule(entity, new EntityRule(names, classes, indices, ranges));
+    }
+
+    private static HeadRange parseRange(JsonElement element) {
+        if (element == null || !element.isJsonObject()) {
+            throw new IllegalArgumentException("each head_ranges entry must be an object");
+        }
+        JsonObject range = element.getAsJsonObject();
+        requireOnlyKeys(range, RANGE_KEYS, "head_ranges entry");
+        if (!range.has("min") || !range.has("max")) {
+            throw new IllegalArgumentException("head_ranges entry requires both 'min' and 'max'");
+        }
+        double[] min = parseVector(range.get("min"), "head_ranges[].min");
+        double[] max = parseVector(range.get("max"), "head_ranges[].max");
+        for (int axis = 0; axis < 3; axis++) {
+            if (min[axis] > max[axis]) {
+                throw new IllegalArgumentException("head_ranges min must be <= max on every axis");
+            }
+        }
+        return new HeadRange(min[0], min[1], min[2], max[0], max[1], max[2]);
+    }
+
+    private static double[] parseVector(JsonElement element, String label) {
+        if (element == null || !element.isJsonArray()) {
+            throw new IllegalArgumentException(label + " must be an array of 3 numbers");
+        }
+        JsonArray array = element.getAsJsonArray();
+        if (array.size() != 3) throw new IllegalArgumentException(label + " must contain exactly 3 numbers");
+        double[] vector = new double[3];
+        for (int axis = 0; axis < 3; axis++) {
+            JsonElement coordinate = array.get(axis);
+            if (coordinate == null || !coordinate.isJsonPrimitive() || !coordinate.getAsJsonPrimitive().isNumber()) {
+                throw new IllegalArgumentException(label + " must contain only numbers");
+            }
+            double value;
+            try {
+                value = coordinate.getAsDouble();
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException(label + " contains an unreadable number");
+            }
+            if (!Double.isFinite(value)) throw new IllegalArgumentException(label + " must contain finite numbers");
+            if (value < 0.0D || value > 1.0D) throw new IllegalArgumentException(label + " values must be within [0, 1]");
+            vector[axis] = value;
+        }
+        return vector;
+    }
+
+    private static List<String> parseStringArray(JsonElement element, String label) {
+        if (element == null || !element.isJsonArray()) {
+            throw new IllegalArgumentException(label + " must be an array of strings");
+        }
+        List<String> values = new ArrayList<>();
+        for (JsonElement item : element.getAsJsonArray()) {
+            if (item == null || !item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString()) {
+                throw new IllegalArgumentException(label + " must contain only strings");
+            }
+            values.add(item.getAsString());
+        }
+        return values;
+    }
+
+    private static List<Integer> parseIndices(JsonElement element, String label) {
+        if (element == null || !element.isJsonArray()) {
+            throw new IllegalArgumentException(label + " must be an array of non-negative integers");
+        }
+        List<Integer> values = new ArrayList<>();
+        for (JsonElement item : element.getAsJsonArray()) {
+            if (item == null || !item.isJsonPrimitive() || !item.getAsJsonPrimitive().isNumber()) {
+                throw new IllegalArgumentException(label + " must contain only non-negative integers");
+            }
+            int index;
+            try {
+                BigDecimal number = item.getAsBigDecimal();
+                index = number.intValueExact();
+            } catch (ArithmeticException | NumberFormatException ex) {
+                throw new IllegalArgumentException(label + " must contain only non-negative integers");
+            }
+            if (index < 0) throw new IllegalArgumentException(label + " must contain only non-negative integers");
+            values.add(index);
+        }
+        return values;
+    }
+
+    private static String requireString(JsonElement element, String label) {
+        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+            throw new IllegalArgumentException("'" + label + "' must be a string");
+        }
+        return element.getAsString();
+    }
+
+    private static void requireOnlyKeys(JsonObject object, Set<String> allowed, String label) {
+        for (String key : object.keySet()) {
+            if (!allowed.contains(key)) throw new IllegalArgumentException(label + " has unknown field '" + key + "'");
+        }
+    }
+
+    private static <T> List<T> dedupe(List<T> values) {
+        return List.copyOf(new LinkedHashSet<>(values));
+    }
+
+    private static <T> List<T> union(List<T> first, List<T> second) {
+        LinkedHashSet<T> merged = new LinkedHashSet<>(first);
+        merged.addAll(second);
+        return List.copyOf(merged);
+    }
+
+    private static EntityRule merge(EntityRule first, EntityRule second) {
+        return new EntityRule(union(first.partNames(), second.partNames()),
+                union(first.partClasses(), second.partClasses()),
+                union(first.partIndices(), second.partIndices()),
+                union(first.headRanges(), second.headRanges()));
+    }
+
+    /**
+     * Replaces the whole rule table with the valid files from one reload. Files are visited in
+     * resource-location order, every bad file logs exactly one warning with its reason and is
+     * skipped, and rules for the same entity type are merged as a union.
+     */
+    static void replace(Map<ResourceLocation, JsonElement> objects) {
+        Map<ResourceLocation, EntityRule> next = new LinkedHashMap<>();
+        if (objects != null) {
+            for (Map.Entry<ResourceLocation, JsonElement> entry : new TreeMap<>(objects).entrySet()) {
+                ResourceLocation file = entry.getKey();
+                try {
+                    ParsedRule parsed = parse(entry.getValue());
+                    next.merge(parsed.entity(), parsed.rule(), HeadshotRules::merge);
+                } catch (RuntimeException | StackOverflowError ex) {
+                    String reason = ex.getMessage();
+                    Xlvlib.LOGGER.warn("Ignoring invalid xlvlib_headshot rule {}: {}", file,
+                            reason == null || reason.isEmpty() ? ex.toString() : reason);
+                }
+            }
+        }
+        rules = Collections.unmodifiableMap(next);
+    }
+
+    /** Server data pack listener for {@code data/<namespace>/xlvlib_headshot/<path>.json}. */
+    public static final class Listener extends SimpleJsonResourceReloadListener {
+        private Listener() {
+            super(new Gson(), DIRECTORY);
+        }
+
+        @Override
+        protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager manager, ProfilerFiller profiler) {
+            replace(objects);
+        }
+    }
+}

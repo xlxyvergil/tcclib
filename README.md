@@ -25,8 +25,9 @@ XLVLib 不依赖特定内容模组。通用卡牌 API 无需 TaCZ 或 Tacz Attri
 3. **静态属性和触发效果：** 卡牌变体 JSON 的顶层字段 `xlvlib_attribute_modifiers`、`xlvlib_triggered_effects` 均支持随融合等级缩放。内置触发类型：`on_owner_kill`（持有者击杀）、`on_owner_hurt`（持有者造成伤害）、`on_equip`（玩家服务端主手装备/切换）、`on_headshot`、`on_gun_kill`、`on_headshot_kill`（后三者使用可选的 TaCZ 集成）。内容模组可用 `TriggeredEffects.registerType(typeId, displayName)` 注册专属类型并在自己的触发入口调用 `TriggeredEffects.apply`；弓弩命中/爆头专属类型另调 `BowEngine.registerHitTriggerType(typeId)` / `BowEngine.registerHeadshotTriggerType(typeId)`，由弓弩引擎在命中/爆头通用事件点分发，开火时快照卡牌定义并随箭矢持久化。
 4. **裂罅池：** 在 `data/<namespace>/riven_pools/<path>.json` 定义奖池。每个池都须在 `result` 中声明宿主物品 ID `item` 和卡牌变体 ID `variant`。工作台按实际抽中的池揭示结果。
 5. **共享裂罅碎银：** 在 `data/<namespace>/rift_silver/entries.json` 的 `entries` 数组中提供 `item`、`variant` 和正整数 `weight`。每次使用 `xlvlib:rift_silver`，从已安装内容包贡献的有效条目中按权重抽取一次。
+6. **爆头与弱点规则：** 在 `data/<namespace>/xlvlib_headshot/<path>.json` 配置弓弩爆头/弱点判定：多方块实体可按父实体类型用 `parts.names`、`parts.classes`（含父类链）或 `parts.indices` 指定弱点部件，内置规则还会把部件名称或部件类简单名含 `head`/`core` 的部件视为弱点；普通实体可用 `head_ranges` 按真实碰撞箱的归一化比例指定弱点范围盒，否则命中上部 1/3 即为爆头。多个文件对同一实体取并集，格式错误的文件整体跳过。字段与示例见[数据包 JSON 参数参考](README_DATAPACK.md)。
 
-[数据包 JSON 参数参考](README_DATAPACK.md)列出了四类配置的中英双语字段说明、必填项、默认值和示例。[卡牌开发指南](README_ADDON.md)和[裂罅指南](README_RIVEN.md)保留了旧版说明；0.5.1 的依赖与揭示规则以首页和新的参数参考为准。自定义界面见[槽位面板 API](README_PANEL_API.md)。
+[数据包 JSON 参数参考](README_DATAPACK.md)列出了五类配置的中英双语字段说明、必填项、默认值和示例。[卡牌开发指南](README_ADDON.md)和[裂罅指南](README_RIVEN.md)保留了旧版说明；0.5.1 的依赖与揭示规则以首页和新的参数参考为准。自定义界面见[槽位面板 API](README_PANEL_API.md)。
 
 ### 构建与许可
 
@@ -81,10 +82,11 @@ Declare `xlvlib` as a required mod in your loader metadata. If you use the 0.5.1
 3. Use `xlvlib_attribute_modifiers` and `xlvlib_triggered_effects` as top-level fields in the card variant JSON. Both support fusion-rank scaling. Built-in trigger types are `on_owner_kill` (owner kill), `on_owner_hurt` (owner deals damage), `on_equip` (server-side player main-hand equip/switch), `on_headshot` (gun headshot), `on_gun_kill` (gun kill), and `on_headshot_kill` (gun headshot kill); the last three use optional TaCZ integration. Content mods register exclusive types with `TriggeredEffects.registerType(typeId, displayName)` and call `TriggeredEffects.apply` from their own trigger entry; bow/crossbow hit and headshot types also call `BowEngine.registerHitTriggerType(typeId)` or `BowEngine.registerHeadshotTriggerType(typeId)` so the bow engine dispatches them at its generic hit/headshot event points, snapshots card definitions at shot time and persists them with the arrow.
 4. Define Riven pools under `data/<namespace>/riven_pools/<path>.json`. Each pool must declare `result` with both `item` (the registered host ID) and `variant` (the card variant ID). The Riven workbench reveals the result of the pool it rolls.
 5. To add rewards to the shared `xlvlib:rift_silver`, provide `data/<namespace>/rift_silver/entries.json` with an `entries` array of `{ "item": "…", "variant": "…", "weight": 1 }` entries. Use a positive integer weight. One use makes one weighted draw across eligible contributions from installed packs.
+6. **Headshot and weak-point rules:** Configure bow/crossbow headshot classification in `data/<namespace>/xlvlib_headshot/<path>.json`. For multipart entities, name weak-point parts by parent entity type with `parts.names`, `parts.classes` (superclass chain included) or `parts.indices`; the built-in heuristic also treats a part whose extracted name or class simple name contains `head` or `core` as a weak point. For regular entities, `head_ranges` defines weak-point boxes as normalized fractions of the real collision box; without ranges the upper third of the collision box is a headshot. Files for the same entity are merged as a union, and a malformed file is skipped as a whole. See the [Datapack JSON Reference](README_DATAPACK.md) for fields and examples.
 
 ### Reference guides
 
-- [Datapack JSON Reference](README_DATAPACK.md): bilingual field definitions, requirements, defaults, and examples for modifiers, triggered effects, Riven pools, and Rift Silver rewards.
+- [Datapack JSON Reference](README_DATAPACK.md): bilingual field definitions, requirements, defaults, and examples for modifiers, triggered effects, headshot/weak-point rules, Riven pools, and Rift Silver rewards.
 - [Card Author Guide](README_ADDON.md): host registration, variants, assets, and optional gun hooks. The guide still contains 0.4.x references; use the dependency coordinates above.
 - [Riven Guide](README_RIVEN.md): historical background on hosts and affixes. For current reveal behavior, use the 0.5.1 JSON reference.
 - [Slot Panel API](README_PANEL_API.md): custom Modify-page slot layouts and rendering for this loader.

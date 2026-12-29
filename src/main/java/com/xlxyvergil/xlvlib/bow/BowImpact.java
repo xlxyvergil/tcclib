@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -31,13 +32,13 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
  * firing weapon when the arrow joins the level, persisted on the arrow's own persistent data, and
  * read back by UUID while the arrow impacts and damages its target. Arrow position/motion at
  * impact are used to reconstruct the real entry point, so headshot detection does not depend on
- * vanilla's lossy hit result.
+ * vanilla's lossy hit result; the entry point is then classified by {@link HeadshotRules}.
  */
 @EventBusSubscriber(modid = "xlvlib")
 public final class BowImpact {
     private static final String SNAPSHOT_KEY = "xlvlib_bow_snapshot";
 
-    private record PendingHit(AbstractArrow arrow, Entity target, BowContracts.Snapshot snapshot,
+    private record PendingHit(AbstractArrow arrow, Entity target, Entity root, BowContracts.Snapshot snapshot,
                               BowContracts.Hit hit, long gameTime) { }
 
     /** Server-thread collision state for the projectile that just impacted; consumed by the damage events. */
@@ -134,10 +135,10 @@ public final class BowImpact {
         if (snapshot == null) return;
         Entity target = result.getEntity();
         Vec3 p = hitPoint(arrow, target, result);
-        boolean head = isHeadshot(target, p.subtract(target.position()));
+        boolean head = HeadshotRules.isHeadshot(target, p);
         BowContracts.Hit hit = new BowContracts.Hit(arrowId, target.getUUID(), p.x, p.y, p.z, head);
         long now = arrow.level().getGameTime();
-        PENDING.put(arrowId, new PendingHit(arrow, target, snapshot, hit, now));
+        PENDING.put(arrowId, new PendingHit(arrow, target, damageRoot(target), snapshot, hit, now));
         if (PENDING.size() > 256) {
             PENDING.entrySet().removeIf(e -> now - e.getValue().gameTime() > 100L);
         }
@@ -149,14 +150,17 @@ public final class BowImpact {
         return box.clip(arrow.position(), arrow.position().add(arrow.getDeltaMovement())).orElse(result.getLocation());
     }
 
-    private static boolean isHeadshot(Entity target, Vec3 relative) {
-        double eyeHeight = target.getEyeHeight();
-        return relative.y > eyeHeight - 0.25D && relative.y < eyeHeight + 0.25D;
+    /**
+     * Multipart hit entities forward damage to their parent, so the damage, crit and after-hit events
+     * observe the parent living entity rather than the physically hit part.
+     */
+    private static Entity damageRoot(Entity target) {
+        return target instanceof PartEntity<?> part && part.getParent() != null ? part.getParent() : target;
     }
 
-    private static PendingHit pending(AbstractArrow arrow, Entity target) {
+    private static PendingHit pending(AbstractArrow arrow, Entity entity) {
         PendingHit p = PENDING.get(arrow.getUUID());
-        if (p == null || p.arrow() != arrow || p.target() != target) return null;
+        if (p == null || p.arrow() != arrow || (p.target() != entity && p.root() != entity)) return null;
         if (arrow.level().getGameTime() - p.gameTime() > 2L) {
             PENDING.remove(arrow.getUUID());
             return null;
@@ -185,7 +189,8 @@ public final class BowImpact {
 
     private static float damage(PendingHit p, float amount) {
         BowContracts.Snapshot s = p.snapshot();
-        Entity target = p.target();
+        // Damage modifiers inspect the damage root: for multipart targets this is the parent entity.
+        Entity target = p.root();
         Entity owner = p.arrow().getOwner();
         LivingEntity attacker = owner instanceof LivingEntity living && living.getUUID().equals(s.shooter()) ? living : null;
         double factor = 1.0D + s.damageBonus();
