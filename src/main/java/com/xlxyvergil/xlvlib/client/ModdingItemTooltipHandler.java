@@ -114,6 +114,9 @@ public final class ModdingItemTooltipHandler {
         ResourceLocation rarityId = rarityIdOf(stack);
         if (rarityId != null) {
             lines.addAll(LibRarities.lines(rarityId));
+            if (!tooltip.isEmpty()) {
+                tooltip.set(0, LibRarities.colorize(tooltip.get(0), rarityId));
+            }
         }
 
         // ③ 槽位类型行
@@ -257,22 +260,7 @@ public final class ModdingItemTooltipHandler {
      */
     @Nullable
     private static ResourceLocation rarityIdOf(ItemStack stack) {
-        ItemVariantDefinition definition = WeaponModItem.definitionOf(stack);
-        if (definition != null && definition.rarityId() != null
-                && LibRarities.isDeclared(definition.rarityId())) {
-            return definition.rarityId();
-        }
-        // 1.21.1：稀有度是 DataComponents.RARITY 组件，经 ItemStack#getRarity 读取
-        Rarity rarity = stack.getRarity();
-        if (rarity == null) {
-            return null;
-        }
-        for (ResourceLocation id : LibRarities.declaredIds()) {
-            if (LibRarities.get(id) == rarity) {
-                return id;
-            }
-        }
-        return null;
+        return LibRarities.rarityIdOf(stack);
     }
 
     /**
