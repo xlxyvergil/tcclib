@@ -13,6 +13,12 @@
 自 0.2.0 起重新以 jarJar 内嵌 Fused Critical Core（1.0.4）与 SimpleBedrockModel（2.6.2）。
 发布文件名为 `xlvlib-<mod_version>-<minecraft_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.5.3-1.21.1
+
+- JSON 药水效果保持两类通用机制：`xlvlib_triggered_effects` 触发时即时读取卡牌等级计算并施加等级；`xlvlib_stack_effects` 使用 `effects_by_rank` 显式映射卡牌等级到具体 Buff，按原生 amplifier 叠层并封顶刷新。
+- 普通触发效果与弓命中改为按当前装备卡牌读取实时等级，不再使用射出瞬间的最终强度快照；移除旧箭矢效果快照字段。
+- 连击 HUD：连击倍率与连击数改为同排显示，计时条移至文本下方并限制在文本宽度内，无背景。
+
 ## v0.5.2-1.21.1
 
 - 15 个属性型药水效果改用原版属性修饰符，便于兼容的界面显示「当生效后」加成。每级数值固定为原默认值，旧配置中的 `effect_value` 不再生效。
