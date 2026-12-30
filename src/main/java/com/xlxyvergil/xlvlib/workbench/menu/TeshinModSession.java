@@ -657,8 +657,21 @@ public final class TeshinModSession {
         return WeaponModInstallRules.canInstall(context);
     }
 
-    /** 关界面/走远/死亡（{@code TeshinShopMenu.removed} 在 server 调用）：防御写 → 清视图 → 解绑 → 归还。 */
+    /** 保留直接结束会话的调用入口；菜单关闭时使用 finishInto 统一清空。 */
     public void finish(Player player) {
+        List<ItemStack> returns = new ArrayList<>();
+        this.finishInto(returns);
+        for (ItemStack stack : returns) {
+            if (!player.isAlive() || player instanceof net.minecraft.server.level.ServerPlayer server && server.hasDisconnected()) {
+                player.drop(stack, false);
+            } else {
+                player.getInventory().placeItemBackInInventory(stack);
+            }
+        }
+    }
+
+    /** 写回并解除绑定，只移交武器或无武器时的孤立改装件。 */
+    void finishInto(List<ItemStack> returns) {
         if (this.clientSide) {
             return;
         }
@@ -688,11 +701,9 @@ public final class TeshinModSession {
             ItemStack weapon = this.weaponContainer.getItem(0);
             if (!weapon.isEmpty()) {
                 this.weaponContainer.setItem(0, ItemStack.EMPTY);
-                returnToPlayer(player, weapon);
-                return;
-            }
-            for (ItemStack orphan : orphans) {
-                returnToPlayer(player, orphan);
+                returns.add(weapon);
+            } else {
+                returns.addAll(orphans);
             }
         } finally {
             this.applying = prev;
@@ -788,15 +799,6 @@ public final class TeshinModSession {
             return aEmpty && bEmpty;
         }
         return a.getCount() == b.getCount() && ItemStack.matches(a, b);
-    }
-
-    private static void returnToPlayer(Player player, ItemStack stack) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        if (!player.getInventory().add(stack)) {
-            player.drop(stack, false);
-        }
     }
 
     /** 当前绑定武器引用（仅供测试/自查）。 */
