@@ -33,7 +33,7 @@ public final class ComboHud {
         String count = "/" + s.count();
         int tierWidth = (int) Math.ceil(mc.font.width(tier) * 1.5);
         int contentWidth = tierWidth + 2 + mc.font.width(count);
-        int barWidth = Math.min(g.guiWidth(), Math.max(80, contentWidth));
+        int barWidth = Math.min(g.guiWidth(), contentWidth);
         int x = Math.max(0, Math.min(g.guiWidth() - barWidth,
                 (int) Math.round(g.guiWidth() * 0.72 - barWidth / 2.0)));
         int y = Math.max(0, Math.min(g.guiHeight() - 18,
