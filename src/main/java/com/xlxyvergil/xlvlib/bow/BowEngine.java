@@ -6,8 +6,6 @@ import com.xlxyvergil.xlvlib.weapon.WeaponModNbt;
 import com.xlxyvergil.xlvlib.weapon.WeaponMods;
 import com.xlxyvergil.xlvlib.weapon.api.InstalledWeaponMod;
 import java.util.Objects;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.resources.ResourceLocation;
@@ -80,33 +78,66 @@ public final class BowEngine {
         HEADSHOT_TRIGGER_TYPES.add(typeId);
     }
 
-    /**
-     * Resolves the firing weapon's installed cards at shot time into final amplifier/duration specs for
-     * every registered bow hit/headshot trigger type. The firing weapon stack is only read here; the
-     * result is persisted in the arrow snapshot, so later weapon/card changes cannot alter an in-flight
-     * arrow. The engine itself only dispatches the generic hit/headshot events; content mods own the
-     * type ids and effect values.
-     */
-    private static List<BowContracts.TriggeredEffect> resolveTriggeredEffects(ItemStack firingWeapon) {
-        if (firingWeapon == null || firingWeapon.isEmpty()
-                || (HIT_TRIGGER_TYPES.isEmpty() && HEADSHOT_TRIGGER_TYPES.isEmpty())) return List.of();
-        List<BowContracts.TriggeredEffect> effects = new ArrayList<>();
+    /** Persist only source identity: weapon item type, installed slot, variant, definition and trigger type.
+     * Two same-item weapons with the same installed source are intentionally equivalent; no weapon UUID is added. */
+    static net.minecraft.nbt.CompoundTag captureSources(ItemStack firingWeapon) {
+        net.minecraft.nbt.CompoundTag result = new net.minecraft.nbt.CompoundTag();
+        result.putString("Weapon", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(firingWeapon.getItem()).toString());
+        net.minecraft.nbt.ListTag sources = new net.minecraft.nbt.ListTag();
         for (InstalledWeaponMod installed : WeaponMods.readInstalled(firingWeapon)) {
-            ItemStack card = installed.stack();
-            ResourceLocation variantId = WeaponModNbt.readVariantId(card);
-            if (variantId == null) continue;
-            int rank = FusionData.from(card).level();
-            for (TriggeredEffects.Definition definition : TriggeredEffects.resolve(variantId).definitions()) {
-                boolean headshotOnly;
-                if (HEADSHOT_TRIGGER_TYPES.contains(definition.typeId())) headshotOnly = true;
-                else if (HIT_TRIGGER_TYPES.contains(definition.typeId())) headshotOnly = false;
-                else continue;
-                effects.add(new BowContracts.TriggeredEffect(definition.effectId(),
-                        TriggeredEffects.displayLevel(definition, rank) - 1, TriggeredEffects.durationTicks(definition),
-                        headshotOnly));
+            ResourceLocation variant = WeaponModNbt.readVariantId(installed.stack());
+            if (variant == null) continue;
+            for (TriggeredEffects.Definition definition : TriggeredEffects.resolve(variant).definitions()) {
+                boolean headshot = HEADSHOT_TRIGGER_TYPES.contains(definition.typeId());
+                if (!headshot && !HIT_TRIGGER_TYPES.contains(definition.typeId())) continue;
+                if (sources.size() >= 32) break;
+                net.minecraft.nbt.CompoundTag source = new net.minecraft.nbt.CompoundTag();
+                source.putString("Group", installed.group().toString());
+                source.putInt("Index", installed.index());
+                source.putString("Variant", variant.toString());
+                source.putString("Definition", definition.id().toString());
+                source.putString("Type", definition.typeId());
+                source.putBoolean("HeadshotOnly", headshot);
+                sources.add(source);
             }
         }
-        return effects.isEmpty() ? List.of() : List.copyOf(effects);
+        result.put("Sources", sources);
+        return result;
+    }
+
+    static void applyCurrentSources(net.minecraft.nbt.CompoundTag shot, LivingEntity shooter, boolean headshot) {
+        if (shot == null || shooter == null || shooter.level().isClientSide) return;
+        String itemId = shot.getString("Weapon");
+        net.minecraft.nbt.ListTag sources = shot.getList("Sources", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < Math.min(32, sources.size()); i++) {
+            net.minecraft.nbt.CompoundTag entry = sources.getCompound(i);
+            if (!entry.contains("Index", net.minecraft.nbt.Tag.TAG_INT)) continue;
+            BowTriggerSelection.Source source = new BowTriggerSelection.Source(entry.getString("Group"), entry.getInt("Index"),
+                    entry.getString("Variant"), entry.getString("Definition"), entry.getString("Type"), entry.getBoolean("HeadshotOnly"));
+            if (!applyCurrentSource(shooter.getMainHandItem(), itemId, source, shooter, headshot)) {
+                applyCurrentSource(shooter.getOffhandItem(), itemId, source, shooter, headshot);
+            }
+        }
+    }
+
+    private static boolean applyCurrentSource(ItemStack weapon, String itemId, BowTriggerSelection.Source source,
+                                              LivingEntity shooter, boolean headshot) {
+        if (weapon == null || weapon.isEmpty() || !BowTriggerSelection.matchesItem(itemId, net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(weapon.getItem()).toString())) return false;
+        for (InstalledWeaponMod installed : WeaponMods.readInstalled(weapon)) {
+            ItemStack card = installed.stack();
+            ResourceLocation variant = WeaponModNbt.readVariantId(card);
+            if (variant == null) continue;
+            for (TriggeredEffects.Definition definition : TriggeredEffects.resolve(variant).definitions()) {
+                if (!BowTriggerSelection.matches(source, installed.group().toString(), installed.index(), variant.toString(),
+                        definition.id().toString(), definition.typeId(), headshot)) continue;
+                int rank = FusionData.from(card).level();
+                TriggeredEffects.applyEffect(shooter, definition.effectId(),
+                        BowTriggerSelection.currentAmplifier(definition.baseLevel(), definition.levelsPerRank(), rank),
+                        TriggeredEffects.durationTicks(definition));
+                return true;
+            }
+        }
+        return false;
     }
 
     private static double attribute(LivingEntity shooter, Holder<Attribute> attribute, double fallback) {
@@ -127,7 +158,7 @@ public final class BowEngine {
                 s.drawSpeedBonus() + attribute(shooter, LibAttributes.BOW_DRAW_SPEED, 1) - 1,
                 s.extraArrows(), s.penetration() + attribute(shooter, LibAttributes.BOW_PIERCE, 0),
                 s.headshotBonus() + attribute(shooter, LibAttributes.BOW_HEADSHOT_DAMAGE, 0),
-                s.extras(), resolveTriggeredEffects(firingWeapon)));
+                s.extras()));
     }
 
     public static double drawSpeed(ItemStack weapon, LivingEntity shooter) {
