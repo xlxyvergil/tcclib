@@ -29,28 +29,31 @@ public final class ComboHud {
         ComboSnapshot s = com.xlxyvergil.xlvlib.combo.ComboApi.snapshot(mc.player);
         if (s.count() == 0) return;
         GuiGraphics g = event.getGuiGraphics();
-        int x = g.guiWidth() - 72, bottom = g.guiHeight() - 25;
         String tier = s.multiplier() + "×";
+        String count = "/" + s.count();
+        int tierWidth = (int) Math.ceil(mc.font.width(tier) * 1.5);
+        int contentWidth = tierWidth + 2 + mc.font.width(count);
+        int barWidth = Math.min(g.guiWidth(), Math.max(80, contentWidth));
+        int x = Math.max(0, Math.min(g.guiWidth() - barWidth,
+                (int) Math.round(g.guiWidth() * 0.72 - barWidth / 2.0)));
+        int y = Math.max(0, Math.min(g.guiHeight() - 18,
+                (int) Math.round(g.guiHeight() * 0.914 - 9)));
         int accent = ComboClientView.highlighted() ? 0xffffef85 : 0xff50e1cf;
-        g.fill(x + 7, bottom - 56, x + 64, bottom - 21, 0x990d1720);
-        int fill = (int) Math.round(16 * s.progress());
         g.pose().pushPose();
-        g.pose().translate(x + 11, bottom - 52, 0);
-        g.pose().scale(2, 2, 1);
-        g.drawString(mc.font, tier, 0, 0, ComboClientView.highlighted() ? 0xffffff : 0x8593a3, true);
-        if (fill > 0) {
-            g.enableScissor(0, 8 - fill / 2, 26, 9);
-            g.drawString(mc.font, tier, 0, 0, accent, false);
-            g.disableScissor();
-        }
+        g.pose().translate(x, y, 0);
+        g.pose().scale(1.5f, 1.5f, 1);
+        g.drawString(mc.font, tier, 0, 0, accent, true);
         g.pose().popPose();
-        g.drawString(mc.font, Integer.toString(s.count()), x + 11, bottom - 32, 0xffffff, true);
+        g.drawString(mc.font, count, x + tierWidth + 2, y + 5, 0xffc6cbd0, true);
+
+        // A base-only combo has no running timer, so no bar is drawn.
         if (s.combat() > 0 && s.durationTicks() > 0) {
-            int width = (int) Math.min(48, 48.0 * s.remainingTicks() / s.durationTicks());
-            g.fill(x + 11, bottom - 18, x + 59, bottom - 15, 0x99000000);
-            g.fill(x + 11, bottom - 18, x + 11 + width, bottom - 15, s.remainingTicks() * 5 <= s.durationTicks() ? 0xffff6356 : accent);
-            String seconds = String.format(java.util.Locale.ROOT, "%.1fs", s.remainingTicks() / 20.0);
-            g.drawString(mc.font, seconds, x + 11, bottom - 11, 0xffffff, true);
+            double fraction = Math.max(0.0, Math.min(1.0,
+                    (double) s.remainingTicks() / s.durationTicks()));
+            int fill = (int) Math.round(barWidth * fraction);
+            if (fill > 0) {
+                g.fill(x, y + 15, x + fill, y + 18, fraction <= 0.2 ? 0xffff6356 : accent);
+            }
         }
     }
 }
