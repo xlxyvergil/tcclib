@@ -2,6 +2,10 @@ package com.xlxyvergil.xlvlib.client.jei;
 
 import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.registry.LibContent;
+import com.xlxyvergil.xlvlib.registry.LibRarities;
+import net.minecraft.resources.ResourceLocation;
+import java.util.Comparator;
+import java.util.TreeMap;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -12,7 +16,6 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -25,11 +28,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 裂罅碎银的 JEI 类别，页面形式参考 AdvancedLootInfo 的战利品表页：
+ * 裂罅碎银的 JEI 类别：
  * 一张表一页，所有可能产出放在同一页的随机池里（连接器 + 18×18 槽位网格，超出滚动），
- * 概率与数量按 AdvancedLootInfo 的样式写在每个产物槽位的悬停提示里（如「概率：12.5%」「数量：1」）。
+ * 概率与数量写在每个产物槽位的悬停提示里（如「概率：12.5%」「数量：1」）。
  *
- * <p>与 AdvancedLootInfo 一致：产物槽位用 {@code RENDER_ONLY} 角色绘制，另以隐形输入/输出
+ * <p>产物槽位用 {@code RENDER_ONLY} 角色绘制，另以隐形输入/输出
  * 登记裂罅碎银与全部产物，使「在裂罅碎银上按 U」「在产物上按 R」都能打开这一页。</p>
  */
 public class RiftSilverRecipeCategory implements IRecipeCategory<RiftSilverPageRecipe> {
@@ -38,16 +41,16 @@ public class RiftSilverRecipeCategory implements IRecipeCategory<RiftSilverPageR
     public static final RecipeType<RiftSilverPageRecipe> TYPE =
             RecipeType.create(Xlvlib.MODID, "rift_silver", RiftSilverPageRecipe.class);
 
-    /** 与 AdvancedLootInfo 的页面同宽：9 列 18 像素。 */
+    /** 页面宽度：9 列 18 像素。 */
     public static final int CATEGORY_WIDTH = 9 * 18;
 
     /**
-     * 与 AdvancedLootInfo 的安全高度一致：7 行 18 像素。
+     * 安全高度：7 行 18 像素。
      * JEI 的最小配方面板（175）扣除页眉、边距与配方边框后最多能放下 127，这里取 126 保证不被裁切。
      */
     public static final int MAX_SAFE_HEIGHT = 7 * 18;
 
-    /** 右侧滚动条占位（8 宽 + 1 间隔 + 1 边距），与 AdvancedLootInfo 相同。 */
+    /** 右侧滚动条占位（8 宽 + 1 间隔 + 1 边距）。 */
     public static final int SCROLLBAR_EXTRA_WIDTH = 10;
 
     private static final int SLOT_SIZE = 18;
@@ -99,17 +102,31 @@ public class RiftSilverRecipeCategory implements IRecipeCategory<RiftSilverPageR
         return (CATEGORY_WIDTH - CONNECTOR_WIDTH) / SLOT_SIZE;
     }
 
-    static int cellX(int index) {
-        return CONNECTOR_WIDTH + (index % columns()) * SLOT_SIZE;
-    }
+    private record Group(ResourceLocation rarity, int weight) { }
+    private record Cell(RiftSilverPageRecipe.Entry entry, int x, int y, boolean first) { }
 
-    static int cellY(int index) {
-        return CONTENT_Y + (index / columns()) * SLOT_SIZE;
-    }
-
-    static int contentHeight(int entryCount) {
-        int rows = Math.max((entryCount + columns() - 1) / columns(), 1);
-        return CONTENT_Y + rows * SLOT_SIZE;
+    // 同一快照的分母相同，直接按权重分组，不受百分比舍入影响。
+    private static List<Cell> layout(RiftSilverPageRecipe recipe) {
+        Comparator<Group> order = Comparator.comparingInt((Group g) -> LibRarities.order(g.rarity()))
+                .thenComparing(Group::rarity, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(Comparator.comparingInt(Group::weight).reversed());
+        var groups = new TreeMap<Group, List<RiftSilverPageRecipe.Entry>>(order);
+        for (var entry : recipe.entries()) {
+            if (entry.output().isEmpty()) continue;
+            var key = new Group(LibRarities.rarityIdOf(entry.output()), entry.weight());
+            groups.computeIfAbsent(key, ignored -> new ArrayList<>()).add(entry);
+        }
+        List<Cell> cells = new ArrayList<>(recipe.entries().size());
+        int y = CONTENT_Y;
+        for (var group : groups.values()) {
+            y += 13; // 每个概率组独占标题行
+            for (int i = 0; i < group.size(); i++) {
+                cells.add(new Cell(group.get(i), CONNECTOR_WIDTH + i % columns() * SLOT_SIZE,
+                        y + i / columns() * SLOT_SIZE, i == 0));
+            }
+            y += (group.size() + columns() - 1) / columns() * SLOT_SIZE;
+        }
+        return cells;
     }
 
     @Override
@@ -117,16 +134,13 @@ public class RiftSilverRecipeCategory implements IRecipeCategory<RiftSilverPageR
         if (!recipe.input().isEmpty()) {
             builder.addInvisibleIngredients(RecipeIngredientRole.INPUT).addItemStack(recipe.input());
         }
-        List<RiftSilverPageRecipe.Entry> entries = recipe.entries();
-        for (int i = 0; i < entries.size(); i++) {
-            RiftSilverPageRecipe.Entry entry = entries.get(i);
+        List<Cell> cells = layout(recipe);
+        for (int i = 0; i < cells.size(); i++) {
+            Cell cell = cells.get(i);
+            var entry = cell.entry();
             ItemStack output = entry.output();
-            if (output.isEmpty()) {
-                // 空栈不进槽（JEI 里空槽会画成空框，看起来像「缺失的配方」）。
-                continue;
-            }
             // 可见槽位：只负责绘制与悬停提示，不参与 JEI 的合成匹配。
-            builder.addSlot(RecipeIngredientRole.RENDER_ONLY, cellX(i), cellY(i))
+            builder.addSlot(RecipeIngredientRole.RENDER_ONLY, cell.x(), cell.y())
                     .setBackground(guiHelper.getSlotDrawable(), -1, -1)
                     .setSlotName(SLOT_NAME_PREFIX + i)
                     .addItemStack(output)
@@ -138,34 +152,40 @@ public class RiftSilverRecipeCategory implements IRecipeCategory<RiftSilverPageR
 
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder builder, RiftSilverPageRecipe recipe, IFocusGroup focuses) {
-        List<RiftSilverPageRecipe.Entry> entries = recipe.entries();
-        List<RiftSilverScrollWidget.Slot> slots = new ArrayList<>(entries.size());
-        for (int i = 0; i < entries.size(); i++) {
-            RiftSilverPageRecipe.Entry entry = entries.get(i);
-            if (entry.output().isEmpty()) {
-                continue;
+        List<Cell> cells = layout(recipe);
+        List<RiftSilverScrollWidget.Slot> slots = new ArrayList<>(cells.size());
+        int contentHeight = CONTENT_Y;
+        for (int i = 0; i < cells.size(); i++) {
+            Cell cell = cells.get(i);
+            contentHeight = cell.y() + SLOT_SIZE;
+            Component label = Component.empty();
+            String chance = "";
+            if (cell.first()) {
+                ResourceLocation id = LibRarities.rarityIdOf(cell.entry().output());
+                if (id != null) {
+                    label = LibRarities.line(id);
+                    if (label.getString().isEmpty()) label = Component.literal(id.getPath());
+                }
+                chance = formatPercent(cell.entry().chance()) + "%";
             }
-            final int x = cellX(i);
-            final int y = cellY(i);
-            builder.getRecipeSlots().findSlotByName(SLOT_NAME_PREFIX + i).ifPresent(drawable ->
-                    slots.add(new RiftSilverScrollWidget.Slot(drawable, x, y, entry)));
+            var drawable = builder.getRecipeSlots().findSlotByName(SLOT_NAME_PREFIX + i);
+            if (drawable.isPresent()) {
+                slots.add(new RiftSilverScrollWidget.Slot(drawable.get(), cell.y(), label, chance));
+            }
         }
         Component title = getTitle();
-        // 与 AdvancedLootInfo 的战利品表标题提示一致：悬停标题显示完整资源 id。
-        Component titleTooltip = Component.literal(
-                BuiltInRegistries.ITEM.getKey(LibContent.RIFT_SILVER.get()).toString());
         RiftSilverScrollWidget scroll = new RiftSilverScrollWidget(
-                getWidth(), MAX_SAFE_HEIGHT, contentHeight(entries.size()), title, titleTooltip, slots);
+                getWidth(), MAX_SAFE_HEIGHT, contentHeight, title, slots);
         builder.addSlottedWidget(scroll, slots.stream().map(RiftSilverScrollWidget.Slot::drawable).toList());
         builder.addInputHandler(scroll);
     }
 
-    /** 悬停提示：AdvancedLootInfo 样式——键为金色、值为水蓝色，先概率后数量。 */
+    /** 悬停提示：键为金色、值为水蓝色，先概率后数量。 */
     private static void addEntryTooltip(ITooltipBuilder tooltip, RiftSilverPageRecipe.Entry entry) {
-        // 与 AdvancedLootInfo 一致：100% 必得时不显示概率行。
+        // 100% 必得时不显示概率行。
         if (entry.chance() <= 0.9999999) {
             tooltip.add(Component.translatable(KEY_CHANCE,
-                            Component.literal(formatPercent(entry.chance())).withStyle(ChatFormatting.AQUA))
+                            Component.literal(formatPercent(entry.chance()) + "%").withStyle(ChatFormatting.AQUA))
                     .withStyle(ChatFormatting.GOLD));
         }
         tooltip.add(Component.translatable(KEY_COUNT,
@@ -174,7 +194,7 @@ public class RiftSilverRecipeCategory implements IRecipeCategory<RiftSilverPageR
     }
 
     /**
-     * 与 AdvancedLootInfo 的百分比格式一致：最多两位小数并去掉尾随零（{@code 25%}、{@code 12.5%}、
+     * 百分比格式：最多两位小数并去掉尾随零（{@code 25%}、{@code 12.5%}、
      * {@code 8.18%}），小于 1% 时自动增加小数位以保留精度。
      */
     static String formatPercent(double fraction) {

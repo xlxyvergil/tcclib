@@ -5,7 +5,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 /**
- * 裂罅碎银在 JEI 里的整页展示，形式参考 AdvancedLootInfo 的战利品表页面：
+ * 裂罅碎银在 JEI 里的整页展示：
  * 一次使用可能获得的全部改装件放在同一页的随机池里，每项在悬停提示中给出概率与数量。
  *
  * <p>概率来自服务端下发快照里的权重：{@code weight / totalWeight}，与

@@ -15,8 +15,7 @@ import java.util.List;
  * 裂罅碎银的 JEI 条目生成器：从服务端下发的有效条目快照重建产物栈与概率。
  *
  * <p>只在客户端（{@code LibJeiPlugin#registerRecipes}）调用；快照尚未到达时返回空表，
- * 类别暂时为空即可，不抛异常。整页只生成一条配方（与 AdvancedLootInfo 的「一张战利品表
- * 一页」一致），所有可能产出放在同一页里；产物栈一律走 {@link ItemVariantStacks#of}，
+ * 类别暂时为空即可，不抛异常。整页只生成一条配方，所有可能产出放在同一页里；产物栈一律走 {@link ItemVariantStacks#of}，
  * 保证带变体数据、能被 JEI 检索到。</p>
  */
 public final class RiftSilverJeiRecipes {
