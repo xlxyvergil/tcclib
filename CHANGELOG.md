@@ -13,6 +13,11 @@
 当前发布产物通过 jar-in-jar 内嵌 Fused Critical Core 与 SimpleBedrockModel。
 发布文件名为 `xlvlib-<mod_version>-<minecraft_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.5.4-1.20.1
+
+- 修复玩家异常断线时，工作台强化栏、改装栏和出售暂存区的物品可能丢失的问题。正常关闭界面时，物品优先放回背包，放不下的部分掉在脚下；断线或死亡时，物品按原版规则掉落在玩家所在位置。
+- 已安装的改装件随武器一起归还或掉落，不会单独再掉一份。本次修复不包含服务端崩溃或进程被强制结束后的物品恢复。
+
 ## v0.5.3-1.20.1
 
 - JSON 药水效果保持两类通用机制：`xlvlib_triggered_effects` 触发时即时读取卡牌等级计算并施加等级；`xlvlib_stack_effects` 使用 `effects_by_rank` 显式映射卡牌等级到具体 Buff，按原生 amplifier 叠层并封顶刷新。
