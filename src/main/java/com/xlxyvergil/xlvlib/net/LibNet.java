@@ -10,13 +10,14 @@ import java.util.Optional;
 /**
  * xlvlib 自己的网络通道。
  *
- * <p>本库做三件事：把服务端那份 {@code xlvlib-common.toml} 整份发给连上来的客户端；
+ * <p>本库做四件事：把服务端那份 {@code xlvlib-common.toml} 整份发给连上来的客户端；
  * 在数据包同步完成时把服务端的整张变体定义表（id → 原始 JSON 文本）下发给玩家；
  * 同一时机把服务端当前生效的爆头/弱点规则表（实体 id → 规范 JSON 文本）发给客户端，
  * 该快照只用于客户端 F3+B 调试叠加层，不参与服务端判定。
+ * 同一时机把服务端当前有效的裂罅碎银条目发给客户端，供 JEI 显示产物与概率。
  * 仍然没有 dispatch 抽象层、没有包注册表——包多到需要那套东西的时候再抽。</p>
  *
- * <p>协议版本固定为 {@code "9"}，且作为登录期的双向校验条件：改了包的字段就必须升版本，
+ * <p>协议版本固定为 {@code "10"}，且作为登录期的双向校验条件：改了包的字段就必须升版本，
  * 否则新旧两端会互相同意连接然后解析出乱码。
  * （{@code "1"} 是只同步 15 个数值的旧协议；{@code "2"} 是不含变体同步包的版本；
  * {@code "3"} 是含变体定义同步包的版本；{@code "4"} 是移除该通道、变体改为两端各读自己 jar
@@ -24,12 +25,13 @@ import java.util.Optional;
  * {@code "5"} 恢复服务端下发变体定义，并以 {@code registerClientHooks()} 的登出清表取代客户端资源重载；
  * {@code "6"} 新增按源通用变体同步包，即消息 id 2 的 {@code ItemVariantSyncS2CPacket}；
  * {@code "7"} 为 0.3.0 通用变体与商店载荷版本；{@code "8"} 新增数据包槽组定义同步包；
- * {@code "9"} 新增爆头/弱点规则同步包 {@code HeadshotRuleSyncS2CPacket}，仅用于客户端调试叠加层。）</p>
+ * {@code "9"} 新增爆头/弱点规则同步包 {@code HeadshotRuleSyncS2CPacket}，仅用于客户端调试叠加层；
+ * {@code "10"} 新增裂罅碎银条目同步包 {@code RiftSilverSyncS2CPacket}，供客户端 JEI 显示产物与概率。）</p>
  */
 public final class LibNet {
 
     /** 协议版本；包结构一变就升，两端不一致时 Forge 会在登录阶段直接拒绝连接。 */
-    public static final String PROTOCOL_VERSION = "9";
+    public static final String PROTOCOL_VERSION = "10";
 
     /** 通道路径；完整通道名是 {@code xlvlib:main}。 */
     private static final String CHANNEL_PATH = "main";
@@ -41,7 +43,7 @@ public final class LibNet {
         PROTOCOL_VERSION::equals,
         PROTOCOL_VERSION::equals);
 
-    /** 下一个可用的消息 id；配置同步占用 0，通用物品变体同步占用 1，槽组定义同步占用 2，爆头规则同步占用 3。 */
+    /** 下一个可用的消息 id；配置同步占用 0，通用物品变体同步占用 1，槽组定义同步占用 2，爆头规则同步占用 3，裂罅碎银同步占用 4。 */
     private static int nextMessageId;
 
     /** 是否已经注册过（防止 {@link #init()} 被调用多次时重复注册同一个消息 id）。 */
@@ -90,6 +92,14 @@ public final class LibNet {
             HeadshotRuleSyncS2CPacket::encode,
             HeadshotRuleSyncS2CPacket::decode,
             HeadshotRuleSyncS2CPacket::handle,
+            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        // 裂罅碎银有效条目同步（供客户端 JEI 显示产物与概率）
+        CHANNEL.registerMessage(
+            nextMessageId++,
+            RiftSilverSyncS2CPacket.class,
+            RiftSilverSyncS2CPacket::encode,
+            RiftSilverSyncS2CPacket::decode,
+            RiftSilverSyncS2CPacket::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         Xlvlib.LOGGER.debug("xlvlib: 网络通道 xlvlib:{} 已注册，协议版本 {}", CHANNEL_PATH, PROTOCOL_VERSION);
     }
