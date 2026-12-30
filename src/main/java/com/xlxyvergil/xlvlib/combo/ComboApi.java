@@ -13,28 +13,32 @@ public final class ComboApi {
         if (player.level().isClientSide) return player.isLocalPlayer()
                 ? ComboClientView.snapshot(player.level().dimension().location().toString(), player.level().getGameTime())
                 : ComboSnapshot.EMPTY;
-        if (!com.xlxyvergil.xlvlib.util.GunTypeChecker.isHoldingMeleeWeapon(player)) return ComboSnapshot.EMPTY;
-        int initial = nonnegativeInt(player.getAttributeValue(LibAttributes.INITIAL_COMBO.get()));
-        int combat = 0;
-        long remaining = 0;
-        long duration = 0;
-        if (player instanceof ServerPlayer serverPlayer) {
-            ComboState state = state(serverPlayer);
-            normalize(serverPlayer, state);
-            combat = state.combat;
-            duration = state.durationTicks;
-            remaining = combat == 0 ? 0 : Math.max(0, state.expiresAt - player.level().getGameTime());
+        if (player instanceof ServerPlayer server) {
+            return server.getCapability(ComboStorage.CAPABILITY)
+                    .map(state -> snapshot(server, state)).orElse(ComboSnapshot.EMPTY);
         }
-        return ComboSnapshot.of(initial, combat, remaining, duration);
+        if (!com.xlxyvergil.xlvlib.util.GunTypeChecker.isHoldingMeleeWeapon(player)) return ComboSnapshot.EMPTY;
+        return ComboSnapshot.of(nonnegativeInt(player.getAttributeValue(LibAttributes.INITIAL_COMBO.get())), 0, 0, 0);
+    }
+
+    public static ComboSnapshot snapshot(ServerPlayer player, ComboState state) {
+        if (!player.isAlive() || !com.xlxyvergil.xlvlib.util.GunTypeChecker.isHoldingMeleeWeapon(player)) return ComboSnapshot.EMPTY;
+        int initial = nonnegativeInt(player.getAttributeValue(LibAttributes.INITIAL_COMBO.get()));
+        normalize(player, state);
+        long remaining = state.combat == 0 ? 0 : Math.max(0, state.expiresAt - player.level().getGameTime());
+        return ComboSnapshot.of(initial, state.combat, remaining, state.durationTicks);
     }
 
     public static void addCombo(ServerPlayer player, int amount) {
-        ComboState state = state(player);
+        player.getCapability(ComboStorage.CAPABILITY).ifPresent(state -> addCombo(player, state, amount));
+    }
+
+    public static void addCombo(ServerPlayer player, ComboState state, int amount) {
         normalize(player, state);
         if (amount <= 0) return;
         long duration = duration(player);
         if (duration <= 0) {
-            resetCombo(player);
+            resetState(state);
             return;
         }
         state.combat = (int) Math.min(ComboSnapshot.MAX_COUNT, (long) state.combat + amount);
@@ -43,7 +47,10 @@ public final class ComboApi {
     }
 
     public static void resetCombo(ServerPlayer player) {
-        ComboState state = state(player);
+        player.getCapability(ComboStorage.CAPABILITY).ifPresent(ComboApi::resetState);
+    }
+
+    public static void resetState(ComboState state) {
         state.combat = 0;
         state.lastHitTime = -1;
         state.expiresAt = 0;
@@ -60,7 +67,7 @@ public final class ComboApi {
         long now = player.level().getGameTime();
         long duration = duration(player);
         if (state.lastHitTime < 0 || now < state.lastHitTime || now - state.lastHitTime >= duration) {
-            resetCombo(player);
+            resetState(state);
             return;
         }
         state.durationTicks = duration;
