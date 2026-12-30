@@ -64,6 +64,13 @@ public final class VariantSyncHandler {
         LibNet.sendToPlayer(player, new WeaponModSlotSyncS2CPacket(slotRaw));
         Xlvlib.LOGGER.debug("xlvlib: 已向 {} 同步武器改装槽组 {} 条",
                 player.getName().getString(), slotRaw.size());
+        // 裂罅碎银有效条目：在上述变体定义之后下发，客户端据此重建物品栈并显示概率（JEI）。
+        // 即使为空也发送（空表会清空客户端旧快照）。
+        final java.util.List<com.xlxyvergil.xlvlib.riftsilver.RiftSilverSynced.Entry> riftSilverEntries =
+                com.xlxyvergil.xlvlib.riftsilver.RiftSilverEntries.INSTANCE.syncedEntries();
+        LibNet.sendToPlayer(player, new RiftSilverSyncS2CPacket(riftSilverEntries));
+        Xlvlib.LOGGER.debug("xlvlib: 已向 {} 同步裂罅碎银条目 {} 条",
+                player.getName().getString(), riftSilverEntries.size());
     }
 
     /**

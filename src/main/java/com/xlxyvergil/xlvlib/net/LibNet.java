@@ -10,24 +10,25 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /**
  * xlvlib 自己的网络包注册。
  *
- * <p>四件事：把服务端那份 {@code xlvlib-common.toml} 整份发给连上来的客户端；
+ * <p>五件事：把服务端那份 {@code xlvlib-common.toml} 整份发给连上来的客户端；
  * 把服务端装载好的通用物品变体定义表（id → 原始 JSON）下发给客户端
  * （{@link ItemVariantSyncS2CPacket}）；把服务端当前生效的爆头/弱点规则表发给客户端
  * （{@link HeadshotRuleSyncS2CPacket}，仅用于客户端 F3+B 调试叠加层，不参与服务端判定）；
+ * 把服务端当前有效的裂罅碎银条目发给客户端（{@link RiftSilverSyncS2CPacket}，供 JEI 显示产物与概率）；
  * 注册工作台商店的 5 个载荷（{@link WorkbenchNet}）。</p>
  *
  * <p><b>1.21.1 迁移</b>：旧版 Forge 的「单通道 + 编号注册消息」模型整套没有了，改为监听
  * {@link RegisterPayloadHandlersEvent}（mod 总线事件），用 {@link PayloadRegistrar#playToClient}
  * / {@link PayloadRegistrar#playToServer} 声明方向。发送侧用 {@link PacketDistributor}。</p>
  *
- * <p>协议版本固定为 {@code "9"}：{@code "1"}~{@code "6"} 为旧版本；{@code "7"} = 0.3.0，
+ * <p>协议版本固定为 {@code "10"}：{@code "1"}~{@code "6"} 为旧版本；{@code "7"} = 0.3.0，
  * 通用物品变体同步 + 工作台商店载荷并入同一注册器；{@code "8"} 新增数据包槽组定义同步；
- * {@code "9"} 新增爆头/弱点规则同步载荷，仅用于客户端调试叠加层。</p>
+ * {@code "9"} 新增爆头/弱点规则同步载荷，仅用于客户端调试叠加层；{@code "10"} 新增裂罅碎银条目同步载荷。</p>
  */
 public final class LibNet {
 
     /** 协议版本；包结构一变就升，两端不一致时在登录阶段直接被拒绝。 */
-    public static final String PROTOCOL_VERSION = "9";
+    public static final String PROTOCOL_VERSION = "10";
 
     private LibNet() {
     }
@@ -54,6 +55,11 @@ public final class LibNet {
             HeadshotRuleSyncS2CPacket.TYPE,
             HeadshotRuleSyncS2CPacket.STREAM_CODEC,
             HeadshotRuleSyncS2CPacket::handle);
+        // 裂罅碎银有效条目同步（供客户端 JEI 显示产物与概率）
+        registrar.playToClient(
+            RiftSilverSyncS2CPacket.TYPE,
+            RiftSilverSyncS2CPacket.STREAM_CODEC,
+            RiftSilverSyncS2CPacket::handle);
         // 0.3.0：工作台商店载荷（原 XLCC WorkbenchNet 下沉）
         WorkbenchNet.register(registrar);
         Xlvlib.LOGGER.debug("xlvlib: 网络包已注册，协议版本 {}", PROTOCOL_VERSION);
@@ -76,6 +82,11 @@ public final class LibNet {
 
     /** 下发服务端当前生效的爆头/弱点规则表，仅用于客户端 F3+B 调试叠加层。 */
     public static void sendToPlayer(final ServerPlayer player, final HeadshotRuleSyncS2CPacket packet) {
+        PacketDistributor.sendToPlayer(player, packet);
+    }
+
+    /** 下发服务端当前有效的裂罅碎银条目快照（客户端 JEI 展示产物与概率用）。 */
+    public static void sendToPlayer(final ServerPlayer player, final RiftSilverSyncS2CPacket packet) {
         PacketDistributor.sendToPlayer(player, packet);
     }
 }

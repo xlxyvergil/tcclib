@@ -76,10 +76,17 @@ public final class RiftSilverEntries extends SimpleJsonResourceReloadListener {
         }
     }
 
-    /** Build the current valid pool first, then perform exactly one weighted draw. */
-    public ItemStack draw(RandomSource random) {
-        List<ItemStack> stacks = new ArrayList<>();
-        List<Integer> ends = new ArrayList<>();
+    /** 一条通过当前全部校验的条目：原始条目 + 已构造好的产物栈。 */
+    public record Resolved(Entry entry, ItemStack stack) { }
+
+    /** 当前有效池：抽取顺序的条目与总权重；抽取与 JEI 展示共用同一套口径。 */
+    public record Pool(List<Resolved> entries, int totalWeight) {
+        public Pool { entries = List.copyOf(entries); }
+    }
+
+    /** Build the current valid pool (same validation and order as {@link #draw}). */
+    public Pool buildPool() {
+        List<Resolved> resolved = new ArrayList<>();
         int total = 0;
         for (Contributor source : snapshot) for (Entry entry : source.entries()) {
             try {
@@ -89,16 +96,37 @@ public final class RiftSilverEntries extends SimpleJsonResourceReloadListener {
                 ItemStack candidate = ItemVariantStacks.of(item, entry.variant());
                 if (candidate.isEmpty() || mod.profileOf(candidate) == null) throw new IllegalArgumentException("invalid host or variant");
                 int next = Math.addExact(total, (int) entry.weight());
-                stacks.add(candidate);
-                ends.add(next);
+                resolved.add(new Resolved(entry, candidate));
                 total = next;
             } catch (RuntimeException ex) {
                 Xlvlib.LOGGER.warn("Skipping rift silver entry {} / {} in {}: {}", entry.item(), entry.variant(), source.resource(), ex.toString());
             }
         }
-        if (total == 0) return ItemStack.EMPTY;
-        int roll = random.nextInt(total);
+        return new Pool(resolved, total);
+    }
+
+    /** 当前有效条目的同步快照（服务端在数据包同步时下发给客户端，供 JEI 展示概率）。 */
+    public List<RiftSilverSynced.Entry> syncedEntries() {
+        List<Resolved> resolved = buildPool().entries();
+        List<RiftSilverSynced.Entry> list = new ArrayList<>(resolved.size());
+        for (Resolved entry : resolved) {
+            list.add(new RiftSilverSynced.Entry(entry.entry().item(), entry.entry().variant(), (int) entry.entry().weight()));
+        }
+        return List.copyOf(list);
+    }
+
+    /** Build the current valid pool first, then perform exactly one weighted draw. */
+    public ItemStack draw(RandomSource random) {
+        Pool pool = buildPool();
+        if (pool.totalWeight() == 0) return ItemStack.EMPTY;
+        List<Integer> ends = new ArrayList<>(pool.entries().size());
+        int total = 0;
+        for (Resolved resolved : pool.entries()) {
+            total += (int) resolved.entry().weight();
+            ends.add(total);
+        }
+        int roll = random.nextInt(pool.totalWeight());
         int selected = Weights.index(ends, roll);
-        return selected < 0 ? ItemStack.EMPTY : stacks.get(selected);
+        return selected < 0 ? ItemStack.EMPTY : pool.entries().get(selected).stack();
     }
 }

@@ -29,7 +29,8 @@ import java.util.List;
 /**
  * xlcc 自己的 JEI 插件。
  *
- * <p>注册属于 xlcc 的六类展示：赤毒转换、融合容器合并、裂罅揭示，以及泰辛工作台的商店购买 / 可出售 / 可强化。
+ * <p>注册属于 xlcc 的七类展示：赤毒转换、融合容器合并、裂罅揭示、裂罅碎银产出，
+ * 以及泰辛工作台的商店购买 / 可出售 / 可强化。
  * 崩坏结晶合成与饰品进化路径不由本模组注册。</p>
  *
  * <p>融合升级曾经也是这里的一个类别（合成台 + 融合容器），现在升级改由泰辛工作台的「强化」页完成，
@@ -74,7 +75,7 @@ public final class LibJeiPlugin implements IModPlugin {
     }
 
     /**
-     * 注册六个类别；GUI 辅助器由 JEI 注入，类别的图标/箭头都从它创建。
+     * 注册七个类别；GUI 辅助器由 JEI 注入，类别的图标/箭头都从它创建。
      */
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
@@ -83,6 +84,7 @@ public final class LibJeiPlugin implements IModPlugin {
                 new KuvaConversionRecipeCategory(guiHelper),
                 new FusionVesselCombineRecipeCategory(guiHelper),
                 new RivenRevealRecipeCategory(guiHelper),
+                new RiftSilverRecipeCategory(guiHelper),
                 new ShopPurchaseRecipeCategory(guiHelper),
                 new ShopSellableRecipeCategory(guiHelper),
                 new ShopUpgradeableRecipeCategory(guiHelper));
@@ -120,6 +122,9 @@ public final class LibJeiPlugin implements IModPlugin {
         // ---- 裂罅揭示：同样本地生成（RivenType × 变体定义），不读 RecipeManager。
         // 放在 level != null 之后是必需的：产物栈要靠已同步的变体定义才带得上数据组件。
         registration.addRecipes(RivenRevealRecipeCategory.TYPE, TeshinJeiRecipes.rivenReveals());
+
+        // ---- 裂罅碎银产出：由服务端下发的有效条目快照按权重换算概率，不读 RecipeManager。
+        registration.addRecipes(RiftSilverRecipeCategory.TYPE, RiftSilverJeiRecipes.recipes());
     }
 
     /**
@@ -138,6 +143,8 @@ public final class LibJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(teshinWorkbench.copy(), ShopPurchaseRecipeCategory.TYPE);
         registration.addRecipeCatalyst(teshinWorkbench.copy(), ShopSellableRecipeCategory.TYPE);
         registration.addRecipeCatalyst(teshinWorkbench.copy(), ShopUpgradeableRecipeCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(LibContent.RIFT_SILVER.get()),
+                RiftSilverRecipeCategory.TYPE);
     }
 
     /**
