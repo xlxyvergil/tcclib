@@ -13,6 +13,22 @@
 自 0.2.0 起重新以 jarJar 内嵌 Fused Critical Core（1.0.4）与 SimpleBedrockModel（2.6.2）。
 发布文件名为 `xlvlib-<mod_version>-<minecraft_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.5.5-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1。
+
+- 奥罗金催化剂与 Forma 增加 tooltip 功能说明：催化剂写明催化效果（每把武器一次，改装容量上限由 30 提升至 60，状态永久保留），Forma 写明极化规则（为空改装槽设置极性，同极性容量消耗 -50%、异极性 +25%，每个空槽消耗 1 个），两者均标注使用入口为泰辛工作台的改装面板。
+- 两个材料改为独立物品类（`modding.OrokinCatalystItem`、`modding.FormaItem`），注册表中的全限定类名改为显式 import。
+
+### English
+
+For NeoForge 1.21.1.
+
+- The Orokin Catalyst and Forma tooltips now explain what they do. The Catalyst line states that it permanently catalyzes the current weapon (once per weapon, modding capacity cap raised from 30 to 60, the state is kept forever); the Forma lines state the polarization rules (sets the polarity of an empty mod slot, matching polarity costs 50% capacity, mismatched polarity costs 125%, one Forma per empty slot). Both point to the Teshin Workbench modding panel as the place to use them.
+- Both materials now use dedicated item classes (`modding.OrokinCatalystItem`, `modding.FormaItem`), and the registry references them through explicit imports instead of fully-qualified names.
+
 ## v0.5.4-1.21.1
 
 - 修复玩家异常断线时，工作台强化栏、改装栏和出售暂存区的物品可能丢失的问题。正常关闭界面时，物品优先放回背包，放不下的部分掉在脚下；断线或死亡时，物品按原版规则掉落在玩家所在位置。

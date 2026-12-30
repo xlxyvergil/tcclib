@@ -2,6 +2,9 @@ package com.xlxyvergil.xlvlib.registry;
 
 import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.fusion.FusionVesselItem;
+import com.xlxyvergil.xlvlib.modding.FormaItem;
+import com.xlxyvergil.xlvlib.modding.OrokinCatalystItem;
+import com.xlxyvergil.xlvlib.riftsilver.RiftSilverItem;
 import com.xlxyvergil.xlvlib.riven.RivenItem;
 import com.xlxyvergil.xlvlib.recipe.FusionVesselCombineRecipe;
 import com.xlxyvergil.xlvlib.recipe.FusionVesselCombineRecipeSerializer;
@@ -94,7 +97,7 @@ public final class LibContent {
             () -> new FusionVesselItem(new Item.Properties().stacksTo(64)));
 
     public static final DeferredHolder<Item, Item> RIFT_SILVER = ITEMS.register("rift_silver",
-            () -> new com.xlxyvergil.xlvlib.riftsilver.RiftSilverItem(new Item.Properties()));
+            () -> new RiftSilverItem(new Item.Properties()));
 
     /** 未揭秘裂罅（库提供模型与基础物品）。 */
     public static final DeferredHolder<Item, Item> RIVEN_UNIDENTIFIED = ITEMS.register("riven_unidentified",
@@ -106,11 +109,11 @@ public final class LibContent {
 
     /** 奥罗金催化剂（xlvlib:orokin_catalyst）：可堆叠 64 的改装材料，用于永久催化装备（容量 30 → 60）。 */
     public static final DeferredHolder<Item, Item> OROKIN_CATALYST = ITEMS.register("orokin_catalyst",
-            () -> new Item(new Item.Properties().stacksTo(64)));
+            () -> new OrokinCatalystItem(new Item.Properties().stacksTo(64)));
 
     /** Forma（xlvlib:forma）：可堆叠 64 的改装材料，用于把空改装槽设置为指定极性。 */
     public static final DeferredHolder<Item, Item> FORMA = ITEMS.register("forma",
-            () -> new Item(new Item.Properties().stacksTo(64)));
+            () -> new FormaItem(new Item.Properties().stacksTo(64)));
 
     // ---------------- 方块实体 ----------------
 
