@@ -31,20 +31,31 @@ public final class ComboHud {
         GuiGraphics g = event.getGuiGraphics();
         String tier = s.multiplier() + "×";
         String count = "/" + s.count();
-        int tierWidth = (int) Math.ceil(mc.font.width(tier) * 1.5);
-        int contentWidth = tierWidth + 2 + mc.font.width(count);
+        float tierScale = 1.95f;
+        float countScale = 1.3f;
+        int tierWidth = (int) Math.ceil(mc.font.width(tier) * tierScale);
+        int countWidth = (int) Math.ceil(mc.font.width(count) * countScale);
+        int contentWidth = tierWidth + 2 + countWidth;
         int barWidth = Math.min(g.guiWidth(), contentWidth);
+        int tierHeight = (int) Math.ceil(mc.font.lineHeight * tierScale);
+        int countHeight = (int) Math.ceil(mc.font.lineHeight * countScale);
+        int totalHeight = tierHeight + 5;
         int x = Math.max(0, Math.min(g.guiWidth() - barWidth,
                 (int) Math.round(g.guiWidth() * 0.72 - barWidth / 2.0)));
-        int y = Math.max(0, Math.min(g.guiHeight() - 18,
-                (int) Math.round(g.guiHeight() * 0.914 - 9)));
-        int accent = ComboClientView.highlighted() ? 0xffffef85 : 0xff50e1cf;
+        int y = Math.max(0, Math.min(g.guiHeight() - totalHeight,
+                (int) Math.round(g.guiHeight() * 0.914 - totalHeight / 2.0)));
+        int color = 0xffc6cbd0;
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
-        g.pose().scale(1.5f, 1.5f, 1);
-        g.drawString(mc.font, tier, 0, 0, accent, true);
+        g.pose().scale(tierScale, tierScale, 1);
+        g.drawString(mc.font, tier, 0, 0, color, true);
         g.pose().popPose();
-        g.drawString(mc.font, count, x + tierWidth + 2, y + 5, 0xffc6cbd0, true);
+        int countY = y + Math.max(0, (tierHeight - countHeight) / 2);
+        g.pose().pushPose();
+        g.pose().translate(x + tierWidth + 2, countY, 0);
+        g.pose().scale(countScale, countScale, 1);
+        g.drawString(mc.font, count, 0, 0, color, true);
+        g.pose().popPose();
 
         // A base-only combo has no running timer, so no bar is drawn.
         if (s.combat() > 0 && s.durationTicks() > 0) {
@@ -52,7 +63,8 @@ public final class ComboHud {
                     (double) s.remainingTicks() / s.durationTicks()));
             int fill = (int) Math.round(barWidth * fraction);
             if (fill > 0) {
-                g.fill(x, y + 15, x + fill, y + 18, fraction <= 0.2 ? 0xffff6356 : accent);
+                int barY = y + tierHeight + 2;
+                g.fill(x, barY, x + fill, barY + 3, 0xff50e1cf);
             }
         }
     }

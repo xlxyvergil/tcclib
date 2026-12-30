@@ -37,7 +37,7 @@ public final class ComboApi {
             resetCombo(player);
             return;
         }
-        state.combat = (int) Math.min(Integer.MAX_VALUE, (long) state.combat + amount);
+        state.combat = (int) Math.min(ComboSnapshot.MAX_COUNT, (long) state.combat + amount);
         state.lastHitTime = player.level().getGameTime();
         normalize(player, state);
     }
