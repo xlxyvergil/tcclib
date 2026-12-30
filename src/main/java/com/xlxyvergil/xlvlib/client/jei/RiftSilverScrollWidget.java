@@ -25,8 +25,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 裂罅碎银页面的可滚动内容区，布局与交互参考 AdvancedLootInfo 的战利品表页面：
- * 标题行（悬停显示物品 id）、随机池连接器（7×18 小标签，悬停说明获得方式）、
+ * 裂罅碎银页面的可滚动内容区：
+ * 标题行、随机池连接器（7×18 小标签，悬停说明获得方式）、
  * 18×18 槽位网格（每行 8 个，超出换行）、右侧滚动条（滚轮 / 点击 / 拖动）。
  *
  * <p>槽位本身由 JEI 的 {@link IRecipeSlotDrawable} 绘制，本类只负责内容区裁剪、
@@ -36,8 +36,6 @@ final class RiftSilverScrollWidget implements IRecipeWidget, IJeiInputHandler, I
 
     private static final int SLOT_SIZE = 18;
     private static final int CONNECTOR_WIDTH = 7;
-    private static final int CONTENT_Y = 10;
-    private static final int TITLE_HEIGHT = 8;
     private static final int SCROLLBAR_WIDTH = 8;
     private static final int SCROLLBAR_OFFSET = SCROLLBAR_WIDTH + 1;
     private static final int MIN_MARKER_HEIGHT = 14;
@@ -55,26 +53,24 @@ final class RiftSilverScrollWidget implements IRecipeWidget, IJeiInputHandler, I
     private static final String KEY_NOTE = "jei.xlvlib.rift_silver.note";
 
     /** 页面里的一条条目：JEI 槽位 + 内容坐标 + 数据。 */
-    record Slot(IRecipeSlotDrawable drawable, int x, int y, RiftSilverPageRecipe.Entry entry) { }
+    record Slot(IRecipeSlotDrawable drawable, int y, Component label, String chance) { }
 
     private final int width;
     private final int height;
     private final int contentHeight;
     private final Component title;
-    private final Component titleTooltip;
     private final List<Slot> slots;
 
-    /** 纵向滚动量（0 = 顶部，1 = 底部），与 AdvancedLootInfo 的滚动条模型一致。 */
+    /** 纵向滚动量（0 = 顶部，1 = 底部）。 */
     private float scrollOffsetY = 0.0F;
     private double dragOriginY = -1;
 
     RiftSilverScrollWidget(int width, int height, int contentHeight,
-                           Component title, Component titleTooltip, List<Slot> slots) {
+                           Component title, List<Slot> slots) {
         this.width = width;
         this.height = height;
         this.contentHeight = contentHeight;
         this.title = title;
-        this.titleTooltip = titleTooltip;
         this.slots = List.copyOf(slots);
     }
 
@@ -104,16 +100,27 @@ final class RiftSilverScrollWidget implements IRecipeWidget, IJeiInputHandler, I
         try {
             Font font = Minecraft.getInstance().font;
             guiGraphics.drawString(font, title, 0, 0, COLOR_TEXT, false);
-            drawConnector(guiGraphics, 0, CONTENT_Y);
+            for (Slot slot : slots) {
+                if (slot.chance().isEmpty() || isOutsideViewport(slot.y(), scrollY)) continue;
+                int y = slot.y() - 11;
+                int right = viewportWidth() - 3 - font.width(slot.chance());
+                guiGraphics.fill(CONNECTOR_WIDTH, y - 1, viewportWidth() - 1, y + 9, 0xFF373737);
+                float scale = Math.min(1F, (right - CONNECTOR_WIDTH - 5F) / Math.max(1, font.width(slot.label())));
+                pose.pushPose();
+                pose.translate(CONNECTOR_WIDTH + 2, y, 0);
+                pose.scale(scale, scale, 1F);
+                guiGraphics.drawString(font, slot.label(), 0, 0, 0xFFFFFFFF, false);
+                pose.popPose();
+                guiGraphics.drawString(font, slot.chance(), right, y, 0xFF55FFFF, false);
+                drawConnector(guiGraphics, 0, slot.y());
+            }
+            // JEI 已按注册坐标绘制槽位，只补偿背景的 (-1, -1) 偏移。
+            pose.translate(1, 1, 0);
             for (Slot slot : slots) {
                 if (isOutsideViewport(slot.y(), scrollY)) {
                     continue;
                 }
-                pose.pushPose();
-                // 与 AdvancedLootInfo 相同：槽位背景本身按 (-1, -1) 偏移绘制，内容里 +1 对齐到 18 像素网格。
-                pose.translate(slot.x() + 1, slot.y() + 1, 0);
                 slot.drawable().draw(guiGraphics);
-                pose.popPose();
             }
         } finally {
             pose.popPose();
@@ -122,7 +129,7 @@ final class RiftSilverScrollWidget implements IRecipeWidget, IJeiInputHandler, I
         drawScrollbar(guiGraphics);
     }
 
-    /** 7×18 的随机池连接器：灰色小标签 + 竖排 "RND"，与 AdvancedLootInfo 的组连接器外观相近。 */
+    /** 7×18 的随机池连接器：灰色小标签 + 竖排 "RND"。 */
     private static void drawConnector(GuiGraphics guiGraphics, int x, int y) {
         guiGraphics.fill(x, y, x + CONNECTOR_WIDTH, y + SLOT_SIZE, COLOR_CONNECTOR_BG);
         guiGraphics.fill(x, y, x + CONNECTOR_WIDTH, y + 1, COLOR_CONNECTOR_BORDER);
@@ -164,8 +171,8 @@ final class RiftSilverScrollWidget implements IRecipeWidget, IJeiInputHandler, I
         return Math.max(contentHeight - height, 0);
     }
 
-    private float scrollAmountY() {
-        return hiddenAmountY() * scrollOffsetY;
+    private int scrollAmountY() {
+        return Math.round(hiddenAmountY() * scrollOffsetY);
     }
 
     private int trackHeight() {
@@ -225,11 +232,10 @@ final class RiftSilverScrollWidget implements IRecipeWidget, IJeiInputHandler, I
         if (!isMouseOverContent(mouseX, mouseY)) {
             return Optional.empty();
         }
-        float scrollY = scrollAmountY();
+        int offsetY = 1 - scrollAmountY();
         for (Slot slot : slots) {
-            if (slot.drawable().isMouseOver(mouseX, mouseY + scrollY)) {
-                // 与 AdvancedLootInfo 相同：槽位在内容坐标上整体 +1 绘制，偏移里补回这 1 像素与滚动量。
-                return Optional.of(new RecipeSlotUnderMouse(slot.drawable(), 1, (int) (1.0F - scrollY)));
+            if (slot.drawable().isMouseOver(mouseX - 1, mouseY - offsetY)) {
+                return Optional.of(new RecipeSlotUnderMouse(slot.drawable(), 1, offsetY));
             }
         }
         return Optional.empty();
@@ -241,13 +247,9 @@ final class RiftSilverScrollWidget implements IRecipeWidget, IJeiInputHandler, I
             return;
         }
         double contentY = mouseY + scrollAmountY();
-        if (mouseX >= 0 && mouseX < Minecraft.getInstance().font.width(title)
-                && contentY >= 0 && contentY < TITLE_HEIGHT) {
-            tooltip.add(titleTooltip);
-            return;
-        }
         if (mouseX >= 0 && mouseX < CONNECTOR_WIDTH
-                && contentY >= CONTENT_Y && contentY < CONTENT_Y + SLOT_SIZE) {
+                && slots.stream().anyMatch(slot -> !slot.chance().isEmpty()
+                        && contentY >= slot.y() && contentY < slot.y() + SLOT_SIZE)) {
             tooltip.add(Component.translatable(KEY_RANDOM).withStyle(ChatFormatting.GOLD));
             tooltip.add(Component.translatable(KEY_NOTE).withStyle(ChatFormatting.GRAY));
         }
