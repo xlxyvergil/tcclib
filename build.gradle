@@ -133,6 +133,23 @@ dependencies {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// ModDevGradle wires the mapped game libraries to main only; reuse them for smoke checks.
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.runtimeClasspath
+
+// Standalone regression checks use the mapped game classpath, without a JUnit dependency.
+fileTree('src/test/java').matching { include '**/*Smoke.java' }.visit { entry ->
+    if (entry.directory) return
+    def className = entry.path.replace('/', '.').replaceFirst(/\.java$/, '')
+    def smoke = tasks.register(entry.name - '.java', JavaExec) {
+        dependsOn testClasses
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = className
+    }
+    tasks.named('test') { exclude '**/*Smoke*.class'; dependsOn smoke }
+}
+
 neoForge {
     version = project.neo_version
     runs {

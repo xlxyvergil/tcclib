@@ -75,9 +75,44 @@ Omit the whole field if unused. When present, each entry must have all listed fi
 
 ### 注册自定义触发类型 / Registering custom trigger types
 
-通用事件（`on_owner_kill`、`on_owner_hurt`、`on_equip`、`on_headshot`、`on_headshot_kill`、`on_gun_kill`）由 XLVLib 内置并分发，数据包可直接使用。内容模组专属事件在模组构造期调用 `TriggeredEffects.registerType(String typeId, Component displayName)` 注册带命名空间的类型 ID（重复注册相同显示名为幂等，冲突的重复注册抛出异常），并在自己的事件入口对实际安装卡栈调用 `TriggeredEffects.apply(LivingEntity owner, ItemStack modStack, String typeId)`；JSON 中未注册的 `type` 会使整组定义失效。弓/弩命中与爆头属于内容模组专属类型：注册类型后，通用命中事件调用 `BowEngine.registerHitTriggerType(typeId)`，爆头事件调用 `BowEngine.registerHeadshotTriggerType(typeId)`（一个类型只归入一个类别）；弓弩引擎在开火时从开火武器已安装卡中快照匹配定义的最终效果、等级与时长，经箭矢 NBT 持久化，并在服务端成功命中（命中类别）或确认爆头（爆头类别）时由库里统一施加给实际射手，内容模组无需自行编写命中/爆头触发逻辑。
+通用事件（`on_owner_kill`、`on_owner_hurt`、`on_equip`、`on_headshot`、`on_headshot_kill`、`on_gun_kill`）由 XLVLib 内置并分发，数据包可直接使用。内容模组专属事件在模组构造期调用 `TriggeredEffects.registerType(String typeId, Component displayName)` 注册带命名空间的类型 ID（重复注册相同显示名为幂等，冲突的重复注册抛出异常），并在自己的事件入口对实际安装卡栈调用 `TriggeredEffects.apply(LivingEntity owner, ItemStack modStack, String typeId)`；JSON 中未注册的 `type` 会使整组定义失效。弓/弩命中与爆头属于内容模组专属类型：注册类型后，通用命中事件调用 `BowEngine.registerHitTriggerType(typeId)`，爆头事件调用 `BowEngine.registerHeadshotTriggerType(typeId)`（一个类型只归入一个类别）。
 
-General events (`on_owner_kill`, `on_owner_hurt`, `on_equip`, `on_headshot`, `on_headshot_kill`, `on_gun_kill`) are built into XLVLib and dispatched by the library, so datapacks can use them directly. For content-mod exclusive events, call `TriggeredEffects.registerType(String typeId, Component displayName)` during mod construction (same display name is idempotent; a conflicting duplicate throws), then call `TriggeredEffects.apply(LivingEntity owner, ItemStack modStack, String typeId)` from the mod's own event entry with the real installed card stack. An unregistered JSON `type` invalidates the entire array. Bow/crossbow hit and headshot are exclusive content-mod trigger categories: after registering a type, call `BowEngine.registerHitTriggerType(typeId)` for every successful hit or `BowEngine.registerHeadshotTriggerType(typeId)` for headshot-only (a type belongs to one category). At shot time the bow engine snapshots the final effect, level and duration of matching definitions from the firing weapon's installed cards, persists them in the arrow NBT, and the library applies them to the actual shooter on a successful server-side hit or confirmed headshot respectively; content mods write no hit/headshot trigger logic themselves.
+General events (`on_owner_kill`, `on_owner_hurt`, `on_equip`, `on_headshot`, `on_headshot_kill`, `on_gun_kill`) are built into XLVLib and dispatched by the library, so datapacks can use them directly. For content-mod exclusive events, call `TriggeredEffects.registerType(String typeId, Component displayName)` during mod construction (same display name is idempotent; a conflicting duplicate throws), then call `TriggeredEffects.apply(LivingEntity owner, ItemStack modStack, String typeId)` from the mod's own event entry with the real installed card stack. An unregistered JSON `type` invalidates the entire array. Bow/crossbow hit and headshot are exclusive content-mod trigger categories: after registering a type, call `BowEngine.registerHitTriggerType(typeId)` for every successful hit or `BowEngine.registerHeadshotTriggerType(typeId)` for headshot-only (a type belongs to one category).
+
+弓弩触发只在箭矢 NBT 保存开火时的来源：武器物品 ID、槽组与索引、卡牌变体、定义 ID、类型及是否仅爆头。服务端成功命中时按主手优先、副手其次查找匹配来源；仅爆头项还须确认爆头。使用当前定义中的效果、时长与当前卡的融合等级给射手结算。卸卡、换成不匹配的武器或移除定义会跳过该来源；飞行中新增的定义不会补触发。无需武器 UUID。超过 1024 个来源槽、4096 个触发项或 1 MiB 估算预算会丢弃整份触发来源，不截断执行。
+
+For bow triggers, arrow NBT records only the firing weapon item ID, slot group and index, card variant, definition ID, type and headshot flag. On a successful server hit, the library checks the shooter's main hand first, then the off hand. Headshot-only entries require a confirmed headshot. Matching sources apply the current effect and duration at the card's current fusion rank. Missing sources are skipped; newly added definitions cannot trigger retroactively. Matching does not require a weapon UUID. Exceeding 1,024 source slots, 4,096 triggers or the estimated 1 MiB budget discards all trigger sources rather than applying a prefix.
+
+## 叠层和连击 / Stacks and combos
+
+以下是合并进卡牌变体的顶层字段，示例使用内部融合等级 0、1。 / Merge these top-level fields into a card variant. The example uses internal fusion ranks 0 and 1.
+
+```json
+{
+  "maxLevel": 1,
+  "xlvlib_stack_effects": [
+    {
+      "trigger": "melee_kill",
+      "effects_by_rank": { "0": "minecraft:speed", "1": "minecraft:haste" },
+      "max_stacks": 4,
+      "duration_seconds": 5.5,
+      "hidden": false,
+      "legacy_effects": ["minecraft:luck"]
+    }
+  ],
+  "xlvlib_combo": {
+    "extra_combo_chance": 0.15,
+    "crit_chance_per_multiplier": [0.02, 0.04]
+  }
+}
+```
+
+- 叠层 `trigger` 使用 `owner_kill`、`owner_hurt`（持有者击杀、造成伤害）、`melee_kill`、`melee_hurt`（额外要求手持近战武器），或枪械事件 `on_headshot`、`on_gun_kill`、`on_headshot_kill`。`effects_by_rank` 必须恰好覆盖 0 到 `maxLevel`，每级使用不同的已注册效果 ID。`legacy_effects` 可选，列出需要清除的旧效果，同一项内所有 ID 不得重复。`hidden` 默认 false，true 隐藏粒子和图标。
+- Stack triggers are owner kills/damage dealt (`owner_kill`, `owner_hurt`), the same while holding a melee weapon (`melee_kill`, `melee_hurt`), or gun events (`on_headshot`, `on_gun_kill`, `on_headshot_kill`). Map every rank from 0 through `maxLevel` exactly once. Use distinct registered IDs across the mapping and optional legacy cleanup list within each entry. Optional `hidden` defaults to false; true hides particles and the icon.
+- 每次触发按当前等级选择效果，清除其他等级及旧效果，选中效果从一层开始或加一层，达到上限仍刷新时长。`max_stacks` 为整数 1–256（放大器 0–255），不改变普通触发等级上限 128。`duration_seconds` 为正数，乘 20 向上取整后须在 1–2147483647 刻内。坏项或任一未注册效果（包括非当前等级和旧效果）只跳过该项，不改动现有效果；后续项继续按顺序执行，即使指向相同效果。示例会清除幸运；实际使用建议选专用效果。
+- Each trigger selects by live rank, clears other mapped and legacy effects, starts at one stack or adds one, and refreshes duration even at the cap. Integer `max_stacks` is 1–256 (amplifier 0–255); ordinary triggered levels still cap at 128. Positive `duration_seconds` rounds up after multiplication by 20 to 1–2147483647 ticks. A malformed entry or any missing effect, even another rank or legacy ID, skips just that entry without changing existing effects. Later entries run in order even when targeting the same effect. The example clears Luck; prefer dedicated effects in real packs.
+- 连击读取当前主手安装卡，换武器重置连击。`extra_combo_chance` 乘以（内部等级 + 1）；合计整数部分必加，小数部分为再加一点的概率。`crit_chance_per_multiplier` 必须有 `maxLevel + 1` 项，按当前等级取值乘连击倍率，用于直接近战暴击。两字段只接受非负有限数值；错误字段贡献为零。
+- Combos use cards installed on the current main-hand weapon; switching weapons resets the combo. Multiply `extra_combo_chance` by (internal rank + 1). Whole units of the total are guaranteed; its fractional part is the chance of one more point. For direct melee crits, multiply the current rank's entry in `crit_chance_per_multiplier` (exactly `maxLevel + 1` entries) by the combo multiplier. Both fields require finite nonnegative numbers; an invalid field contributes zero.
 
 ## 爆头与弱点规则 / Headshot and weak-point rules
 

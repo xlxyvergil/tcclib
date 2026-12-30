@@ -1,6 +1,7 @@
 package com.xlxyvergil.xlvlib.combo.combat;
 
-import com.google.gson.JsonArray;
+import java.util.ArrayList;
+import java.util.List;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.xlxyvergil.xlvlib.fusion.FusionData;
@@ -14,6 +15,16 @@ import net.minecraft.world.item.ItemStack;
 final class ComboCardValues {
     record Values(double extra, double crit) { }
 
+    private record Schema(double extraPerRank, List<Double> critByRank) { }
+    private static final Schema EMPTY = new Schema(0, List.of());
+    private static final ItemVariantDatapackSource.Field<Schema> FIELD = (raw, maxLevel) -> {
+        JsonElement field = raw.get("xlvlib_combo");
+        if (field == null || !field.isJsonObject()) return EMPTY;
+        JsonObject combo = field.getAsJsonObject();
+        return new Schema(number(combo.get("extra_combo_chance")),
+                ranks(combo.get("crit_chance_per_multiplier"), maxLevel));
+    };
+
     private ComboCardValues() { }
 
     static Values read(ItemStack weapon) {
@@ -25,21 +36,22 @@ final class ComboCardValues {
             FusionData fusion = FusionData.from(card);
             int rank = fusion.level();
             if (rank < 0 || rank > fusion.maxLevel()) continue;
-            JsonObject raw = ItemVariantDatapackSource.findRawJson(id);
-            if (raw == null || !raw.has("xlvlib_combo") || !raw.get("xlvlib_combo").isJsonObject()) continue;
-            JsonObject combo = raw.getAsJsonObject("xlvlib_combo");
-            extra += number(combo.get("extra_combo_chance")) * (rank + 1.0);
-            crit += at(combo.get("crit_chance_per_multiplier"), rank, fusion.maxLevel());
+            Schema schema = ItemVariantDatapackSource.field(id, FIELD);
+            if (schema == null) continue;
+            extra += schema.extraPerRank() * (rank + 1.0);
+            if (rank < schema.critByRank().size()) crit += schema.critByRank().get(rank);
         }
         return new Values(finite(extra), finite(crit));
     }
 
-    private static double at(JsonElement element, int rank, int maxLevel) {
-        if (element == null || !element.isJsonArray()) return 0;
-        JsonArray array = element.getAsJsonArray();
-        if (maxLevel < 0 || array.size() != (long) maxLevel + 1 || rank >= array.size()) return 0;
-        for (JsonElement value : array) if (!validNumber(value)) return 0;
-        return number(array.get(rank));
+    private static List<Double> ranks(JsonElement element, int maxLevel) {
+        if (element == null || !element.isJsonArray() || element.getAsJsonArray().size() != (long) maxLevel + 1) return List.of();
+        List<Double> result = new ArrayList<>();
+        for (JsonElement value : element.getAsJsonArray()) {
+            if (!validNumber(value)) return List.of();
+            result.add(value.getAsDouble());
+        }
+        return List.copyOf(result);
     }
 
     private static boolean validNumber(JsonElement value) {

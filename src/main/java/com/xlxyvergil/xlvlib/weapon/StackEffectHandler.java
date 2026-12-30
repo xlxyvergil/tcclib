@@ -1,6 +1,5 @@
 package com.xlxyvergil.xlvlib.weapon;
 
-import com.google.gson.JsonObject;
 import com.xlxyvergil.xlvlib.effect.StackEffectDefinitions;
 import com.xlxyvergil.xlvlib.effect.StackEffectPreflight;
 import com.xlxyvergil.xlvlib.fusion.FusionData;
@@ -31,6 +30,14 @@ public final class StackEffectHandler {
     private static final Set<String> TRIGGERS = Set.of("owner_kill", "melee_kill", "owner_hurt", "melee_hurt", "on_headshot", "on_gun_kill", "on_headshot_kill");
     private static final Logger LOGGER = LoggerFactory.getLogger(StackEffectHandler.class);
     private static final Set<String> DIAGNOSTICS = new HashSet<>();
+    private record Problem(int index, String reason) { }
+    private record Decoded(List<StackEffectDefinitions.Entry> entries, List<Problem> problems) { }
+    private static final ItemVariantDatapackSource.Field<Decoded> FIELD = (raw, max) -> {
+        List<Problem> problems = new ArrayList<>();
+        var entries = StackEffectDefinitions.parseEntries(raw, max, TRIGGERS::contains,
+                (index, reason) -> problems.add(new Problem(index, reason)));
+        return new Decoded(entries, List.copyOf(problems));
+    };
     private StackEffectHandler() { }
 
     @SubscribeEvent
@@ -59,30 +66,40 @@ public final class StackEffectHandler {
         if (player == null || player.level().isClientSide || card == null || card.isEmpty() || trigger == null) return;
         ResourceLocation variant = WeaponModNbt.readVariantId(card);
         if (variant == null) return;
-        JsonObject raw = ItemVariantDatapackSource.findRawJson(variant);
-        FusionData fusion = FusionData.from(card);
-        int rank = fusion.level();
-        if (rank < 0 || rank > fusion.maxLevel()) return;
-        try {
-            for (StackEffectDefinitions.Definition definition : StackEffectDefinitions.parse(raw, fusion.maxLevel(), TRIGGERS::contains)) {
-                if (trigger.equals(definition.trigger())) applySpec(player, definition, rank);
-            }
-        } catch (IllegalArgumentException ex) {
-            diagnose(variant + ": " + ex.getMessage());
+        Decoded decoded = ItemVariantDatapackSource.field(variant, FIELD);
+        if (decoded == null) return;
+        for (Problem problem : decoded.problems()) diagnose(variant, problem.index(), problem.reason());
+        if (decoded.entries().isEmpty()) return;
+        var fusion = FusionData.from(card);
+        if (fusion.level() < 0 || fusion.level() > fusion.maxLevel()) return;
+        for (var entry : decoded.entries()) {
+            if (!trigger.equals(entry.definition().trigger())) continue;
+            applySpec(player, variant, entry, fusion.level());
         }
     }
 
-    private static void applySpec(ServerPlayer player, StackEffectDefinitions.Definition definition, int rank) {
-        var resolved = StackEffectPreflight.resolve(definition, rank, StackEffectHandler::resolve);
+    private static void applySpec(ServerPlayer player, ResourceLocation variant, StackEffectDefinitions.Entry entry, int rank) {
+        var definition = entry.definition();
+        StackEffectPreflight.Resolved<Holder<MobEffect>> resolved;
+        MobEffectInstance instance;
+        try {
+            resolved = StackEffectPreflight.resolve(definition, rank, StackEffectHandler::resolve);
+            MobEffectInstance old = player.getEffect(resolved.selected());
+            int amplifier = StackEffectPreflight.nextAmplifier(old == null ? null : old.getAmplifier(), definition.maxStacks());
+            instance = new MobEffectInstance(resolved.selected(), definition.durationTicks(), amplifier,
+                    false, !definition.hidden(), !definition.hidden());
+        } catch (IllegalArgumentException ex) {
+            diagnose(variant, entry.index(), ex.getMessage());
+            return;
+        }
+        // Only mutate after the complete mapping, legacy list and replacement are ready.
         List<Holder<MobEffect>> mapped = resolved.mapped();
         List<Holder<MobEffect>> legacy = resolved.legacy();
         Holder<MobEffect> selected = resolved.selected();
-        MobEffectInstance old = player.getEffect(selected);
-        int amplifier = StackEffectPreflight.nextAmplifier(old == null ? null : old.getAmplifier(), definition.maxStacks());
         for (Holder<MobEffect> effect : mapped) if (effect != selected) player.removeEffect(effect);
         for (Holder<MobEffect> effect : legacy) player.removeEffect(effect);
         player.removeEffect(selected);
-        player.addEffect(new MobEffectInstance(selected, definition.durationTicks(), amplifier, false, !definition.hidden(), !definition.hidden()));
+        player.addEffect(instance);
     }
 
     private static Holder<MobEffect> resolve(String id) {
@@ -92,7 +109,10 @@ public final class StackEffectHandler {
         return BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
     }
 
-    private static synchronized void diagnose(String message) {
+    private static synchronized void diagnose(ResourceLocation variant, int index, String reason) {
+        String id = variant.toString();
+        if (id.length() > 192) id = id.substring(0, 192);
+        String message = id + " " + StackEffectDefinitions.KEY + (index < 0 ? "" : "[" + index + "]") + ": " + reason;
         if (message.length() > 512) message = message.substring(0, 512);
         if (DIAGNOSTICS.size() < 256 && DIAGNOSTICS.add(message)) LOGGER.warn("Invalid stack effect definition: {}", message);
     }
