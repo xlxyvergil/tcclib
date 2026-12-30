@@ -545,35 +545,17 @@ public class TeshinShopMenu extends AbstractContainerMenu {
         this.modSession.endClick(outer);
     }
 
-    /**
-     * 关闭界面：出售区列表里的物品已经离开玩家背包，这里必须逐件归还，
-     * 否则走远 / 拆方块 / 死亡就等于吞物品。背包放不下就丢在脚下，绝不静默销毁。
-     *
-     * <p>升级栏位里的那一格同理：它也是「已经离开背包」的物品，与出售区放在同一处归还，
-     * 由服务端判断（客户端那份容器只是同步副本，不能在这里再还一次）。</p>
-     */
+    /** 服务端按原版规则归还：死亡或断线时掉落，避免写入已保存的离线背包。 */
     @Override
     public void removed(Player player) {
         if (!player.level().isClientSide) {
-            // 改装页：先防御写回武器 NBT、清视图并把武器还回玩家（含全部已安装件）
-            this.modSession.finish(player);
-            for (ItemStack stack : this.saleList) {
-                if (stack.isEmpty()) {
-                    continue;
-                }
-                if (!player.getInventory().add(stack)) {
-                    player.drop(stack, false);
-                }
-            }
+            // 先写回武器并解绑；已安装件只是视图，不能再单独归还。
+            List<ItemStack> returns = new ArrayList<>();
+            this.modSession.finishInto(returns);
+            returns.addAll(this.saleList);
             this.saleList.clear();
-
-            ItemStack upgrade = this.upgradeContainer.getItem(0);
-            if (!upgrade.isEmpty()) {
-                this.upgradeContainer.setItem(0, ItemStack.EMPTY);
-                if (!player.getInventory().add(upgrade)) {
-                    player.drop(upgrade, false);
-                }
-            }
+            this.clearContainer(player, new SimpleContainer(returns.toArray(ItemStack[]::new)));
+            this.clearContainer(player, this.upgradeContainer);
         }
         super.removed(player);
     }
