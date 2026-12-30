@@ -36,6 +36,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "xlvlib")
 public final class BowImpact {
     private static final String SNAPSHOT_KEY = "xlvlib_bow_snapshot";
+    private static final String SOURCES_KEY = "xlvlib_bow_trigger_sources";
 
     private record PendingHit(AbstractArrow arrow, Entity target, Entity root, BowContracts.Snapshot snapshot,
                               BowContracts.Hit hit, long gameTime) { }
@@ -62,6 +63,7 @@ public final class BowImpact {
         if (weapon.isEmpty()) return;
         BowContracts.Snapshot snapshot = BowEngine.resolve(weapon, shooter);
         if (snapshot == null) return;
+        arrow.getPersistentData().put(SOURCES_KEY, BowEngine.captureSources(weapon));
         writeSnapshot(arrow, snapshot);
         arrow.setDeltaMovement(arrow.getDeltaMovement().scale(Math.max(0.0D, 1.0D + snapshot.projectileSpeedBonus())));
         arrow.setPierceLevel((byte) BowMath.pierceLevel(arrow.getPierceLevel(), snapshot.penetration()));
@@ -105,6 +107,9 @@ public final class BowImpact {
                     motion.y, motion.x * Math.sin(angle) + motion.z * Math.cos(angle));
             extra.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
             writeSnapshot(extra, snapshot);
+            if (arrow.getPersistentData().contains(SOURCES_KEY, Tag.TAG_COMPOUND)) {
+                extra.getPersistentData().put(SOURCES_KEY, arrow.getPersistentData().getCompound(SOURCES_KEY).copy());
+            }
             level.addFreshEntity(extra);
         }
     }
@@ -205,9 +210,8 @@ public final class BowImpact {
         LivingEntity shooter = arrow.getOwner() instanceof LivingEntity living
                 && living.getUUID().equals(p.snapshot().shooter()) ? living : null;
         if (shooter != null && !shooter.level().isClientSide) {
-            for (BowContracts.TriggeredEffect effect : p.snapshot().triggeredEffects()) {
-                if (effect.headshotOnly() && !p.hit().headshot()) continue;
-                TriggeredEffects.applyEffect(shooter, effect.effectId(), effect.amplifier(), effect.durationTicks());
+            if (arrow.getPersistentData().contains(SOURCES_KEY, Tag.TAG_COMPOUND)) {
+                BowEngine.applyCurrentSources(arrow.getPersistentData().getCompound(SOURCES_KEY), shooter, p.hit().headshot());
             }
         }
         BowEngine.notifyHit(p.snapshot(), p.hit(), shooter);

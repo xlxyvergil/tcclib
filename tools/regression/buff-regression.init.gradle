@@ -1,0 +1,41 @@
+allprojects { project ->
+    plugins.withId('java') {
+        def out = layout.buildDirectory.dir('regression/classes')
+        // Resolve against the project, never the init script or JavaCompile task delegate.
+        def regressionSources = [
+                'src/main/java/com/xlxyvergil/xlvlib/effect/EffectLevels.java',
+                'src/main/java/com/xlxyvergil/xlvlib/effect/StackEffectDefinitions.java',
+                'src/main/java/com/xlxyvergil/xlvlib/bow/BowTriggerSelection.java',
+                'src/main/java/com/xlxyvergil/xlvlib/effect/StackEffectPreflight.java',
+                'tools/regression/com/xlxyvergil/xlvlib/effect/StackEffectPreflightRegression.java',
+                'tools/regression/com/xlxyvergil/xlvlib/effect/StackEffectDefinitionsRegression.java',
+                'tools/regression/com/xlxyvergil/xlvlib/bow/BowTriggerSelectionRegression.java'
+        ].collect { project.file(it) }
+        def compileRegression = tasks.register('compileBuffRegression', JavaCompile) {
+            setSource(project.files(regressionSources))
+            classpath = sourceSets.main.compileClasspath
+            destinationDirectory = out
+            options.encoding = 'UTF-8'
+            javaCompiler = javaToolchains.compilerFor { languageVersion = project.java.toolchain.languageVersion }
+        }
+        // ForgeGradle/Mixin configure JavaCompile tasks globally. Realize the task after project
+        // configuration and restore the explicit source list after those configuration actions.
+        gradle.projectsEvaluated {
+            def missing = regressionSources.findAll { !it.isFile() }
+            if (!missing.isEmpty()) throw new GradleException("Missing buff regression sources: ${missing}")
+            compileRegression.get().setSource(project.files(regressionSources))
+        }
+        ['StackEffectDefinitionsRegression': 'com.xlxyvergil.xlvlib.effect.StackEffectDefinitionsRegression',
+         'StackEffectPreflightRegression': 'com.xlxyvergil.xlvlib.effect.StackEffectPreflightRegression',
+         'BowTriggerSelectionRegression': 'com.xlxyvergil.xlvlib.bow.BowTriggerSelectionRegression'].each { name, main ->
+            tasks.register('run' + name, JavaExec) {
+                dependsOn compileRegression
+                classpath = files(out) + sourceSets.main.compileClasspath
+                mainClass = main
+            }
+        }
+        tasks.register('runBuffRegressions') {
+            dependsOn 'runStackEffectDefinitionsRegression', 'runStackEffectPreflightRegression', 'runBowTriggerSelectionRegression'
+        }
+    }
+}

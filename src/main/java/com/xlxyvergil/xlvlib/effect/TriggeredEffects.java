@@ -173,7 +173,7 @@ public final class TriggeredEffects {
     }
 
     public static int displayLevel(Definition definition, int rank) {
-        return (int) Math.min(128L, (long) definition.baseLevel() + (long) Math.max(0, rank) * definition.levelsPerRank());
+        return EffectLevels.displayLevel(definition.baseLevel(), definition.levelsPerRank(), rank);
     }
 
     public static int durationTicks(Definition definition) {
