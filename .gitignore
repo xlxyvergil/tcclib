@@ -30,4 +30,8 @@ logs/
 # CI 从 CHANGELOG.md 生成的发布说明
 release-notes.md
 /.mcdev
-/src/test
+/src/test/**
+!/src/test/**/
+!/src/test/java/com/xlxyvergil/xlvlib/bow/BowSourceCodecSmoke.java
+!/src/test/java/com/xlxyvergil/xlvlib/effect/EffectSnapshotSmoke.java
+!/src/test/java/com/xlxyvergil/xlvlib/effect/StackMarkerSmoke.java

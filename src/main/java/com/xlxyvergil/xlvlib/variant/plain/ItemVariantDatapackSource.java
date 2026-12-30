@@ -13,6 +13,7 @@ import net.minecraftforge.event.AddReloadListenerEvent;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,7 +53,45 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
     private volatile Map<String, List<ItemVariantDefinition>> variantsBySeries = Collections.emptyMap();
 
     /** 本源的原始 JSON：id → 文件内容（只保留被接受的条目）。 */
-    private volatile Map<ResourceLocation, JsonObject> rawById = Collections.emptyMap();
+    private volatile Map<ResourceLocation, VariantData> rawById = Collections.emptyMap();
+
+    /** Use one static decoder per immutable field schema. Never capture a stack or player. */
+    @FunctionalInterface
+    public interface Field<T> {
+        T decode(JsonObject raw, int maxLevel);
+    }
+
+    /** Owned by exactly one accepted variant in one reload/sync snapshot. */
+    private static final class VariantData {
+        final JsonObject raw;
+        final int maxLevel;
+        final Map<Field<?>, Object> fields = new IdentityHashMap<>();
+
+        VariantData(JsonObject raw, int maxLevel) {
+            this.raw = raw.deepCopy();
+            this.maxLevel = maxLevel;
+        }
+
+        @SuppressWarnings("unchecked") // The key is the exact decoder that produced the value.
+        synchronized <T> T read(Field<T> decoder) {
+            Object value = fields.get(decoder);
+            if (value == null) {
+                value = java.util.Objects.requireNonNull(decoder.decode(raw.deepCopy(), maxLevel));
+                fields.put(decoder, value);
+            }
+            return (T) value;
+        }
+    }
+
+    @Nullable
+    public static <T> T field(ResourceLocation id, Field<T> decoder) {
+        if (id == null) return null;
+        for (ItemVariantDatapackSource source : SOURCES) {
+            VariantData data = source.rawById.get(id);
+            if (data != null) return data.read(decoder);
+        }
+        return null;
+    }
 
     /**
      * 用指定目录名构造加载器。
@@ -173,7 +212,7 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
         String source = origin == null || origin.isBlank() ? "未知来源" : origin;
         Map<ResourceLocation, JsonElement> sorted = new TreeMap<>(objects);
         Map<ResourceLocation, ItemVariantDefinition> byId = new LinkedHashMap<>();
-        Map<ResourceLocation, JsonObject> raw = new LinkedHashMap<>();
+        Map<ResourceLocation, VariantData> raw = new LinkedHashMap<>();
         for (Map.Entry<ResourceLocation, JsonElement> entry : sorted.entrySet()) {
             ResourceLocation id = entry.getKey();
             if (id == null) {
@@ -190,7 +229,7 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
                     // fromJson 内部已记 warn
                     continue;
                 }
-                raw.put(id, element.getAsJsonObject());
+                raw.put(id, new VariantData(element.getAsJsonObject(), definition.maxLevel()));
                 ItemVariantDefinition previous = byId.put(id, definition);
                 if (previous != null) {
                     Xlvlib.LOGGER.warn("通用物品变体[{}] id {} 重复定义，后读取的覆盖先读取的", this.directory, id);
@@ -248,14 +287,15 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
     /** 某个变体文件的原始 JSON（本源内，仅被接受的条目）；不存在返回 {@code null}。只读。 */
     @Nullable
     public JsonObject rawJson(ResourceLocation id) {
-        return id == null ? null : this.rawById.get(id);
+        VariantData data = id == null ? null : this.rawById.get(id);
+        return data == null ? null : data.raw.deepCopy();
     }
 
     /** 全部变体的原始 JSON 文本（id → Gson 重新序列化的原文）；空表返回空 Map。 */
     public Map<ResourceLocation, String> allRawJson() {
         Map<ResourceLocation, String> snapshot = new LinkedHashMap<>(this.rawById.size());
-        for (Map.Entry<ResourceLocation, JsonObject> entry : this.rawById.entrySet()) {
-            snapshot.put(entry.getKey(), GSON.toJson(entry.getValue()));
+        for (Map.Entry<ResourceLocation, VariantData> entry : this.rawById.entrySet()) {
+            snapshot.put(entry.getKey(), GSON.toJson(entry.getValue().raw));
         }
         return Collections.unmodifiableMap(snapshot);
     }
@@ -308,10 +348,9 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
             return null;
         }
         for (ItemVariantDatapackSource source : SOURCES) {
-            JsonObject json = source.rawById.get(id);
-            if (json != null) {
-                return json;
-            }
+            // Existing attribute/card caches key on this read-only object's identity.
+            VariantData data = source.rawById.get(id);
+            if (data != null) return data.raw;
         }
         return null;
     }

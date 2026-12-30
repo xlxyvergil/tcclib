@@ -93,19 +93,48 @@ public final class TriggeredEffects {
         TYPES.put(typeId, Component.translatable(translationKey));
     }
 
+    private record Structure(Status status, List<Spec> specs, String error) { }
+    private static final Structure ABSENT = new Structure(Status.ABSENT, List.of(), null);
+    private static final ItemVariantDatapackSource.Field<Structure> FIELD = (raw, max) -> structure(raw);
+
+    private static Structure structure(JsonObject raw) {
+        if (raw == null || !raw.has(KEY)) return ABSENT;
+        try {
+            return new Structure(Status.VALID, decodeStructure(raw.get(KEY)), null);
+        } catch (IllegalArgumentException ex) {
+            return new Structure(Status.INVALID, List.of(), ex.getMessage());
+        }
+    }
+
+    private static MobEffect lookup(ResourceLocation id) {
+        return BuiltInRegistries.MOB_EFFECT.containsKey(id) ? BuiltInRegistries.MOB_EFFECT.get(id) : null;
+    }
+
     public static Parsed resolve(ResourceLocation variantId) {
-        return parse(ItemVariantDatapackSource.findRawJson(variantId), variantId);
+        return resolve(variantId, TriggeredEffects::lookup);
+    }
+
+    static Parsed resolve(ResourceLocation variantId, Function<ResourceLocation, MobEffect> resolver) {
+        return bind(ItemVariantDatapackSource.field(variantId, FIELD), variantId, resolver);
     }
 
     public static Parsed parse(JsonObject raw, ResourceLocation variantId) {
-        return parse(raw, variantId, id -> BuiltInRegistries.MOB_EFFECT.containsKey(id)
-                ? BuiltInRegistries.MOB_EFFECT.get(id) : null);
+        return parse(raw, variantId, TriggeredEffects::lookup);
     }
 
     static Parsed parse(JsonObject raw, ResourceLocation variantId, Function<ResourceLocation, MobEffect> resolver) {
-        if (raw == null || !raw.has(KEY)) return new Parsed(Status.ABSENT, List.of());
+        return bind(structure(raw), variantId, resolver);
+    }
+
+    private static Parsed bind(Structure data, ResourceLocation variantId, Function<ResourceLocation, MobEffect> resolver) {
+        if (data == null || data.status() == Status.ABSENT) return new Parsed(Status.ABSENT, List.of());
+        if (data.status() == Status.INVALID) {
+            diagnose(variantId, data.error());
+            return new Parsed(Status.INVALID, List.of());
+        }
         try {
-            var specs = decode(raw.get(KEY));
+            // Registration is live: an unknown type or effect must not poison this snapshot.
+            List<Spec> specs = validateTypes(data.specs());
             List<Definition> definitions = new ArrayList<>(specs.size());
             for (Spec spec : specs) {
                 MobEffect effect = resolver.apply(spec.effectId());
@@ -125,6 +154,17 @@ public final class TriggeredEffects {
 
     /** Decode structure before touching the game registry. */
     static List<Spec> decode(JsonElement value) {
+        return validateTypes(decodeStructure(value));
+    }
+
+    private static List<Spec> validateTypes(List<Spec> specs) {
+        for (Spec spec : specs) {
+            if (!TYPES.containsKey(spec.typeId())) throw new IllegalArgumentException("unknown type " + spec.typeId() + " for " + spec.id());
+        }
+        return specs;
+    }
+
+    private static List<Spec> decodeStructure(JsonElement value) {
         if (!value.isJsonArray()) throw new IllegalArgumentException("expected array");
         List<Spec> definitions = new ArrayList<>();
         Set<ResourceLocation> ids = new HashSet<>();
@@ -135,7 +175,6 @@ public final class TriggeredEffects {
             ResourceLocation id = id(entry, "id");
             if (!ids.add(id)) throw new IllegalArgumentException("duplicate id " + id);
             String typeId = string(entry, "type");
-            if (!TYPES.containsKey(typeId)) throw new IllegalArgumentException("unknown type " + typeId + " for " + id);
             ResourceLocation effectId = id(entry, "effect");
             int base = integer(entry, "baseLevel", 1, 128);
             int increment = integer(entry, "levelsPerRank", 0, 127);
@@ -163,7 +202,7 @@ public final class TriggeredEffects {
         }
     }
 
-    /** Applies one already-resolved effect (for snapshots that carry their own level/duration). */
+    /** Applies one effect using the caller’s current level and duration. */
     public static void applyEffect(LivingEntity owner, ResourceLocation effectId, int amplifier, int durationTicks) {
         if (owner == null || owner.level().isClientSide || effectId == null || durationTicks <= 0) return;
         if (!BuiltInRegistries.MOB_EFFECT.containsKey(effectId)) return;
@@ -207,6 +246,7 @@ public final class TriggeredEffects {
     }
     private static synchronized void diagnose(ResourceLocation variantId, String reason) {
         String message = String.valueOf(variantId) + ": " + reason;
+        if (message.length() > 512) message = message.substring(0, 512);
         if (DIAGNOSTICS.size() < MAX_DIAGNOSTICS && DIAGNOSTICS.add(message)) LOGGER.warn("Invalid {} in {}", KEY, message);
     }
 }
