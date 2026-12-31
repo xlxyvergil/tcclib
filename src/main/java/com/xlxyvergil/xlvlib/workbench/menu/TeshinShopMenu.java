@@ -141,6 +141,11 @@ public class TeshinShopMenu extends AbstractContainerMenu {
         if (s == null) return List.of();
         try { return s.page.adapter().stats(s.stack()); } catch (RuntimeException ignored) { return List.of(); }
     }
+    /** Capacity-doubling material for the active native page; weapons and non-native pages use the Lib catalyst. */
+    public Item panelCatalyzeMaterial() {
+        var s = active();
+        return s == null ? LibContent.OROKIN_CATALYST.get() : s.page.adapter().catalyzeMaterial();
+    }
     public boolean receive(TeshinWire.Ack ack) {
         if (!clientSide || closed || ack.current().containerId() != containerId) return false;
         if (!shape.equals(ack.shape())) { playerInventory.player.closeContainer(); return false; }

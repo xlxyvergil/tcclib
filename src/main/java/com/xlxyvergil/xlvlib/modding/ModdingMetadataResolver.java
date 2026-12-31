@@ -105,8 +105,8 @@ public final class ModdingMetadataResolver {
     }
 
     /**
-     * 声明某内容命名空间的 {@code WeaponModItem} 必须携带合法 {@code xlvlib_modding} 元数据；缺失即
-     * {@link Kind#MISSING_METADATA}，该卡的新装/替换被拒。构造期调用。
+     * 声明某内容命名空间的 {@code WeaponModItem} / {@link ModCardItem} 必须携带合法 {@code xlvlib_modding}
+     * 元数据；缺失即 {@link Kind#MISSING_METADATA}，该卡的新装/替换被拒。构造期调用。
      */
     public static void requireMetadataFor(String namespace) {
         if (namespace != null && !namespace.isEmpty()) {
@@ -141,12 +141,12 @@ public final class ModdingMetadataResolver {
         if (stack == null || stack.isEmpty()) {
             return EXEMPT_EMPTY;
         }
-        if (!(stack.getItem() instanceof WeaponModItem item)) {
+        if (!(stack.getItem() instanceof WeaponModItem) && !(stack.getItem() instanceof ModCardItem)) {
             return EXEMPT_EMPTY;
         }
-        ItemVariantDefinition definition = WeaponModItem.definitionOf(stack);
+        ItemVariantDefinition definition = ModCardItem.definitionOf(stack);
         ResourceLocation definitionId = definition == null ? null : definition.id();
-        ResourceLocation itemKey = BuiltInRegistries.ITEM.getKey(item);
+        ResourceLocation itemKey = BuiltInRegistries.ITEM.getKey(stack.getItem());
         String itemNamespace = itemKey == null ? "" : itemKey.getNamespace();
         boolean required = REQUIRED_NAMESPACES.contains(itemNamespace);
         if (definitionId == null || !itemNamespace.equals(definitionId.getNamespace())) {

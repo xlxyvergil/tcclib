@@ -1,5 +1,7 @@
 package com.xlxyvergil.xlvlib.weapon.api;
 
+import com.xlxyvergil.xlvlib.attribute.StaticAttributeModifiers;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -9,6 +11,22 @@ import net.minecraft.network.chat.MutableComponent;
 public final class WeaponModTooltips {
 
     private WeaponModTooltips() {
+    }
+
+    /** 静态属性 display 颜色白名单 → 原版格式颜色；null 回退白色。 */
+    public static ChatFormatting color(StaticAttributeModifiers.Color color) {
+        if (color == null) {
+            return ChatFormatting.WHITE;
+        }
+        return switch (color) {
+            case GOLD -> ChatFormatting.GOLD;
+            case WHITE -> ChatFormatting.WHITE;
+            case GRAY -> ChatFormatting.GRAY;
+            case BLUE -> ChatFormatting.BLUE;
+            case AQUA -> ChatFormatting.AQUA;
+            case LIGHT_PURPLE -> ChatFormatting.LIGHT_PURPLE;
+            case DARK_PURPLE -> ChatFormatting.DARK_PURPLE;
+        };
     }
 
     /**

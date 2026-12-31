@@ -32,6 +32,11 @@ public interface NativeHostAdapter {
     /** Read-only bonus summary for the panel column; empty for pages without stats. Default keeps old adapters valid. */
     default List<Stat> stats(ItemStack host) { return List.of(); }
 
+    /** Item consumed once for capacity doubling on this page. Default is the library's Orokin Catalyst. */
+    default net.minecraft.world.item.Item catalyzeMaterial() {
+        return com.xlxyvergil.xlvlib.registry.LibContent.OROKIN_CATALYST.get();
+    }
+
     enum Status { OK, INVALID_HOST, READ_ONLY, INVALID_SLOT, LOCKED, INVALID_CARD,
                   OVER_CAPACITY, NO_CHANGE, ALREADY_CATALYZED, INVALID_STATE }
 

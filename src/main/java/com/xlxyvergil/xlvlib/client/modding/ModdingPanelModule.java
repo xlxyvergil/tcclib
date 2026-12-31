@@ -604,7 +604,9 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         // 1px 暖金描边 + 象牙底；按钮在 WIDGET_Z（槽位物品之后）绘制。
         g.fill(x, y, x + w, y + h, border);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, background);
-        Component label = Component.translatable("xlvlib.modding.catalyze");
+        Component label = menu.nativeActive()
+                ? Component.translatable(menu.panelCatalyzeMaterial().getDescriptionId())
+                : Component.translatable("xlvlib.modding.catalyze");
         int textW = font.width(label);
         g.drawString(font, label, x + (w - textW) / 2, y + (h - 8) / 2, textColor, false);
     }
@@ -749,7 +751,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         List<Component> lines = null;
         if (hud.summary().stateValid() && !hud.summary().catalyzed()
                 && isWeaponEligible(menu) && layout.isOverButton(relX, relY)) {
-            lines = catalystTooltip(hud);
+            lines = catalystTooltip(hud, menu);
         }
         if (lines == null) {
             int visual = layout.iconAt(relX, relY);
@@ -796,11 +798,12 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      * 悬停 Catalyst 按钮：已催化 / 材料不足（需要 1、持有 N）/ 可催化（作用、消耗、持有数）。
      * lang 里的多行提示按显式 '\n' 拆成独立 tooltip 行，不依赖原版对换行符的排版行为。
      */
-    private List<Component> catalystTooltip(HudSnapshot hud) {
+    private List<Component> catalystTooltip(HudSnapshot hud, TeshinShopMenu menu) {
         ModdingCapacity.Summary summary = hud.summary();
         Component line;
         if (local != null) {
-            line = Component.translatable("xlvlib.modding.native.cost", Long.toString(hud.catalystCount()));
+            Component material = Component.translatable(menu.panelCatalyzeMaterial().getDescriptionId());
+            line = Component.translatable("xlvlib.modding.native.cost_item", material, Long.toString(hud.catalystCount()));
         } else if (summary.catalyzed()) {
             line = Component.translatable("xlvlib.modding.catalyst.tip_done");
         } else if (hud.catalystCount() <= 0L) {
@@ -1515,8 +1518,8 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         long catalystCount = 0L;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null) {
-            catalystCount = ModdingMaterials.count(minecraft.player.getInventory().items,
-                    LibContent.OROKIN_CATALYST.get());
+            var material = menu.nativeActive() ? menu.panelCatalyzeMaterial() : LibContent.OROKIN_CATALYST.get();
+            catalystCount = ModdingMaterials.count(minecraft.player.getInventory().items, material);
         }
         if (local != null) {
             var view = local.adapter().inspect(weapon.copy());

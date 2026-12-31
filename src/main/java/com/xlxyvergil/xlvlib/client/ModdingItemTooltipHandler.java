@@ -3,6 +3,7 @@ package com.xlxyvergil.xlvlib.client;
 import com.mojang.datafixers.util.Either;
 import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.client.modding.PolarityTooltipComponent;
+import com.xlxyvergil.xlvlib.modding.ModCardItem;
 import com.xlxyvergil.xlvlib.modding.ModdingCapacity;
 import com.xlxyvergil.xlvlib.modding.ModdingMetadata;
 import com.xlxyvergil.xlvlib.modding.ModdingMetadataResolver;
@@ -94,7 +95,7 @@ public final class ModdingItemTooltipHandler {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
-        if (stack.isEmpty() || !(stack.getItem() instanceof WeaponModItem)) {
+        if (!ModCardItem.isCard(stack)) {
             return;
         }
         List<Component> tooltip = event.getToolTip();
@@ -141,7 +142,7 @@ public final class ModdingItemTooltipHandler {
     /** 限宽：改装件 tooltip 压到 160px 以内，避免宽屏下伸进其它模组 UI。 */
     @SubscribeEvent
     public static void onGatherComponents(RenderTooltipEvent.GatherComponents event) {
-        if (!(event.getItemStack().getItem() instanceof WeaponModItem)) {
+        if (!ModCardItem.isCard(event.getItemStack())) {
             return;
         }
         int max = event.getMaxWidth();
@@ -154,7 +155,7 @@ public final class ModdingItemTooltipHandler {
     /** 底部夹紧：把 tooltip 往上夹，底边不进入屏幕底部的预留区域。 */
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onTooltipPre(RenderTooltipEvent.Pre event) {
-        if (!(event.getItemStack().getItem() instanceof WeaponModItem)) {
+        if (!ModCardItem.isCard(event.getItemStack())) {
             return;
         }
         Font font = event.getFont();
@@ -270,6 +271,9 @@ public final class ModdingItemTooltipHandler {
      * 键缺失时整行跳过（不把原始键名塞进 tooltip）。
      */
     private static List<Component> restrictionLines(ItemStack stack) {
+        if (stack.getItem() instanceof ModCardItem card) {
+            return card.modCardRestrictionLines(stack);
+        }
         if (!(stack.getItem() instanceof WeaponModItem item)) {
             return List.of();
         }

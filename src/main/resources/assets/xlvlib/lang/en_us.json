@@ -125,6 +125,7 @@
   "riven.type.smg": "SMG",
   "riven.type.sniper": "Sniper",
   "xlvlib.modding.native.cost": "Permanently doubles base capacity\nCost: 1 Orokin Catalyst · Held: %s",
+  "xlvlib.modding.native.cost_item": "Permanently doubles base capacity\nCost: 1 %s · Held: %s",
   "xlvlib.modding.native.empty": "Insert equipment to start modifying",
   "xlvlib.modding.native.stats_title": "Bonuses",
   "xlvlib.modding.capacity": "Capacity %s/%s",

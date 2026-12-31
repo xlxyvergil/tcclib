@@ -125,6 +125,7 @@
   "riven.type.smg": "冲锋枪",
   "riven.type.sniper": "狙击枪",
   "xlvlib.modding.native.cost": "永久翻倍基础容量\n消耗：奥罗金催化剂 ×1 · 持有 %s",
+  "xlvlib.modding.native.cost_item": "永久翻倍基础容量\n消耗：%s ×1 · 持有 %s",
   "xlvlib.modding.native.empty": "放入装备以开始改装",
   "xlvlib.modding.native.stats_title": "属性加成",
   "xlvlib.modding.capacity": "容量 %s/%s",

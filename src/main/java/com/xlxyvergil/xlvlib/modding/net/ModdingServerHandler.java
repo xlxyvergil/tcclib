@@ -75,7 +75,7 @@ public final class ModdingServerHandler {
                     result = group == null ? catalyze(player, c.containerId())
                             : setPolarity(player, c.containerId(), group, index, id);
                 } else if (menu.nativeActive()) {
-                    result = menu.paid(group == null ? LibContent.OROKIN_CATALYST.get() : LibContent.FORMA.get(),
+                    result = menu.paid(group == null ? menu.panelCatalyzeMaterial() : LibContent.FORMA.get(),
                             group, index, ModdingPolarity.selectableByNetworkId(id));
                 }
                 if (result == Status.OK) menu.committed();
