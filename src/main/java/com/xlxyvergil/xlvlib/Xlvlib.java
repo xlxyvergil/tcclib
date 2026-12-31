@@ -88,6 +88,14 @@ public class Xlvlib {
             MinecraftForge.EVENT_BUS.register(WeaponModEffectHandler.class);
             MinecraftForge.EVENT_BUS.register(EquipmentRefreshHandler.class);
         }
+        // Curios 套装槽位提供器：仅 Curios 存在时注册（curios:<slot>），其余模组的自定义槽位由桥接附属自己注册 SlotProvider。
+        if (net.minecraftforge.fml.ModList.get().isLoaded("curios")) {
+            try {
+                com.xlxyvergil.xlvlib.sets.integration.CuriosSetProvider.register();
+            } catch (LinkageError | RuntimeException error) {
+                LOGGER.warn("xlvlib: Curios 套装槽位提供器注册失败", error);
+            }
+        }
         // 裂罅词条池数据包（data/<ns>/riven_pools/*.json，跨所有命名空间）
         MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(RivenPoolManager.INSTANCE));
         MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(com.xlxyvergil.xlvlib.riftsilver.RiftSilverEntries.INSTANCE));

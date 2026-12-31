@@ -57,7 +57,7 @@ public final class StaticAttributeModifiers {
     //   DISPLAY_FIELDS，format/color 走白名单、scale 有限且 >0、absolute/hidden 布尔、未知键 INVALID。
     private static final Set<String> FIELDS = Set.of("id", "key", "attribute", "operation", "base", "scaling", "display", "per_rank");
     private static final Set<String> DISPLAY_FIELDS = Set.of("format", "scale", "color", "absolute", "hidden");
-    private static final Set<String> FORMATS = Set.of("%.0f%%", "%.1f");
+    private static final Set<String> FORMATS = Set.of("%.0f%%", "%.1f%%", "%.1f");
     private StaticAttributeModifiers() { }
 
     public static Result resolve(@Nullable ResourceLocation variantId, @Nullable FusionData fusion) {

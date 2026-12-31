@@ -144,6 +144,10 @@ dependencies {
     // 需要编译期类型；运行期由玩家自行安装（MaidCompat 以 ModList 判空，未装时走降级分支）。
     compileOnly fg.deobf("maven.modrinth:touhou-little-maid:1.1.14")
 
+    // Curios：仅用于套装槽位提供器（sets.integration.CuriosSetProvider）的编译期类型；
+    // 运行期由玩家自行安装，未安装时不注册该 provider，其余套装/槽位功能不受影响。
+    compileOnly fg.deobf("curse.maven:curios-309927:6418456")
+
     // Mixin 注解处理器：生成 xlvlib.refmap.json（官方名 → SRG 名的映射表）
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 

@@ -7,12 +7,26 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
-/** One immutable card -> explicitly allowed sources table. No item registry lookup. */
+/**
+ * One immutable card -> explicitly allowed sources table. No item registry lookup.
+ *
+ * <p>Strict format: every member declares {@code card}, {@code mod} (its owning mod id, equal to the
+ * card namespace) and a non-empty {@code slots} array. At datapack load time {@link #resolve} drops
+ * members whose owning mod is not loaded and rejects members of loaded mods that reference an
+ * unregistered source slot.</p>
+ */
 public final class SetDefinition {
-    private final Map<ResourceLocation, Set<ResourceLocation>> members;
+    public record Member(ResourceLocation card, String modId, Set<ResourceLocation> slots) {
+        public Member {
+            slots = Set.copyOf(slots);
+        }
+    }
 
-    private SetDefinition(Map<ResourceLocation, Set<ResourceLocation>> members) {
+    private final Map<ResourceLocation, Member> members;
+
+    private SetDefinition(Map<ResourceLocation, Member> members) {
         this.members = Map.copyOf(members);
     }
 
@@ -22,15 +36,18 @@ public final class SetDefinition {
         in.beginObject();
         if (!in.hasNext() || !"members".equals(in.nextName())) throw new IOException("Expected members");
         in.beginArray();
-        Map<ResourceLocation, Set<ResourceLocation>> members = new HashMap<>();
+        Map<ResourceLocation, Member> members = new HashMap<>();
         while (in.hasNext()) {
             in.beginObject();
             ResourceLocation card = null;
-            Set<ResourceLocation> slots = new HashSet<>();
+            String modId = null;
+            Set<ResourceLocation> slots = null;
             while (in.hasNext()) {
                 String key = in.nextName();
                 if (key.equals("card") && card == null) card = id(in);
-                else if (key.equals("slots") && slots.isEmpty()) {
+                else if (key.equals("mod") && modId == null) modId = modId(in);
+                else if (key.equals("slots") && slots == null) {
+                    slots = new HashSet<>();
                     in.beginArray();
                     while (in.hasNext()) {
                         ResourceLocation slot = id(in);
@@ -40,8 +57,9 @@ public final class SetDefinition {
                     if (slots.isEmpty()) throw new IOException("Empty slots at " + in.getPath());
                 } else throw new IOException("Unexpected or duplicate field " + in.getPath());
             }
-            if (card == null || slots.isEmpty()) throw new IOException("Missing card or slots at " + in.getPath());
-            if (members.putIfAbsent(card, Set.copyOf(slots)) != null) throw new IOException("Duplicate card " + card);
+            if (card == null || modId == null || slots == null) throw new IOException("Missing card, mod or slots at " + in.getPath());
+            if (!card.getNamespace().equals(modId)) throw new IOException("Mod " + modId + " does not own card " + card);
+            if (members.putIfAbsent(card, new Member(card, modId, slots)) != null) throw new IOException("Duplicate card " + card);
             in.endObject();
         }
         in.endArray();
@@ -52,6 +70,13 @@ public final class SetDefinition {
         return new SetDefinition(members);
     }
 
+    private static String modId(JsonReader in) throws IOException {
+        if (in.peek() != JsonToken.STRING) throw new IOException("Expected mod id string at " + in.getPath());
+        String value = in.nextString();
+        if (!value.matches("[a-z][a-z0-9_.-]{1,63}")) throw new IOException("Invalid mod id " + value);
+        return value;
+    }
+
     private static ResourceLocation id(JsonReader in) throws IOException {
         if (in.peek() != JsonToken.STRING) throw new IOException("Expected string at " + in.getPath());
         String value = in.nextString();
@@ -60,16 +85,43 @@ public final class SetDefinition {
         return id;
     }
 
+    /**
+     * Filter members for the current runtime: members of mods that are not loaded are dropped entirely;
+     * members of loaded mods must reference only registered source slots, otherwise the set is rejected.
+     */
+    public SetDefinition resolve(Predicate<String> modLoaded, Predicate<ResourceLocation> sourceRegistered) throws IOException {
+        Map<ResourceLocation, Member> active = new HashMap<>();
+        for (Member member : members.values()) {
+            if (!modLoaded.test(member.modId())) continue;
+            Set<ResourceLocation> activeSlots = new HashSet<>();
+            for (ResourceLocation slot : member.slots()) {
+                // A slot whose owning mod is not installed is simply unavailable (for example an optional Curios bridge).
+                if (!modLoaded.test(slot.getNamespace())) continue;
+                if (!sourceRegistered.test(slot)) {
+                    throw new IOException("Unregistered set source " + slot + " for " + member.card());
+                }
+                activeSlots.add(slot);
+            }
+            if (!activeSlots.isEmpty()) active.put(member.card(), new Member(member.card(), member.modId(), activeSlots));
+        }
+        return new SetDefinition(active);
+    }
+
+    /** Number of members available in this resolved definition. */
+    public int memberCount() {
+        return members.size();
+    }
+
     public SetEffects.Result count(Function<ResourceLocation, Set<ResourceLocation>> source) {
         Set<ResourceLocation> active = new HashSet<>();
-        members.forEach((card, slots) -> {
-            for (ResourceLocation slot : slots) {
-                if (source.apply(slot).contains(card)) {
-                    active.add(card);
+        for (Member member : members.values()) {
+            for (ResourceLocation slot : member.slots()) {
+                if (source.apply(slot).contains(member.card())) {
+                    active.add(member.card());
                     break;
                 }
             }
-        });
+        }
         return new SetEffects.Result(active, members.size());
     }
 }
