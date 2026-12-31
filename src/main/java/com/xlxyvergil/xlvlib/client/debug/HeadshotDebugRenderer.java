@@ -33,10 +33,14 @@ import net.neoforged.neoforge.entity.PartEntity;
  *       {@code getBoundingBox()} 的归一化比例换算；{@code local} 盒以实体脚底为原点，按
  *       {@code getYRot()} 绕 Y 轴旋转，使局部 +Z 与身体朝向一致（与 {@code HeadshotRules.toLocal}
  *       互逆）。</li>
- *   <li>没有配置范围盒的生物（{@link LivingEntity}）绘制通用兜底区域：真实碰撞箱上部 1/3。
- *       非生物只有在数据包显式配置了 {@code head_ranges} 时才绘制，物品、弹射物等不会被刷屏。</li>
+ *   <li>没有配置范围盒的生物（{@link LivingEntity}）绘制兜底区域：真实碰撞箱小于 1×1×1 块
+ *       （最大边长小于 1.0 格）时绘制整个碰撞箱，否则绘制真实碰撞箱上部 1/3。非生物只有在
+ *       数据包显式配置了 {@code head_ranges} 时才绘制，物品、弹射物等不会被刷屏。</li>
  *   <li>多方块部件（{@link PartEntity}）仅在 {@link HeadshotRules#isWeakPointPart(PartEntity)}
  *       判定为弱点时绘制该部件自身的碰撞箱；非弱点部件不绘制，也不回退到通用上部 1/3。</li>
+ *   <li>多部位实体（{@code entity.isMultipartEntity()}）自身不绘制任何整体碰撞箱范围盒（即使
+ *       配置了 {@code head_ranges}），只按各部件的实际碰撞箱绘制弱点部件，与原版 F3+B 为每个
+ *       部件单独画框的方式一致。</li>
  * </ul>
  *
  * <p>触发条件与原版 {@code EntityRenderDispatcher} 渲染碰撞箱一致：F3+B 开启
@@ -75,14 +79,18 @@ public final class HeadshotDebugRenderer {
                 if (drawPart(poseStack, consumer, camera, part)) drawn = true;
                 continue;
             }
-            if (drawRanges(poseStack, consumer, camera, entity)) drawn = true;
-            if (!entity.isMultipartEntity()) continue;
-            PartEntity<?>[] parts = entity.getParts();
-            if (parts == null) continue;
-            for (PartEntity<?> part : parts) {
-                if (part == null || part.isInvisible()) continue;
-                if (drawPart(poseStack, consumer, camera, part)) drawn = true;
+            if (entity.isMultipartEntity()) {
+                // 多部位实体跟随实际部位绘制：不画整体碰撞箱的范围盒，只标记弱点部件自身的框。
+                PartEntity<?>[] parts = entity.getParts();
+                if (parts != null) {
+                    for (PartEntity<?> part : parts) {
+                        if (part == null || part.isInvisible()) continue;
+                        if (drawPart(poseStack, consumer, camera, part)) drawn = true;
+                    }
+                }
+                continue;
             }
+            if (drawRanges(poseStack, consumer, camera, entity)) drawn = true;
         }
         if (drawn) {
             // 立即提交线条批次，使叠加层与实体渲染同帧生效并恢复渲染状态。
@@ -93,7 +101,7 @@ public final class HeadshotDebugRenderer {
     /** 绘制普通实体（非部件）的全部弱点范围盒；没有可绘制内容时返回 false。 */
     private static boolean drawRanges(PoseStack poseStack, VertexConsumer consumer, Vec3 camera, Entity entity) {
         boolean configured = HeadshotRules.hasConfiguredRanges(entity);
-        // 通用上部 1/3 只给生物；非生物只有显式配置了 head_ranges 才绘制。
+        // 兜底区域（小碰撞箱整箱 / 通用上部 1/3）只给生物；非生物只有显式配置了 head_ranges 才绘制。
         if (!configured && !(entity instanceof LivingEntity)) return false;
         List<HeadshotRules.HeadRange> ranges = HeadshotRules.displayRanges(entity);
         if (ranges.isEmpty()) return false;

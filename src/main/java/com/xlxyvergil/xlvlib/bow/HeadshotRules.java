@@ -50,7 +50,12 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
  *       that box's coordinate space: {@code aabb} (the default) boxes are normalized [0, 1]
  *       fractions of the entity's real bounding box, while {@code local} boxes are block offsets
  *       relative to the entity's feet position, rotated around Y by the entity's yaw so +Z is the
- *       body facing direction. A miss is not a weak point (the rule overrides the generic rule).</li>
+ *       body facing direction. A miss is not a weak point (the rule overrides the fallbacks
+ *       below).</li>
+ *   <li>Otherwise, when the target's real collision box is smaller than 1 x 1 x 1 block (its
+ *       largest dimension is below 1.0 blocks), the hardcoded small-hitbox rule applies: the whole
+ *       collision box is a weak point, so every hit on the target counts as a headshot. This keeps
+ *       the weak-point region on the model instead of a thin strip on top of a tiny box.</li>
  *   <li>Otherwise the generic rule applies: the upper third of the entity's collision box is a
  *       weak point ({@code hitY - box.minY >= box.height * 2/3}).</li>
  * </ol>
@@ -100,8 +105,18 @@ public final class HeadshotRules {
     private static final HeadRange GENERIC_UPPER_THIRD =
             new HeadRange(Space.AABB, 0.0D, 2.0D / 3.0D, 0.0D, 1.0D, 1.0D, 1.0D);
 
-    /** Immutable singleton list returned by {@link #displayRanges(Entity)} when no ranges exist. */
+    /** Largest real collision-box dimension still treated as a sub-block hitbox, in blocks. */
+    static final double SMALL_HITBOX_LIMIT = 1.0D;
+
+    /** Immutable singleton list for the generic upper-third fallback. */
     private static final List<HeadRange> GENERIC_UPPER_THIRD_RANGES = List.of(GENERIC_UPPER_THIRD);
+
+    /** Hardcoded small-hitbox weak point: the whole real collision box, normalized on every axis. */
+    private static final HeadRange WHOLE_BOX =
+            new HeadRange(Space.AABB, 0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
+
+    /** Immutable singleton list for the small-hitbox whole-box rule. */
+    private static final List<HeadRange> WHOLE_BOX_RANGES = List.of(WHOLE_BOX);
 
     /** Cached reflective lookup of the public part name field per part class hierarchy. */
     private static final ClassValue<NameAccessor> NAME_ACCESSORS = new ClassValue<NameAccessor>() {
@@ -125,6 +140,9 @@ public final class HeadshotRules {
      * point; the bounding box used for range normalization is always the target's real collision
      * box, never the inflated box used to clip the projectile segment. Classification always uses
      * the server's local rule table; the synced client debug snapshot is never consulted here.
+     * Configured {@code head_ranges} override the fallbacks; without them a sub-block collision box
+     * (largest dimension below 1.0 blocks) is a whole-box weak point, and only larger boxes fall
+     * back to the upper third.
      */
     public static boolean isHeadshot(Entity target, Vec3 hitPoint) {
         if (target == null || hitPoint == null) return false;
@@ -137,6 +155,7 @@ public final class HeadshotRules {
         if (rule != null && !rule.headRanges().isEmpty()) {
             return insideAnyRange(rule.headRanges(), box, target, hitPoint);
         }
+        if (isSmallHitbox(box)) return insideAnyRange(WHOLE_BOX_RANGES, box, target, hitPoint);
         return inGenericUpperThird(box, hitPoint);
     }
 
@@ -152,29 +171,52 @@ public final class HeadshotRules {
      *       {@link #isWeakPointPart(PartEntity)} and never by {@code head_ranges};</li>
      *   <li>for any other entity whose rule has a non-empty {@code head_ranges} list, the
      *       configured ranges in their declared order and coordinate spaces;</li>
+     *   <li>otherwise, when the real collision box is smaller than 1 x 1 x 1 block (largest
+     *       dimension below 1.0 blocks), a single normalized {@code aabb} range covering the whole
+     *       real bounding box: {@code [0, 0, 0]} to {@code [1, 1, 1]};</li>
      *   <li>otherwise a single generic normalized {@code aabb} range covering the upper third of
      *       the real bounding box: {@code [0, 2/3, 0]} to {@code [1, 1, 1]}.</li>
      * </ul>
-     * The returned list is immutable.
+     * The returned list is immutable. The debug overlay ignores the parent box of multipart
+     * entities and marks weak-point parts through {@link #isWeakPointPart(PartEntity)} instead.
      */
     public static List<HeadRange> displayRanges(Entity target) {
         if (target == null || target instanceof PartEntity<?>) return List.of();
         Map<ResourceLocation, EntityRule> snapshot = debugSnapshot();
         EntityRule rule = snapshot.get(registryId(target));
         if (rule != null && !rule.headRanges().isEmpty()) return rule.headRanges();
-        return GENERIC_UPPER_THIRD_RANGES;
+        return fallbackRanges(target.getBoundingBox());
     }
 
     /**
      * Whether {@code target} is a non-part entity with an explicit, non-empty {@code head_ranges}
-     * configuration. The debug overlay uses this to draw the generic upper third only for living
-     * entities, plus non-living entities that carry configured ranges. Reads the synced server
+     * configuration. The debug overlay uses this to draw the fallback region (whole box for a
+     * sub-block hitbox, otherwise the upper third) only for living entities, plus non-living
+     * entities that carry configured ranges. Reads the synced server
      * snapshot when one is present, otherwise the local rule table.
      */
     public static boolean hasConfiguredRanges(Entity target) {
         if (target == null || target instanceof PartEntity<?>) return false;
         EntityRule rule = debugSnapshot().get(registryId(target));
         return rule != null && !rule.headRanges().isEmpty();
+    }
+
+    /**
+     * Fallback weak-point ranges used when no {@code head_ranges} are configured: the whole box
+     * for a sub-block hitbox, otherwise the generic upper third.
+     */
+    static List<HeadRange> fallbackRanges(AABB box) {
+        return isSmallHitbox(box) ? WHOLE_BOX_RANGES : GENERIC_UPPER_THIRD_RANGES;
+    }
+
+    /**
+     * Hardcoded small-hitbox rule: true when every dimension of the real collision box is below
+     * 1.0 blocks, so the whole box is a single weak point.
+     */
+    static boolean isSmallHitbox(AABB box) {
+        if (box == null) return false;
+        double largest = Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize()));
+        return largest < SMALL_HITBOX_LIMIT;
     }
 
     /**
