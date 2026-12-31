@@ -31,6 +31,5 @@ logs/
 release-notes.md
 /.mcdev
 /src/test/**
-!/src/test/**/
 !/src/test/java/com/xlxyvergil/xlvlib/bow/BowSourceCodecSmoke.java
 !/src/test/java/com/xlxyvergil/xlvlib/effect/EffectSnapshotSmoke.java
