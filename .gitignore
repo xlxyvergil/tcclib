@@ -31,5 +31,3 @@ logs/
 release-notes.md
 /.mcdev
 /src/test/**
-!/src/test/**/
-!/src/test/java/com/xlxyvergil/xlvlib/workbench/menu/NativeContractSmoke.java
