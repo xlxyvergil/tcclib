@@ -30,7 +30,8 @@ public final class ShopUpgradeHandler {
     }
 
     public static void handle(ServerPlayer player, int action, int value) {
-        if (!(player.containerMenu instanceof TeshinShopMenu menu) || !menu.stillValid(player)) {
+        if (!(player.containerMenu instanceof TeshinShopMenu menu) || !menu.stillValid(player)
+                || menu.activeTab() != TeshinShopMenu.TAB_UPGRADE) {
             return;
         }
         // 池只在服务端的那份方块实体上；拿不到就放弃这次事务

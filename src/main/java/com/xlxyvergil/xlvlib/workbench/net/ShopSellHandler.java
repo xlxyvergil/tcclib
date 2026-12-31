@@ -31,7 +31,8 @@ public final class ShopSellHandler {
     }
 
     public static void handle(ServerPlayer player, int action, int index) {
-        if (!(player.containerMenu instanceof TeshinShopMenu menu) || !menu.stillValid(player)) {
+        if (!(player.containerMenu instanceof TeshinShopMenu menu) || !menu.stillValid(player)
+                || menu.activeTab() != TeshinShopMenu.TAB_SELL) {
             return;
         }
         // 同步请求只是「把当前列表发给我」：既不碰池，也不依赖方块实体，所以先于下面的判空处理

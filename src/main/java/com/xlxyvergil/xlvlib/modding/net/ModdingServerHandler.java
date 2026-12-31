@@ -1,5 +1,7 @@
 package com.xlxyvergil.xlvlib.modding.net;
 
+import com.xlxyvergil.xlvlib.workbench.menu.TeshinActionContext;
+
 import com.xlxyvergil.xlvlib.weapon.WeaponModCompatibility;
 import com.xlxyvergil.xlvlib.weapon.WeaponModSlotGroup;
 import com.xlxyvergil.xlvlib.weapon.WeaponModSlots;
@@ -24,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 
 /**
- * {@code xlcc:modding} 的权威服务端事务。只在服务端主线程（包 handle 的
+ * {@code xlvlib:modding} 的权威服务端事务。只在服务端主线程（包 handle 的
  * {@code enqueueWork}）执行，客户端发来的包只表达意图，不携带任何武器/等级/成本/材料数/NBT。
  *
  * <p>通用不变量：</p>
@@ -47,18 +49,43 @@ public final class ModdingServerHandler {
     private ModdingServerHandler() {
     }
 
-    // ------------------------------------------------------------------ 催化
-
-    /**
-     * 处理 {@link CatalyzeC2SPacket}：把菜单武器永久催化（容量 30 → 60），消耗 1 个奥罗金催化剂。
-     * 每把武器只能生效一次；已催化/无材料/上下文非法/状态损坏/只读时拒绝且不扣料。
-     */
-    public static void handleCatalyze(@Nullable ServerPlayer player, int requestId, int containerId) {
-        if (player == null) {
-            return;
+    static void select(ServerPlayer player, TeshinActionContext.Select s) {
+        if (player != null && player.containerMenu instanceof TeshinShopMenu menu) {
+            if (menu.claim(player, s.context())) menu.select(s.target());
+            menu.ack(player, s.context());
         }
-        Status status = catalyze(player, containerId);
-        ModdingNet.sendResult(player, requestId, ModdingResultS2CPacket.ACTION_CATALYZE, containerId, status);
+    }
+    static void exchange(ServerPlayer player, TeshinActionContext.Exchange x) {
+        if (player != null && player.containerMenu instanceof TeshinShopMenu menu) {
+            try {
+                if (menu.claim(player, x.context())) menu.exchange(x);
+            } catch (RuntimeException failure) {
+                com.mojang.logging.LogUtils.getLogger().warn("Rejected Teshin exchange", failure);
+            }
+            menu.ack(player, x.context());
+        }
+    }
+    static void paid(ServerPlayer player, TeshinActionContext c, ResourceLocation group, int index, int id) {
+        if (player == null || !(player.containerMenu instanceof TeshinShopMenu menu)) return;
+        int action = group == null ? ModdingResultS2CPacket.ACTION_CATALYZE : ModdingResultS2CPacket.ACTION_SET_POLARITY;
+        Status result = Status.INVALID_CONTEXT;
+        try {
+            if (menu.claim(player, c)) {
+                if (menu.activeTab() == TeshinShopMenu.TAB_MOD && menu.modSession().isInteractionAllowed()) {
+                    result = group == null ? catalyze(player, c.containerId())
+                            : setPolarity(player, c.containerId(), group, index, id);
+                } else if (menu.nativeActive()) {
+                    result = menu.paid(group == null ? LibContent.OROKIN_CATALYST.get() : LibContent.FORMA.get(),
+                            group, index, ModdingPolarity.selectableByNetworkId(id));
+                }
+                if (result == Status.OK) menu.committed();
+            }
+        } catch (RuntimeException failure) {
+            com.mojang.logging.LogUtils.getLogger().warn("Rejected Teshin material action", failure);
+            result = Status.INVALID_STATE;
+        }
+        ModdingNet.sendResult(player, c, action, result);
+        menu.ack(player, c);
     }
 
     private static Status catalyze(ServerPlayer player, int containerId) {
@@ -92,35 +119,7 @@ public final class ModdingServerHandler {
         if (!next.isValid() || !next.isCatalyzed()) {
             return Status.INVALID_STATE;
         }
-        // ⑤ 先扣 1（首个匹配栈），随后写独立 Compound：catalyzed=1b + version，保留已有 polarities
-        if (!ModdingMaterials.consumeOne(player.getInventory().items, catalyst)) {
-            return Status.NO_CATALYST;
-        }
-        // 写入返回 false 或抛出异常（含空 NBT 异常）时由 ModdingTransaction 保证退回已扣材料，且不声称成功
-        if (!ModdingTransaction.writeOrRefund(() -> ModdingStateNbt.write(weapon, next),
-                () -> refundOne(player, catalyst))) {
-            return Status.INVALID_STATE;
-        }
-        // ⑥ 原版容器同步：武器新 NBT 与背包扣料一起下发
-        sync(player, menu);
-        return Status.OK;
-    }
-
-    // ------------------------------------------------------------------ 设置/更换极性
-
-    /**
-     * 处理 {@link SetPolarityC2SPacket}：把目标槽设置为指定有效极性（1..6，永不允许 none），消耗 1 个 Forma。
-     * 目标槽不要求为空：已安装改装件时直接更换该槽极性；改后若容量不足，自动把该槽的改装件卸下并归还玩家
-     * （优先放入主背包/快捷栏，背包放不下则掉落在玩家身边）。
-     * 同值/无材料/非法组或下标/状态损坏/只读时拒绝且不扣料。
-     */
-    public static void handleSetPolarity(@Nullable ServerPlayer player, int requestId, int containerId,
-                                         @Nullable ResourceLocation group, int index, int polarityId) {
-        if (player == null) {
-            return;
-        }
-        Status status = setPolarity(player, containerId, group, index, polarityId);
-        ModdingNet.sendResult(player, requestId, ModdingResultS2CPacket.ACTION_SET_POLARITY, containerId, status);
+        return publishWeapon(player, menu, weapon, next, catalyst, -1);
     }
 
     private static Status setPolarity(ServerPlayer player, int containerId,
@@ -187,28 +186,29 @@ public final class ModdingServerHandler {
         if (next.polarity(groupIndex, index) != target) {
             return Status.INVALID_STATE;
         }
-        // ⑦ 先扣 1 Forma，再写该 group[index] 极性（version/catalyzed 及其余槽保留，不改 xlvlib_mods）
-        if (!ModdingMaterials.consumeOne(player.getInventory().items, forma)) {
-            return Status.NO_FORMA;
-        }
-        CompoundTag backup = ItemNbtHelper.getTag(weapon);
-        // 写入返回 false 或抛出异常时保证退回已扣 Forma，且不声称成功
-        if (!ModdingTransaction.writeOrRefund(() -> ModdingStateNbt.write(weapon, next),
-                () -> refundOne(player, forma))) {
-            return Status.INVALID_STATE;
-        }
-        // ⑧ 极化后容量核算：容量不足且本次改极性槽位装着计入容量的改装件时，自动卸下该槽并归还玩家
-        if (shouldAutoUnload(weapon, menu, ordinal)
-                && !menu.modSession().uninstallInstalledOrDrop(ordinal, player)) {
-            // 会话写回失败：恢复改极性前的完整自定义 NBT 并退回 Forma，保持整笔请求原子性
-            ItemNbtHelper.setTag(weapon, backup);
-            refundOne(player, forma);
-            sync(player, menu);
-            return Status.INVALID_STATE;
-        }
-        // ⑨ 同步
-        sync(player, menu);
-        return Status.OK;
+        return publishWeapon(player, menu, weapon, next, forma, ordinal);
+    }
+
+    /** Keep the weapon object bound to its existing session. Preserve the exact material NBT on failure. */
+    private static Status publishWeapon(ServerPlayer player, TeshinShopMenu menu, ItemStack weapon,
+                                        WeaponModdingState next, Item material, int ordinal) {
+        ItemStack initial = weapon.copy(), candidate = initial.copy();
+        if (!ModdingStateNbt.write(candidate, next) || !ModdingStateNbt.read(candidate).isValid()) return Status.INVALID_STATE;
+        boolean unload = ordinal >= 0 && shouldAutoUnload(candidate, menu, ordinal);
+        var items = player.getInventory().items;
+        var before = items.stream().map(ItemStack::copy).toList();
+        if (!ItemStack.matches(weapon, initial) || menu.weaponStack() != weapon || !menu.stillValid(player))
+            return Status.INVALID_CONTEXT;
+        return ModdingTransaction.writeOrRefund(() -> {
+            if (!ModdingMaterials.consumeOne(items, material)) return false;
+            ItemNbtHelper.setTag(weapon, ItemNbtHelper.getTag(candidate));
+            if (!ItemStack.matches(candidate, weapon)) return false;
+            return !unload || menu.modSession().uninstallInstalledOrDrop(ordinal, player);
+        }, () -> {
+            ItemNbtHelper.setTag(weapon, ItemNbtHelper.getTag(initial));
+            for (int i = 0; i < before.size(); i++)
+                if (!ItemStack.matches(items.get(i), before.get(i))) items.set(i, before.get(i));
+        }) ? Status.OK : Status.INVALID_STATE;
     }
 
     /**
@@ -225,18 +225,4 @@ public final class ModdingServerHandler {
         return summary.overCapacity() && summary.quote(ordinal).countsTowardCapacity();
     }
 
-    // ------------------------------------------------------------------ 同步 / 材料 helpers
-
-    private static void sync(ServerPlayer player, TeshinShopMenu menu) {
-        menu.broadcastChanges();
-        player.getInventory().setChanged();
-    }
-
-    /** 事务写盘意外失败时的回退：把刚扣掉的 1 份材料还回背包（放不下则掉落，绝不静默销毁）。 */
-    private static void refundOne(ServerPlayer player, Item item) {
-        ItemStack refund = new ItemStack(item);
-        if (!player.getInventory().add(refund)) {
-            player.drop(refund, false);
-        }
-    }
 }

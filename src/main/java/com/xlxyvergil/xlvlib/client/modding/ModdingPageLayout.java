@@ -118,6 +118,7 @@ public final class ModdingPageLayout {
     /** Orokin Catalyst 按钮顶部相对普通槽群上缘的上移量：下方容量行 11px + 间隔 3px + 按钮 16px。 */
     public static final int BUTTON_TOP_LIFT = 30;
 
+    private final boolean[] localPolarity;
     private final int panelW;
     private final int panelH;
     private final int invX;
@@ -147,6 +148,7 @@ public final class ModdingPageLayout {
     private final int hudCenterX;
 
     private ModdingPageLayout(int panelW, int panelH, int invX) {
+        this.localPolarity = null;
         this.panelW = panelW;
         this.panelH = panelH;
         this.invX = invX;
@@ -240,6 +242,40 @@ public final class ModdingPageLayout {
         }
         return new ModdingPageLayout(panelW, panelH, invX);
     }
+
+    /** Local ordinals stay stable. Side-by-side icons leave the same 30px HUD above three rows. */
+    public static ModdingPageLayout grid(int columns, java.util.List<Integer> order, boolean[] polarizable) {
+        int n = order.size();
+        if (columns < 1 || columns > 4 || n == 0 || n > 3 * columns || n != polarizable.length
+                || new java.util.HashSet<>(order).size() != n || order.stream().anyMatch(i -> i < 0 || i >= n))
+            throw new IllegalArgumentException("Expected a complete local permutation, at most 4x3");
+        return new ModdingPageLayout(columns, order, polarizable);
+    }
+    private ModdingPageLayout(int columns, java.util.List<Integer> order, boolean[] polarizable) {
+        localPolarity = polarizable.clone();
+        panelW = panelH = invX = extra = weaponGap = rightGap = rightX = weaponX = weaponY = 0;
+        avail = clusterBottom = 96;
+        availW = 180;
+        clusterTop = BUTTON_TOP_LIFT;
+        colPitch = 42;
+        totalW = columns * colPitch;
+        clusterLeft = (availW - totalW) / 2;
+        normalX = new int[columns];
+        slotX = new int[order.size()]; slotY = new int[order.size()];
+        iconX = new int[order.size()]; iconY = new int[order.size()];
+        for (int v = 0; v < order.size(); v++) {
+            int i = order.get(v);
+            slotX[i] = clusterLeft + v % columns * colPitch + 19;
+            slotY[i] = clusterTop + 2 + v / columns * 22;
+            iconX[i] = slotX[i] - 14;
+            iconY[i] = slotY[i] + 3;
+        }
+        hudCenterX = availW / 2;
+        buttonX = hudCenterX - BUTTON_W / 2; buttonY = 0;
+        buttonW = BUTTON_W; buttonH = BUTTON_H;
+    }
+    public int count() { return slotX.length; }
+    public boolean polarizable(int i) { return localPolarity == null ? i < POLARITY_SLOT_COUNT : localPolarity[i]; }
 
     private static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
@@ -416,7 +452,10 @@ public final class ModdingPageLayout {
      * 命中区 {@code [slotX+1, slotX+17) × [slotY-14, slotY-2)}，覆盖 10×10 图标及周边。
      */
     public boolean isOverIcon(int ordinal, int relX, int relY) {
-        if (ordinal < 0 || ordinal >= POLARITY_SLOT_COUNT) {
+        if (ordinal < 0 || ordinal >= count() || !polarizable(ordinal)) return false;
+        if (localPolarity != null) return relX >= iconX[ordinal] - 2 && relX < iconX[ordinal] + 12
+                && relY >= iconY[ordinal] - 2 && relY < iconY[ordinal] + 12;
+        if (ordinal >= POLARITY_SLOT_COUNT) {
             return false;
         }
         int sx = this.slotX[ordinal];
@@ -427,7 +466,7 @@ public final class ModdingPageLayout {
 
     /** 命中的极性格 ordinal（0..9）；没有返回 -1。命中区互不重叠，按 ordinal 升序返回首个。 */
     public int iconAt(int relX, int relY) {
-        for (int ordinal = 0; ordinal < POLARITY_SLOT_COUNT; ordinal++) {
+        for (int ordinal = 0; ordinal < count(); ordinal++) {
             if (this.isOverIcon(ordinal, relX, relY)) {
                 return ordinal;
             }

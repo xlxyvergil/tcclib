@@ -29,7 +29,8 @@ public final class ShopPurchaseHandler {
     }
 
     public static void buy(ServerPlayer player, List<ShopBuyC2SPacket.Line> lines) {
-        if (!(player.containerMenu instanceof TeshinShopMenu menu) || !menu.stillValid(player)) {
+        if (!(player.containerMenu instanceof TeshinShopMenu menu) || !menu.stillValid(player)
+                || menu.activeTab() != TeshinShopMenu.TAB_BUY) {
             return;
         }
         if (lines == null || lines.isEmpty() || lines.size() > ShopBuyC2SPacket.MAX_LINES) {

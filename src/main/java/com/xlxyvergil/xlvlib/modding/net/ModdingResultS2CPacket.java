@@ -1,5 +1,7 @@
 package com.xlxyvergil.xlvlib.modding.net;
 
+import com.xlxyvergil.xlvlib.workbench.menu.TeshinActionContext;
+
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
@@ -8,19 +10,8 @@ import net.minecraftforge.network.NetworkEvent;
 import javax.annotation.Nullable;
 import java.util.function.Supplier;
 
-/**
- * 服务端 → 客户端（包 id 2）：一次改装请求（催化 / 设置极性）的终态结果。
- *
- * <p>字段：{@code requestId}（回显客户端请求序号）、{@code action}（0 催化 / 1 设置极性）、
- * {@code containerId}、{@code status}（{@link Status} 序号）。解码对未知的 action/status 不做越界访问，
- * 原样保留原始数值交给客户端；客户端把未知值按「失败」处理并忽略即可。</p>
- *
- * @param requestId   回显的请求序号
- * @param action      {@link #ACTION_CATALYZE} 或 {@link #ACTION_SET_POLARITY}
- * @param containerId 结果对应的菜单 id
- * @param status      {@link Status#ordinal()}；未知数值原样保留
- */
-public record ModdingResultS2CPacket(int requestId, int action, int containerId, int status) {
+/** Protocol 2. No context-free actions. */
+public record ModdingResultS2CPacket(TeshinActionContext context, int action, int status) {
 
     /** 动作：催化。 */
     public static final int ACTION_CATALYZE = 0;
@@ -63,10 +54,8 @@ public record ModdingResultS2CPacket(int requestId, int action, int containerId,
         }
     }
 
-    /** 按枚举状态构造结果包。 */
-    public static ModdingResultS2CPacket of(int requestId, int action, int containerId, Status status) {
-        return new ModdingResultS2CPacket(requestId, action, containerId, status == null ? -1 : status.ordinal());
-    }
+    public int requestId() { return context.requestId(); }
+    public int containerId() { return context.containerId(); }
 
     /** 解析状态枚举；未知/越界返回 {@code null}，不抛异常。 */
     @Nullable
@@ -80,19 +69,12 @@ public record ModdingResultS2CPacket(int requestId, int action, int containerId,
     }
 
     public void encode(FriendlyByteBuf buf) {
-        buf.writeVarInt(this.requestId);
-        buf.writeVarInt(this.action);
-        buf.writeVarInt(this.containerId);
-        buf.writeVarInt(this.status);
+        TeshinWire.put(context, buf);
+        buf.writeVarInt(action);
+        buf.writeVarInt(status);
     }
-
     public static ModdingResultS2CPacket decode(FriendlyByteBuf buf) {
-        int requestId = buf.readVarInt();
-        int action = buf.readVarInt();
-        int containerId = buf.readVarInt();
-        int status = buf.readVarInt();
-        // 未知 action/status 不在解码阶段拒绝：原样保留，客户端按失败处理，避免越界
-        return new ModdingResultS2CPacket(requestId, action, containerId, status);
+        return new ModdingResultS2CPacket(TeshinWire.read(buf, false), buf.readVarInt(), buf.readVarInt());
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {

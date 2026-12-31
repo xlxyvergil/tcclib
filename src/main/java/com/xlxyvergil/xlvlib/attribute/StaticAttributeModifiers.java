@@ -63,6 +63,15 @@ public final class StaticAttributeModifiers {
     public static Result resolve(@Nullable ResourceLocation variantId, @Nullable FusionData fusion) {
         if (variantId == null) return invalid(null, "variant id is null");
         JsonObject raw = ItemVariantDatapackSource.findRawJson(variantId);
+        return resolveFromJson(variantId, raw, fusion);
+    }
+
+    /** Resolve a definition from a caller-verified source without cross-source ID lookup.
+     * The caller must ensure that raw belongs to variantId and the expected source.
+     */
+    public static Result resolveFromJson(@Nullable ResourceLocation variantId, @Nullable JsonObject raw,
+                                         @Nullable FusionData fusion) {
+        if (variantId == null) return invalid(null, "variant id is null");
         if (raw == null) return new Result(Status.ABSENT, List.of(), null);
         Parsed parsed = cached(raw, variantId);
         if (parsed.status() == Status.INVALID) return invalid(variantId, parsed.error());
