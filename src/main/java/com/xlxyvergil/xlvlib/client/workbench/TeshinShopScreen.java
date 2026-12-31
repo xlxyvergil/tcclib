@@ -2633,13 +2633,15 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         if (entry == null) {
             return;
         }
+        ItemStack stack = entry.stack();
         // 用原版容器界面同一条取 tooltip 的路径（会触发 Forge 的物品 tooltip 事件，
-        // 改装件栏位/等级/效果这些由前置模组补的行才会有）
+        // 改装件栏位/等级/效果这些由前置模组补的行才会有）；渲染时必须把真实 ItemStack
+        // 一起传入，否则 GatherComponents 拿到空栈，极性图标/限宽等客户端组件会丢失。
         guiGraphics.flush();
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(0.0D, 0.0D, TOOLTIP_Z);
-        guiGraphics.renderTooltip(this.font, getTooltipFromItem(this.minecraft, entry.stack()),
-                Optional.empty(), mouseX, mouseY);
+        guiGraphics.renderTooltip(this.font, getTooltipFromItem(this.minecraft, stack),
+                Optional.empty(), stack, mouseX, mouseY);
         guiGraphics.flush();
         guiGraphics.pose().popPose();
     }
@@ -2657,12 +2659,14 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             return;
         }
         List<Component> lines = new ArrayList<>(getTooltipFromItem(this.minecraft, stack));
-        lines.add(Component.translatable("xlvlib.shop.sell.value", FusionUpgradeUtil.sellValue(stack))
-                .withStyle(ChatFormatting.GRAY));
+        // 卡牌已由 ModdingItemTooltipHandler 统一追加出售价行；这里只为非卡牌的容器补一行。
+        if (!com.xlxyvergil.xlvlib.modding.ModCardItem.isCard(stack)) {
+            lines.add(Component.translatable("xlvlib.shop.sell.value", FusionUpgradeUtil.sellValue(stack)));
+        }
         guiGraphics.flush();
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(0.0D, 0.0D, TOOLTIP_Z);
-        guiGraphics.renderTooltip(this.font, lines, Optional.empty(), mouseX, mouseY);
+        guiGraphics.renderTooltip(this.font, lines, Optional.empty(), stack, mouseX, mouseY);
         guiGraphics.flush();
         guiGraphics.pose().popPose();
     }
@@ -2689,7 +2693,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         guiGraphics.flush();
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(0.0D, 0.0D, TOOLTIP_Z);
-        guiGraphics.renderTooltip(this.font, lines, Optional.empty(), mouseX, mouseY);
+        guiGraphics.renderTooltip(this.font, lines, Optional.empty(), stack, mouseX, mouseY);
         guiGraphics.flush();
         guiGraphics.pose().popPose();
     }
