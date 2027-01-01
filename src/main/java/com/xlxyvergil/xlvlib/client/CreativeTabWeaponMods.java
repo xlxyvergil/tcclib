@@ -88,39 +88,6 @@ public final class CreativeTabWeaponMods {
         }
     }
 
-    /**
-     * 按固定规则排序普通道具栈（不处理卡牌，卡牌走 {@link #sortedVariants}）：
-     * 稀有度 {@link LibRarities#orderOf} → 物品注册 id → NBT 字符串字典序。
-     * 内容模组只提供要展示的栈，不自行编写排序。
-     */
-    public static List<ItemStack> sortedItems(java.util.Collection<ItemStack> stacks) {
-        List<ItemStack> list = new ArrayList<>();
-        if (stacks == null) {
-            return List.of();
-        }
-        for (ItemStack stack : stacks) {
-            if (stack != null && !stack.isEmpty()) {
-                list.add(stack);
-            }
-        }
-        list.sort(Comparator
-                .comparingInt(LibRarities::orderOf)
-                .thenComparing(CreativeTabWeaponMods::itemIdKey)
-                .thenComparing(CreativeTabWeaponMods::nbtKey));
-        return List.copyOf(list);
-    }
-
-    private static String itemIdKey(ItemStack stack) {
-        ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-        return id == null ? "" : id.toString();
-    }
-
-    private static String nbtKey(ItemStack stack) {
-        net.minecraft.nbt.CompoundTag tag =
-                com.xlxyvergil.xlvlib.util.ItemNbtHelper.getTag(stack);
-        return tag == null ? "" : tag.toString();
-    }
-
     private static void warnMissingVariant(String variantId) {
         if (WARNED_VARIANTS.add(variantId)) {
             LOGGER.warn("创造页跳过变体 {}：本地变体定义里找不到它（检查 weapon_mods 数据是否已加载）", variantId);
