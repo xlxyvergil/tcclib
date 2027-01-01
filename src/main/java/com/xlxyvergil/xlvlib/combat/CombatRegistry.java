@@ -1,5 +1,6 @@
 package com.xlxyvergil.xlvlib.combat;
 
+import com.xlxyvergil.xlvlib.shield.ShieldEngine;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -44,7 +45,7 @@ public final class CombatRegistry {
 
     public static float cooldown(LivingEntity target, float amount) {
         if (!(amount > 0.0F) || !Float.isFinite(amount)) return amount;
-        if (com.xlxyvergil.xlvlib.shield.ShieldEngine.INSTANCE.gateActive(target)) return 0.0F;
+        if (ShieldEngine.INSTANCE.gateActive(target)) return 0.0F;
         if (cooldownTicks(target) <= 0) return amount;
         synchronized (COOLDOWNS) {
             Long until = COOLDOWNS.get(target.getUUID());
@@ -80,7 +81,7 @@ public final class CombatRegistry {
     }
 
     public static float directHealth(LivingEntity target, float current, float requested) {
-        if (com.xlxyvergil.xlvlib.shield.ShieldEngine.INSTANCE.blocksHealthDamage(target)) return current;
+        if (ShieldEngine.INSTANCE.blocksHealthDamage(target)) return current;
         float reduced = cooldown(target, mitigate(target, null, current - requested));
         float result = !Float.isFinite(reduced) || reduced >= current - requested
                 ? requested : Math.max(0.0F, current - Math.max(0.0F, reduced));

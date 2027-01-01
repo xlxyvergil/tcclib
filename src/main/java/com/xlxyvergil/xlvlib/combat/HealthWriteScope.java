@@ -3,6 +3,7 @@ package com.xlxyvergil.xlvlib.combat;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.xlxyvergil.xlvlib.shield.ShieldEngine;
 
 /** An exact, single-use marker, with nested and exceptional writes restored. */
 public final class HealthWriteScope {
@@ -14,7 +15,7 @@ public final class HealthWriteScope {
     }
     public static void normalWrite(LivingEntity self, float value, Operation<Void> original) {
         float before = self.getHealth();
-        if (value < before && com.xlxyvergil.xlvlib.shield.ShieldEngine.INSTANCE.blocksHealthDamage(self)) return;
+        if (value < before && ShieldEngine.INSTANCE.blocksHealthDamage(self)) return;
         markedWrite(self, value, original);
         if (!self.level().isClientSide && before <= self.getMaxHealth() && self.getHealth() < before) CombatRegistry.startCooldown(self);
     }

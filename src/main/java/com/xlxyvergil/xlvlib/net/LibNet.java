@@ -1,6 +1,7 @@
 package com.xlxyvergil.xlvlib.net;
 
 import com.xlxyvergil.xlvlib.Xlvlib;
+import com.xlxyvergil.xlvlib.shield.ShieldPacket;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
@@ -85,9 +86,9 @@ public final class LibNet {
             HeadshotRuleSyncS2CPacket::decode,
             HeadshotRuleSyncS2CPacket::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        CHANNEL.registerMessage(nextMessageId++, com.xlxyvergil.xlvlib.shield.ShieldPacket.class,
-            com.xlxyvergil.xlvlib.shield.ShieldPacket::encode, com.xlxyvergil.xlvlib.shield.ShieldPacket::decode,
-            com.xlxyvergil.xlvlib.shield.ShieldPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextMessageId++, ShieldPacket.class,
+            ShieldPacket::encode, ShieldPacket::decode,
+            ShieldPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         Xlvlib.LOGGER.debug("xlvlib: 网络通道 xlvlib:{} 已注册，协议版本 {}", CHANNEL_PATH, PROTOCOL_VERSION);
     }
 }

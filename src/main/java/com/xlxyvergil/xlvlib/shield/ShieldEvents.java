@@ -1,10 +1,12 @@
 package com.xlxyvergil.xlvlib.shield;
 
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -33,13 +35,13 @@ public final class ShieldEvents {
         if (event.phase == TickEvent.Phase.END) { ShieldEngine.INSTANCE.tick(event.getServer()); ShieldNet.tick(event.getServer()); }
     }
     @SubscribeEvent
-    public static void clone(net.minecraftforge.event.entity.player.PlayerEvent.Clone event) {
+    public static void clone(PlayerEvent.Clone event) {
         if (!event.getEntity().level().isClientSide) ShieldEngine.INSTANCE.onClone(event.getOriginal(), event.getEntity(), event.isWasDeath());
     }
-    @SubscribeEvent public static void login(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) { if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) ShieldNet.initial(p); }
-    @SubscribeEvent public static void respawn(net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent e) { if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) ShieldNet.initial(p); }
-    @SubscribeEvent public static void dimension(net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) { if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) ShieldNet.initial(p); }
-    @SubscribeEvent public static void logout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) { if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) ShieldNet.remove(p); }
+    @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) { if (e.getEntity() instanceof ServerPlayer p) ShieldNet.initial(p); }
+    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e) { if (e.getEntity() instanceof ServerPlayer p) ShieldNet.initial(p); }
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e) { if (e.getEntity() instanceof ServerPlayer p) ShieldNet.initial(p); }
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { if (e.getEntity() instanceof ServerPlayer p) ShieldNet.remove(p); }
     @SubscribeEvent
     public static void stop(ServerStoppedEvent event) { ShieldNet.clear(); ShieldEngine.INSTANCE.clear(); }
 }
