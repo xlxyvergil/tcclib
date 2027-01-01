@@ -46,28 +46,17 @@ public final class ShopDisplayRules {
         return key == null ? "" : key.getPath();
     }
 
-    /** 商品名称颜色：深色背景使用稀有度原色，浅色背景使用适配对比度的加深色。 */
-    public static int nameColor(@Nullable ItemStack stack, boolean lightBackground) {
+    /** 商品名称颜色：与 tooltip 的稀有度颜色完全一致（由 LibRarities.color 统一决定）。 */
+    public static int nameColor(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
-            return lightBackground ? 0xFF1E3A4C : 0xFFFFFFFF;
+            return 0xFFFFFFFF;
         }
-        return nameColor(LibRarities.rarityIdOf(stack), lightBackground);
+        return nameColor(LibRarities.rarityIdOf(stack));
     }
 
-    /** 按稀有度 id 取商品名称颜色。 */
-    public static int nameColor(@Nullable ResourceLocation rarityId, boolean lightBackground) {
-        ChatFormatting formatting = LibRarities.color(rarityId);
-        if (!lightBackground) {
-            return rgb(formatting);
-        }
-        return switch (formatting) {
-            case BLUE -> 0xFF1F3F8F;
-            case AQUA -> 0xFF0B6B6B;
-            case GOLD -> 0xFF8A5A00;
-            case WHITE -> 0xFF3A3A3A;
-            case LIGHT_PURPLE, DARK_PURPLE -> 0xFF6E2E9E;
-            default -> 0xFF1E3A4C;
-        };
+    /** 按稀有度 id 取商品名称颜色，等同于 tooltip 的稀有度色。 */
+    public static int nameColor(@Nullable ResourceLocation rarityId) {
+        return rgb(LibRarities.color(rarityId));
     }
 
     private static int rgb(ChatFormatting formatting) {
