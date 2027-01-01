@@ -24,6 +24,7 @@ import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -68,7 +69,7 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
  * {@link #exportRawForSync()} builds the payload, {@link #applySyncedRules(Map)} validates and
  * stores it. That snapshot lives separately in {@code syncedRules} and is consulted only by the
  * client debug view methods ({@link #displayRanges(Entity)}, {@link #hasConfiguredRanges(Entity)},
- * {@link #isWeakPointPart(PartEntity)}): when a snapshot is present, including a valid empty
+ * {@link #isWeakPointPart(PartEntity)}, {@link #isWholeBoxWeakPoint(Entity)}): when a snapshot is present, including a valid empty
  * table, it takes precedence over the local table for drawing, while
  * {@link #clearSyncedRules()} removes it on disconnect so the debug view falls back to the local
  * table until a new snapshot arrives. The synced snapshot never influences classification.
@@ -229,6 +230,33 @@ public final class HeadshotRules {
     public static boolean isWeakPointPart(PartEntity<?> part) {
         if (part == null) return false;
         return isPartWeakPoint(part, Vec3.ZERO, debugSnapshot());
+    }
+
+    /**
+     * Whether the vanilla F3+B entity box should be recolored yellow because the whole real
+     * collision box is the weak point (the small-hitbox whole-box rule or a configured
+     * {@code head_ranges} entry covering the entire normalized box). Part entities, multipart
+     * parents and non-living entities without configured ranges return false; partial weak
+     * regions (generic upper third, local head boxes, partial aabb ranges) stay with the client
+     * overlay. Reads the debug snapshot exactly like {@link #displayRanges(Entity)}.
+     */
+    public static boolean isWholeBoxWeakPoint(Entity target) {
+        if (target == null || target instanceof PartEntity<?> || target.isMultipartEntity()) return false;
+        EntityRule rule = debugSnapshot().get(registryId(target));
+        boolean configured = rule != null && !rule.headRanges().isEmpty();
+        if (!configured && !(target instanceof LivingEntity)) return false;
+        List<HeadRange> ranges = configured ? rule.headRanges() : fallbackRanges(target.getBoundingBox());
+        return coversWholeBox(ranges);
+    }
+
+    /** True when {@code ranges} is exactly one normalized {@code aabb} range spanning the whole box. */
+    static boolean coversWholeBox(List<HeadRange> ranges) {
+        if (ranges == null || ranges.size() != 1) return false;
+        HeadRange range = ranges.get(0);
+        return range != null
+                && range.space() == Space.AABB
+                && range.minX() == 0.0D && range.minY() == 0.0D && range.minZ() == 0.0D
+                && range.maxX() == 1.0D && range.maxY() == 1.0D && range.maxZ() == 1.0D;
     }
 
     /** Rule table for the client debug view: synced server snapshot when present, else local rules. */

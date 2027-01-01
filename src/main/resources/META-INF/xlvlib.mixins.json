@@ -5,6 +5,6 @@
   "compatibilityLevel": "JAVA_21",
   "refmap": "xlvlib.refmap.json",
   "mixins": [ "ArrowPierceAccessor", "BowItemMixin", "CrossbowItemMixin", "LivingEntityActiveEffectsGuardMixin", "QiXiZheBiMixin", "CombatMixins$HealthId", "CombatMixins$Living", "CombatMixins$PlayerDamage", "CombatMixins$Data" ],
-  "client": [],
+  "client": [ "ClientHitboxColorMixin" ],
   "injectors": { "defaultRequire": 1 }
 }
