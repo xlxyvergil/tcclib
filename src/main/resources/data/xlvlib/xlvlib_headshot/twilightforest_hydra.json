@@ -2,7 +2,8 @@
   "entity": "twilightforest:hydra",
   "parts": {
     "classes": [
-      "twilightforest.entity.boss.HydraHead"
+      "twilightforest.entity.boss.HydraHead",
+      "twilightforest.entity.boss.HydraNeck"
     ]
   }
 }

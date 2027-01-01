@@ -174,19 +174,35 @@ When the vanilla F3+B hitbox debug overlay is enabled on the client (`shouldRend
 
 ### 示例 / Examples
 
-- 末影龙 / Ender dragon：内置启发式已把名称含 `head` 的头部部件视为弱点。库内置 `data/xlvlib/xlvlib_headshot/minecraft_ender_dragon.json` 将这一点显式写成 `{"entity": "minecraft:ender_dragon", "parts": {"names": ["head"]}}`；`body`、`wing`、`tail` 等部件不会成为爆头。
-- 九头蛇 / Hydra：库内置 `data/xlvlib/xlvlib_headshot/twilightforest_hydra.json` 只配置实际头部类：
+- 末影龙 / Ender dragon：内置启发式已把名称含 `head` 的头部部件视为弱点。库内置 `data/xlvlib/xlvlib_headshot/minecraft_ender_dragon.json` 将弱点部件显式写成 `{"entity": "minecraft:ender_dragon", "parts": {"names": ["head", "neck"], "indices": [0, 1]}}`，即头部与脖子都算弱点（`indices: [0, 1]` 对应 `getParts()` 的第 1、2 个部件，即使生产运行时字段名被 SRG 化（`f_31011_`）也能命中）；`body`、`wing`、`tail` 等部件不会成为爆头。部件名提取在找不到 `name`/`partName` 字段时，会回退到该部件类唯一的公开非静态 String 实例字段（有多个则不猜），因此 Forge 生产环境下的头部名称启发式同样生效。
+- 九头蛇 / Hydra：库内置 `data/xlvlib/xlvlib_headshot/twilightforest_hydra.json` 配置头部与颈部类：
 
 ```json
 {
   "entity": "twilightforest:hydra",
-  "parts": { "classes": ["twilightforest.entity.boss.HydraHead"] }
+  "parts": { "classes": ["twilightforest.entity.boss.HydraHead", "twilightforest.entity.boss.HydraNeck"] }
 }
 ```
 
-  这里有意不写抽象基类 `twilightforest.entity.boss.HydraPart`，因为颈部、小部件等也继承它，会被一并算作弱点。想要更宽松规则的用户可自行在数据包中配置该基类，或改用 `indices` 按父实体部件数组下标指定。
+  7 个头（`HydraHead`）与每个头的 5 段颈部（`HydraNeck`）都是弱点；`body`、`leftLeg`、`rightLeg`、`tail` 等 `HydraSmallPart` 不是弱点。这里有意不写抽象基类 `twilightforest.entity.boss.HydraPart`，因为小部件等也继承它，会被一并算作弱点。想要更宽松规则的用户可自行在数据包中配置该基类，或改用 `indices` 按父实体部件数组下标指定。
 
-  The shipped rule intentionally names only the concrete head class instead of the abstract base `twilightforest.entity.boss.HydraPart`, because other parts also extend that base and would all become weak points. Users who want a looser rule can configure the base class themselves in their own data pack, or use `indices` to pick elements of the parent's part array.
+  The 7 heads (`HydraHead`) and the 5 neck segments of every head (`HydraNeck`) are weak points; `body`, `leftLeg`, `rightLeg`, `tail` and other `HydraSmallPart` parts are not. The shipped rule intentionally lists concrete classes instead of the abstract base `twilightforest.entity.boss.HydraPart`, because other small parts also extend that base and would all become weak points. Users who want a looser rule can configure the base class themselves in their own data pack, or use `indices` to pick elements of the parent's part array.
+
+- 跨模组多部件 Boss 规则 / Cross-mod multipart boss rules：库还内置了以下模组实体的部件弱点规则（同一实体 id 在玩家数据包中再写规则会与内置规则取并集）：
+  - `cataclysm:the_leviathan`（Cataclysm）：`parts.indices: [0]`，即 `getParts()[0]` 的 `headPart`（2.8×2.8）；尾巴部件不命中。
+  - `cataclysm:netherite_monstrosity`（Cataclysm）：`parts.indices: [0]`，即 `headPart`（1.6×2.5）。
+  - `cataclysm:old_netherite_monstrosity`（Cataclysm）：`parts.indices: [0]`，即 `headPart`（1.6×2.5）。
+  - `eeeabsmobs:relic_annihilator`（EEEAB's Mobs）：`parts.names: ["scope"]` 与 `indices: [0]`，弱点为 `scope` 部件（0.825×0.75）。
+  - `eeeabsmobs:nameless_guardian`（EEEAB's Mobs）：`parts.names: ["core"]` 与 `indices: [0]`，弱点为 `core` 部件（0.6×0.6）。
+  - `legendary_monsters:shulker_mimic`（Legendary Monsters）：`parts.names: ["head"]` 与 `indices: [0]`，弱点为 `head` 部件（0.7×0.7）。
+
+  Cross-mod multipart boss rules are also built in (a player data pack rule for the same entity id merges with the built-in rule as a union):
+  - `cataclysm:the_leviathan`: `parts.indices: [0]`, the `headPart` (2.8 x 2.8); tail parts do not match.
+  - `cataclysm:netherite_monstrosity`: `parts.indices: [0]`, the `headPart` (1.6 x 2.5).
+  - `cataclysm:old_netherite_monstrosity`: `parts.indices: [0]`, the `headPart` (1.6 x 2.5).
+  - `eeeabsmobs:relic_annihilator`: `parts.names: ["scope"]` and `indices: [0]`, the `scope` part (0.825 x 0.75).
+  - `eeeabsmobs:nameless_guardian`: `parts.names: ["core"]` and `indices: [0]`, the `core` part (0.6 x 0.6).
+  - `legendary_monsters:shulker_mimic`: `parts.names: ["head"]` and `indices: [0]`, the `head` part (0.7 x 0.7).
 
 - 内置原版生物规则 / Built-in vanilla mob rules：库为原版生物内置了以下规则（共 40 个内置规则文件：31 个全身弱点、7 个前向头部局部盒与 2 个多方块部件规则），每种实体一个文件 `data/xlvlib/xlvlib_headshot/minecraft_<实体>.json`，两个游戏版本的字节一致。 / The library ships the following built-in rules for vanilla mobs (40 rule files in total: 31 whole-body weak points, 7 front-located local head boxes and 2 multipart rules), one file per entity under `data/xlvlib/xlvlib_headshot/minecraft_<entity>.json`, byte-identical across both game versions.
   - **全身弱点 / Whole-body weak points**：`head_ranges` 为 `{"min": [0, 0, 0], "max": [1, 1, 1]}`，省略 `space`（默认 `"aabb"`），真实碰撞箱内任意命中点都算爆头。覆盖 `slime`、`shulker`、`ghast`、`guardian`、`elder_guardian`、`cod`、`salmon`、`tropical_fish`、`pufferfish`、`silverfish`、`vex`、`endermite`、`cave_spider`、`chicken`、`rabbit`、`cat`、`ocelot`、`wolf`、`fox`、`parrot`、`bat`、`bee`、`allay`、`axolotl`、`frog`、`tadpole`、`dolphin`、`squid`、`glow_squid`、`spider`、`turtle`，共 31 种：所列全身弱点生物。这些文件保持不变；其中真实碰撞箱小于 1×1×1 块的生物即使没有对应文件，也会被硬编码的小碰撞箱规则判为整箱弱点。 / `head_ranges` is `{"min": [0, 0, 0], "max": [1, 1, 1]}` with `space` omitted (default `"aabb"`), so any hit inside the real collision box counts. Covers the 31 entities listed: the listed whole-body weak-point mobs. These files are unchanged; sub-block mobs among them would be whole-body weak points through the hardcoded small-hitbox rule even without a file.
@@ -202,7 +218,7 @@ When the vanilla F3+B hitbox debug overlay is enabled on the client (`shouldRend
 ```
 
   覆盖 `villager`、`wandering_trader`、`piglin`、`zombified_piglin`、`enderman`、`iron_golem`、`snow_golem`，共 7 种。盒坐标以实体脚底为原点、+Z 为身体朝向、+X 为侧向，并随 `getYRot()` 旋转，因此生物转向时头部盒始终跟随实际头部；规则存在时通用上部 1/3 不再兜底。未列入上表的原版生物没有内置规则文件，按默认判定：真实碰撞箱最大边长小于 1.0 格时整个碰撞箱为弱点，否则命中真实碰撞箱上部 1/3 即为爆头。 / Covers the 7 entities listed. Box coordinates are relative to the entity's feet with +Z along the body facing direction and +X to the side, rotated by `getYRot()`, so the head box follows the actual head as the mob turns; the generic upper-third fallback does not apply while this rule exists. Vanilla mobs not listed above ship without a built-in rule and use the default rule: a real collision box whose largest dimension is below 1.0 blocks is a whole-body weak point, otherwise a hit in the upper third of the real collision box is a headshot.
-  - **多方块部件 / Multipart parts**：`minecraft_ender_dragon.json`（`parts.names: ["head"]`）与 `twilightforest_hydra.json`（`parts.classes: ["twilightforest.entity.boss.HydraHead"]`）保持不变；部件仍只按部件启发式与 `parts` 选择器判定，`head_ranges`（含 `local` 盒）对部件不生效。 / The ender dragon and hydra part rules are unchanged; parts are still classified only by the part heuristic and `parts` selectors, and `head_ranges` (including `local` boxes) do not apply to parts.
+  - **多方块部件 / Multipart parts**：`minecraft_ender_dragon.json`（`parts.names: ["head", "neck"]`、`indices: [0, 1]`）与 `twilightforest_hydra.json`（`parts.classes: ["twilightforest.entity.boss.HydraHead", "twilightforest.entity.boss.HydraNeck"]`）；部件仍只按部件启发式与 `parts` 选择器判定，`head_ranges`（含 `local` 盒）对部件不生效。 / The ender dragon (`names: ["head", "neck"]`, `indices: [0, 1]`) and hydra (`classes: ["twilightforest.entity.boss.HydraHead", "twilightforest.entity.boss.HydraNeck"]`) rules; parts are still classified only by the part heuristic and `parts` selectors, and `head_ranges` (including `local` boxes) do not apply to parts.
 
 - 自定义归一化范围盒 / Custom normalized range box（`example:custom_mob`）：
 

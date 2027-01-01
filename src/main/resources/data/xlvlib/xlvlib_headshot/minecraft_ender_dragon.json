@@ -2,7 +2,12 @@
   "entity": "minecraft:ender_dragon",
   "parts": {
     "names": [
-      "head"
+      "head",
+      "neck"
+    ],
+    "indices": [
+      0,
+      1
     ]
   }
 }
