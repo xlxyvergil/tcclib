@@ -1642,7 +1642,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             int textY = y + (this.sellRowH - 8) / 2;
         guiGraphics.renderItem(stack, x0 + this.contentLeft() + 2, iconY);
         guiGraphics.drawString(this.font, this.trim(stack.getHoverName().getString(), this.tableNameW()),
-                x0 + this.nameX(), textY, ShopDisplayRules.nameColor(stack, true), false);
+                x0 + this.nameX(), textY, ShopDisplayRules.nameColor(stack), false);
             this.drawCentered(guiGraphics, Component.literal("+" + FusionUpgradeUtil.sellValue(stack)),
                     x0 + this.totalCenterX(), textY, COLOR_PRICE, true);
         }
@@ -2211,7 +2211,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             guiGraphics.renderItem(entry.stack(), x0 + content + 2, iconY);
         // 名称在行内垂直居中，并按名称列宽度截断，绝不会压到单价列
         guiGraphics.drawString(this.font, this.trim(entry.stack().getHoverName().getString(), nameWidth),
-                x0 + this.nameX(), rowY + (this.rowH - 8) / 2, ShopDisplayRules.nameColor(entry.stack(), true), false);
+                x0 + this.nameX(), rowY + (this.rowH - 8) / 2, ShopDisplayRules.nameColor(entry.stack()), false);
 
             int count = this.quantityOf(index);
             this.renderStepper(guiGraphics, x0, rowY, count, selected);
@@ -2505,7 +2505,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             guiGraphics.renderItem(entry.stack(), x0 + nameLeft - 20, iconY);
         guiGraphics.drawString(this.font,
                 this.trim(entry.stack().getHoverName().getString(), nameW), x0 + nameLeft, textY,
-                ShopDisplayRules.nameColor(entry.stack(), true), false);
+                ShopDisplayRules.nameColor(entry.stack()), false);
             // 单价列同样带货币图标
             this.drawPrice(guiGraphics, x0 + unitCenter, y, this.cartRowH,
                     entry.currency(), entry.price(), COLOR_TEXT);
