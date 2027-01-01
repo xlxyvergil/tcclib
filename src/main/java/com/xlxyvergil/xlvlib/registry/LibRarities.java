@@ -14,6 +14,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.ItemStack;
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantDefinition;
+import com.xlxyvergil.xlvlib.modding.ModCardItem;
 import com.xlxyvergil.xlvlib.weapon.api.WeaponModItem;
 
 /**
@@ -268,7 +269,7 @@ public final class LibRarities {
     /** 取物品栈的稀有度 id：变体物品优先读定义上的 rarity；否则按物品当前 Rarity 反查已登记表。 */
     @Nullable
     public static ResourceLocation rarityIdOf(ItemStack stack) {
-        ItemVariantDefinition definition = WeaponModItem.definitionOf(stack);
+        ItemVariantDefinition definition = ModCardItem.definitionOf(stack);
         if (definition != null && definition.rarityId() != null && isDeclared(definition.rarityId())) {
             return definition.rarityId();
         }

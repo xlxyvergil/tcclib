@@ -1,110 +1,163 @@
 package com.xlxyvergil.xlvlib.net;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.xlxyvergil.xlvlib.Xlvlib;
+import com.google.gson.JsonParser;
+import com.xlxyvergil.xlvlib.riftsilver.RiftSilverEntries;
+import com.xlxyvergil.xlvlib.riftsilver.RiftSilverSynced;
+import com.xlxyvergil.xlvlib.riven.RivenData;
+import com.xlxyvergil.xlvlib.riven.RivenDisplaySnapshot;
+import com.xlxyvergil.xlvlib.riven.RivenTypeDefinition;
+import com.xlxyvergil.xlvlib.riven.RivenTypeManager;
+import com.xlxyvergil.xlvlib.util.ItemNbtHelper;
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantDatapackSource;
+import com.xlxyvergil.xlvlib.weapon.WeaponModNbt;
+import com.xlxyvergil.xlvlib.weapon.WeaponModSlotSync;
+import com.xlxyvergil.xlvlib.weapon.WeaponTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
-
+import net.neoforged.bus.api.SubscribeEvent;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * 变体定义的网络同步：服务端下发 / 客户端落表（0.3.0 只剩通用物品变体源）。
- *
- * <p><b>为什么必须下发：</b>客户端资源管理器只暴露 {@code assets/}，读不到
- * {@code data/<命名空间>/<源目录>/}；客户端自己读 jar 只会得到空表。因此服务端在
- * {@link OnDatapackSyncEvent}（玩家登录 + {@code /reload}）时把整张表发给玩家。</p>
- *
- * <p>挂在 game bus 上（由 {@code Xlvlib} 构造器显式注册）。通用物品变体按源逐个下发；
- * 即使该源为空也发送（空表成功加载要照实清客户端缓存）。</p>
- */
+/** Builds and delivers one bounded generation on login and datapack reload. */
 public final class VariantSyncHandler {
+    private static final String SLOTS = "$slots";
+    private static final String RIVEN = "$riven_types";
+    private static final String WEIGHTS = "$riven_weights";
+    private static final String SILVER = "$silver";
+    private static final AtomicLong SEQUENCE = new AtomicLong();
+    private static long received = -1;
+    private static boolean remoteApplied;
+    private VariantSyncHandler() { }
 
-    /** 同步来源标签，只用于落表日志。 */
-    public static final String SOURCE_NAME = "server";
-
-    /** 解析网络包里的 JSON 文本用；行为与数据包路径的 Gson 一致。 */
-    private static final Gson GSON = new Gson();
-
-    private VariantSyncHandler() {
+    /** Only remote snapshots own the shared definition tables; integrated server data must survive logout. */
+    public static void clearClientSession() {
+        if (remoteApplied) {
+            WeaponTypes.applySnapshot(Map.of());
+            ItemVariantDatapackSource.clearAll();
+            RivenTypeManager.applySnapshot(Map.of());
+        }
+        RivenDisplaySnapshot.clear();
+        RiftSilverSynced.apply(List.of());
+        remoteApplied = false;
+        received = -1;
     }
 
     @SubscribeEvent
-    public static void onDatapackSync(final OnDatapackSyncEvent event) {
-        final ServerPlayer single = event.getPlayer();
-        if (single != null) {
-            sendToPlayer(single);
-            return;
-        }
-        for (ServerPlayer online : event.getPlayerList().getPlayers()) {
-            sendToPlayer(online);
+    public static void onDatapackSync(OnDatapackSyncEvent event) {
+        VariantGeneration generation = snapshot(SEQUENCE.incrementAndGet());
+        ItemVariantSyncS2CPacket packet = new ItemVariantSyncS2CPacket(generation);
+        ServerPlayer player = event.getPlayer();
+        if (player != null) {
+            LibNet.sendToPlayer(player, packet);
+        } else {
+            for (ServerPlayer online : event.getPlayerList().getPlayers()) {
+                LibNet.sendToPlayer(online, packet);
+            }
         }
     }
 
-    private static void sendToPlayer(final ServerPlayer player) {
+    private static VariantGeneration snapshot(long sequence) {
+        Map<String, Map<ResourceLocation, String>> tables = new LinkedHashMap<>();
+        tables.put(WeaponTypes.DIRECTORY, WeaponTypes.rawSnapshot());
         for (ItemVariantDatapackSource source : ItemVariantDatapackSource.sources()) {
-            final Map<ResourceLocation, String> sourceRaw = source.allRawJson();
-            if (sourceRaw.size() > ItemVariantSyncS2CPacket.MAX_ENTRIES) {
-                Xlvlib.LOGGER.warn("xlvlib: 通用物品变体[{}]条目过多（{} > {}），跳过同步",
-                        source.directory(), sourceRaw.size(), ItemVariantSyncS2CPacket.MAX_ENTRIES);
-                continue;
-            }
-            LibNet.sendToPlayer(player, new ItemVariantSyncS2CPacket(source.directory(), sourceRaw));
-            Xlvlib.LOGGER.debug("xlvlib: 已向 {} 同步通用物品变体[{}] {} 条",
-                    player.getName().getString(), source.directory(), sourceRaw.size());
+            if (tables.putIfAbsent(source.directory(), source.allRawJson()) != null) throw new IllegalStateException("Duplicate source");
         }
-        // 槽组定义：下发服务端已冻结的代码注册表完整快照（内置三组 + 各模组代码注册组）；
-        // 客户端严格整体替换为服务端快照。数据包不再参与槽组定义。
-        final Map<ResourceLocation, String> slotRaw = com.xlxyvergil.xlvlib.weapon.WeaponModSlotSync.snapshotRawForSync();
-        LibNet.sendToPlayer(player, new WeaponModSlotSyncS2CPacket(slotRaw));
-        Xlvlib.LOGGER.debug("xlvlib: 已向 {} 同步武器改装槽组 {} 条",
-                player.getName().getString(), slotRaw.size());
-        // 裂罅碎银有效条目：在上述变体定义之后下发，客户端据此重建物品栈并显示概率（JEI）。
-        // 即使为空也发送（空表会清空客户端旧快照）。
-        final java.util.List<com.xlxyvergil.xlvlib.riftsilver.RiftSilverSynced.Entry> riftSilverEntries =
-                com.xlxyvergil.xlvlib.riftsilver.RiftSilverEntries.INSTANCE.syncedEntries();
-        LibNet.sendToPlayer(player, new RiftSilverSyncS2CPacket(riftSilverEntries));
-        Xlvlib.LOGGER.debug("xlvlib: 已向 {} 同步裂罅碎银条目 {} 条",
-                player.getName().getString(), riftSilverEntries.size());
+        tables.put(SLOTS, WeaponModSlotSync.snapshotRawForSync());
+        Map<ResourceLocation, String> types = new LinkedHashMap<>();
+        RivenTypeManager.snapshot().forEach((id, type) -> types.put(id, type.toJson().toString()));
+        tables.put(RIVEN, types);
+        Map<ResourceLocation, String> weights = new LinkedHashMap<>();
+        for (RivenDisplaySnapshot.Entry entry : RivenDisplaySnapshot.createServerSnapshot()) {
+            weights.put(entry.type(), Double.toString(entry.weight()));
+        }
+        tables.put(WEIGHTS, weights);
+        Map<ResourceLocation, String> silver = new LinkedHashMap<>();
+        int index = 0;
+        for (RiftSilverSynced.Entry entry : RiftSilverEntries.INSTANCE.syncedEntries()) {
+            JsonObject json = new JsonObject();
+            json.addProperty("item", entry.item().toString());
+            json.addProperty("variant", entry.variant().toString());
+            json.addProperty("weight", entry.weight());
+            silver.put(ResourceLocation.fromNamespaceAndPath("xlvlib", "entry_" + index++), json.toString());
+        }
+        tables.put(SILVER, silver);
+        return new VariantGeneration(sequence, tables);
     }
 
-    /**
-     * 新通用层：客户端收到按源同步快照（{@code ItemVariantSyncS2CPacket}）后按源落表。
-     *
-     * <p>说明：<b>空表合法</b>（照实清空本源）；
-     * 逐条解析，非对象/异常单条跳过；来源目录未登记 → warn 跳过。</p>
-     *
-     * @param source  源目录标识（如 {@code weapon_mods}）
-     * @param rawById id → 原始 JSON 文本
-     */
-    public static void onItemSnapshotReceived(String source, Map<ResourceLocation, String> rawById) {
-        final ItemVariantDatapackSource target = ItemVariantDatapackSource.byDirectory(source);
-        if (target == null) {
-            Xlvlib.LOGGER.warn("xlvlib: 收到未登记的通用物品变体源 '{}' 的同步包，已忽略", source);
-            return;
+    /** Called on the client game thread after the complete packet has been decoded. */
+    public static void onGenerationReceived(VariantGeneration generation, boolean integrated) {
+        if (generation.generation() <= received) return;
+        Map<String, Map<ResourceLocation, String>> tables = generation.tables();
+        int expected = 5 + ItemVariantDatapackSource.sources().size();
+        if (tables.size() != expected || !tables.containsKey(WeaponTypes.DIRECTORY)
+                || !tables.containsKey(SLOTS) || !tables.containsKey(RIVEN)
+                || !tables.containsKey(WEIGHTS) || !tables.containsKey(SILVER)) throw new IllegalArgumentException("Incomplete generation");
+        if (!WeaponModSlotSync.validateSynced(tables.get(SLOTS))) throw new IllegalArgumentException("Incompatible slot registry");
+        if (!WeaponTypes.validateSnapshot(tables.get(WeaponTypes.DIRECTORY))) throw new IllegalArgumentException("Invalid weapon type graph");
+        Map<String, Map<ResourceLocation, JsonObject>> parsed = new LinkedHashMap<>();
+        for (ItemVariantDatapackSource source : ItemVariantDatapackSource.sources()) {
+            Map<ResourceLocation, String> raw = tables.get(source.directory());
+            if (raw == null) throw new IllegalArgumentException("Missing source " + source.directory());
+            Map<ResourceLocation, JsonObject> values = new LinkedHashMap<>();
+            raw.forEach((id, text) -> {
+                JsonObject object = JsonParser.parseString(text).getAsJsonObject();
+                var definition = "weapon_mods".equals(source.directory())
+                        ? com.xlxyvergil.xlvlib.weapon.api.WeaponModDefinitionParser.parse(id, object)
+                        : com.xlxyvergil.xlvlib.variant.plain.ItemVariantDefinition.fromJson(id, object);
+                if (definition == null) throw new IllegalArgumentException("Invalid variant " + id);
+                values.put(id, object);
+            });
+            parsed.put(source.directory(), values);
         }
-        final Map<ResourceLocation, JsonObject> parsed = new LinkedHashMap<>();
-        if (rawById != null) {
-            for (Map.Entry<ResourceLocation, String> entry : rawById.entrySet()) {
-                try {
-                    final JsonElement element = GSON.fromJson(entry.getValue(), JsonElement.class);
-                    if (element == null || !element.isJsonObject()) {
-                        Xlvlib.LOGGER.warn("通用物品变体[{}]同步包中的 {} 不是 JSON 对象，已跳过",
-                                source, entry.getKey());
-                        continue;
-                    }
-                    parsed.put(entry.getKey(), element.getAsJsonObject());
-                } catch (RuntimeException exception) {
-                    Xlvlib.LOGGER.warn("通用物品变体[{}]同步包中的 {} 解析失败，已跳过：{}",
-                            source, entry.getKey(), exception.toString());
-                }
+        tables.get(RIVEN).forEach((id, text) -> {
+            RivenTypeDefinition definition = RivenTypeDefinition.parse(id, JsonParser.parseString(text).getAsJsonObject());
+            for (ResourceLocation kind : definition.weaponKinds()) {
+                if (!WeaponTypes.knownCodeType(kind) && !tables.get(WeaponTypes.DIRECTORY).containsKey(kind)) throw new IllegalArgumentException("Unknown weapon type " + kind);
             }
+        });
+        List<RivenDisplaySnapshot.Entry> display = new ArrayList<>();
+        tables.get(WEIGHTS).forEach((id, text) -> {
+            if (!tables.get(RIVEN).containsKey(id)) throw new IllegalArgumentException("Unknown riven type " + id);
+            double weight = Double.parseDouble(text);
+            ItemStack sample = new ItemStack(com.xlxyvergil.xlvlib.registry.LibContent.RIVEN.get());
+            WeaponModNbt.writeVariant(sample, id, RivenData.SERIES_ID);
+            ItemNbtHelper.updateTag(sample, tag -> tag.putBoolean(RivenDisplaySnapshot.DISPLAY_KEY, true));
+            display.add(new RivenDisplaySnapshot.Entry(id, weight, sample));
+        });
+        double displayTotal = 0;
+        for (RivenDisplaySnapshot.Entry entry : display) {
+            displayTotal += entry.weight();
+            if (!Double.isFinite(displayTotal)) throw new IllegalArgumentException("Riven weight overflow");
         }
-        target.applySnapshot(parsed, SOURCE_NAME);
+        List<RiftSilverSynced.Entry> silver = new ArrayList<>();
+        long totalWeight = 0;
+        for (String text : tables.get(SILVER).values()) {
+            JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+            String itemText = json.get("item").getAsString();
+            String variantText = json.get("variant").getAsString();
+            if (!itemText.contains(":") || !variantText.contains(":")) throw new IllegalArgumentException("Incomplete silver ID");
+            ResourceLocation item = ResourceLocation.tryParse(itemText);
+            ResourceLocation variant = ResourceLocation.tryParse(variantText);
+            String weightText = json.get("weight").getAsString();
+            if (!json.get("weight").isJsonPrimitive() || !json.getAsJsonPrimitive("weight").isNumber() || !weightText.matches("[1-9][0-9]*")) throw new IllegalArgumentException("Invalid silver weight");
+            int weight = Integer.parseInt(weightText);
+            if (item == null || variant == null || weight <= 0 || (totalWeight += weight) > Integer.MAX_VALUE) throw new IllegalArgumentException("Invalid silver entry");
+            silver.add(new RiftSilverSynced.Entry(item, variant, weight));
+        }
+        if (!integrated) {
+            WeaponTypes.applySnapshot(tables.get(WeaponTypes.DIRECTORY));
+            for (ItemVariantDatapackSource source : ItemVariantDatapackSource.sources()) source.applySnapshot(parsed.get(source.directory()), "server");
+            RivenTypeManager.applySnapshot(tables.get(RIVEN));
+        }
+        RivenDisplaySnapshot.publish(display);
+        RiftSilverSynced.apply(silver);
+        remoteApplied = !integrated;
+        received = generation.generation();
     }
 }

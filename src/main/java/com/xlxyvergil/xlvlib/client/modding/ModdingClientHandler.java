@@ -1,7 +1,10 @@
 package com.xlxyvergil.xlvlib.client.modding;
 
 import com.xlxyvergil.xlvlib.modding.net.ModdingResultS2CPacket;
-import com.xlxyvergil.xlvlib.client.modding.ModdingPanelModule;
+import com.xlxyvergil.xlvlib.client.workbench.NativePanels;
+import com.xlxyvergil.xlvlib.client.workbench.TeshinShopScreen;
+import com.xlxyvergil.xlvlib.modding.net.TeshinWire;
+import com.xlxyvergil.xlvlib.workbench.menu.TeshinShopMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -35,11 +38,24 @@ public final class ModdingClientHandler {
         if (status == null) {
             return; // 未知状态数值：忽略，不越界、不崩
         }
+        var mc = Minecraft.getInstance();
+        if (mc.player == null || !(mc.player.containerMenu instanceof TeshinShopMenu menu)
+                || !packet.context().equals(menu.pending()) || !packet.context().pageId().equals(menu.context().pageId())) return;
+        if (menu.activeTab() == TeshinShopMenu.TAB_MOD) result(ModdingPanelModule.INSTANCE, packet, status);
+        else for (var module : NativePanels.modules(packet.context().pageId()))
+            if (module instanceof ModdingPanelModule panel) result(panel, packet, status);
+    }
+    public static void sync(TeshinWire.Ack ack) {
+        var mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.containerMenu instanceof TeshinShopMenu menu && menu.receive(ack)
+                && mc.screen instanceof TeshinShopScreen screen) screen.pageChanged(menu);
+    }
+    private static void result(ModdingPanelModule module, ModdingResultS2CPacket packet, ModdingResultS2CPacket.Status status) {
         switch (packet.action()) {
             case ModdingResultS2CPacket.ACTION_CATALYZE ->
-                    ModdingPanelModule.INSTANCE.onCatalyzeResult(packet.requestId(), packet.containerId(), status);
+                    module.onCatalyzeResult(packet.requestId(), packet.containerId(), status);
             case ModdingResultS2CPacket.ACTION_SET_POLARITY ->
-                    ModdingPanelModule.INSTANCE.onSetPolarityResult(packet.requestId(), packet.containerId(), status);
+                    module.onSetPolarityResult(packet.requestId(), packet.containerId(), status);
             default -> {
             }
         }

@@ -40,9 +40,14 @@ public final class ClientWeaponModPanelModules {
         return true;
     }
 
+    private static List<? extends WeaponModPanelModule> modules(int tab) {
+        return tab >= 64 ? NativePanels.modules(com.xlxyvergil.xlvlib.workbench.menu.TeshinPages.pageId(tab))
+                : tab == 3 ? WeaponModPanelModules.registered() : List.of();
+    }
+
     public static void renderForeground(GuiGraphics g, WeaponModPanelView view, int mouseX, int mouseY,
                                         float partialTick) {
-        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+        for (WeaponModPanelModule module : modules(view.tab())) {
             if (module instanceof ClientWeaponModPanelModule client && isActiveOnPage(module, view)) {
                 try {
                     client.renderForeground(g, view, mouseX, mouseY, partialTick);
@@ -54,8 +59,9 @@ public final class ClientWeaponModPanelModules {
     }
 
     public static void renderTooltip(GuiGraphics g, WeaponModPanelView view, int mouseX, int mouseY) {
-        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
-            if (module instanceof ClientWeaponModPanelModule client && isActiveOnPage(module, view)) {
+        for (WeaponModPanelModule module : modules(view.tab())) {
+            if (module instanceof ClientWeaponModPanelModule client
+                    && shouldDispatchPointer(module, client, view, mouseX, mouseY)) {
                 try {
                     client.renderTooltip(g, view, mouseX, mouseY);
                 } catch (RuntimeException failure) {
@@ -67,7 +73,7 @@ public final class ClientWeaponModPanelModules {
 
     public static void renderOverlay(GuiGraphics g, WeaponModPanelView view, int mouseX, int mouseY,
                                      float partialTick) {
-        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+        for (WeaponModPanelModule module : modules(view.tab())) {
             if (module instanceof ClientWeaponModPanelModule client && isActiveOnPage(module, view)) {
                 try {
                     client.renderOverlay(g, view, mouseX, mouseY, partialTick);
@@ -79,8 +85,9 @@ public final class ClientWeaponModPanelModules {
     }
 
     public static boolean mouseClicked(double mouseX, double mouseY, int button, WeaponModPanelView view) {
-        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
-            if (module instanceof ClientWeaponModPanelModule client && isActiveOnPage(module, view)) {
+        for (WeaponModPanelModule module : modules(view.tab())) {
+            if (module instanceof ClientWeaponModPanelModule client
+                    && shouldDispatchPointer(module, client, view, mouseX, mouseY)) {
                 try {
                     if (client.mouseClicked(mouseX, mouseY, button, view)) {
                         return true;
@@ -94,8 +101,9 @@ public final class ClientWeaponModPanelModules {
     }
 
     public static boolean mouseReleased(double mouseX, double mouseY, int button, WeaponModPanelView view) {
-        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
-            if (module instanceof ClientWeaponModPanelModule client && isActiveOnPage(module, view)) {
+        for (WeaponModPanelModule module : modules(view.tab())) {
+            if (module instanceof ClientWeaponModPanelModule client
+                    && shouldDispatchPointer(module, client, view, mouseX, mouseY)) {
                 try {
                     if (client.mouseReleased(mouseX, mouseY, button, view)) {
                         return true;
@@ -109,8 +117,9 @@ public final class ClientWeaponModPanelModules {
     }
 
     public static boolean mouseScrolled(double mouseX, double mouseY, double scrollY, WeaponModPanelView view) {
-        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
-            if (module instanceof ClientWeaponModPanelModule client && isActiveOnPage(module, view)) {
+        for (WeaponModPanelModule module : modules(view.tab())) {
+            if (module instanceof ClientWeaponModPanelModule client
+                    && shouldDispatchPointer(module, client, view, mouseX, mouseY)) {
                 try {
                     if (client.mouseScrolled(mouseX, mouseY, scrollY, view)) {
                         return true;
@@ -123,8 +132,27 @@ public final class ClientWeaponModPanelModules {
         return false;
     }
 
+    /**
+     * 鼠标类钩子的派发条件：模块处于模态输入状态（由模块自行判断并返回 true），或指针落在模块滚动后的
+     * 可见矩形（模块盒 ∩ 内容区视口）内。被滚出视口的模块不接收指针事件，避免隐藏区域与页签/武器格/背包重叠命中。
+     */
+    private static boolean shouldDispatchPointer(WeaponModPanelModule module, ClientWeaponModPanelModule client,
+                                                 WeaponModPanelView view, double mouseX, double mouseY) {
+        if (!isActiveOnPage(module, view)) {
+            return false;
+        }
+        try {
+            if (client.isModalActive(view)) {
+                return true;
+            }
+        } catch (RuntimeException failure) {
+            logFailure(module, "isModalActive", failure);
+        }
+        return view.isPointerOverVisibleModule(module.id(), mouseX, mouseY);
+    }
+
     public static boolean keyPressed(int keyCode, int scanCode, int modifiers, WeaponModPanelView view) {
-        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+        for (WeaponModPanelModule module : modules(view.tab())) {
             if (module instanceof ClientWeaponModPanelModule client && isActiveOnPage(module, view)) {
                 try {
                     if (client.keyPressed(keyCode, scanCode, modifiers, view)) {
@@ -139,7 +167,9 @@ public final class ClientWeaponModPanelModules {
     }
 
     public static void onTabChanged(int oldTab, int newTab, WeaponModPanelView view) {
-        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+        var changed = new java.util.LinkedHashSet<WeaponModPanelModule>(modules(oldTab));
+        changed.addAll(modules(newTab));
+        for (WeaponModPanelModule module : changed) {
             if (module instanceof ClientWeaponModPanelModule client) {
                 try {
                     client.onTabChanged(oldTab, newTab, view);
@@ -151,7 +181,7 @@ public final class ClientWeaponModPanelModules {
     }
 
     public static void onScreenClosed(WeaponModPanelView view) {
-        for (WeaponModPanelModule module : WeaponModPanelModules.registered()) {
+        for (WeaponModPanelModule module : modules(view.tab())) {
             if (module instanceof ClientWeaponModPanelModule client) {
                 try {
                     client.onScreenClosed(view);

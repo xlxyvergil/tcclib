@@ -1,6 +1,9 @@
 package com.xlxyvergil.xlvlib.variant.plain;
 
 import com.xlxyvergil.xlvlib.Xlvlib;
+import com.xlxyvergil.xlvlib.weapon.WeaponModDefinitions;
+import com.xlxyvergil.xlvlib.weapon.api.WeaponModHosts;
+import com.xlxyvergil.xlvlib.weapon.api.WeaponModItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
@@ -40,6 +43,13 @@ public final class ItemVariantStacks {
             return List.of();
         }
         List<ItemStack> stacks = new ArrayList<>();
+        if (item instanceof WeaponModItem) {
+            for (ItemVariantDefinition definition : WeaponModDefinitions.source().series(series)) {
+                ItemStack stack = of(item, definition.id());
+                if (!stack.isEmpty()) stacks.add(stack);
+            }
+            return List.copyOf(stacks);
+        }
         for (ItemVariantDefinition definition : ItemVariantDatapackSource.bySeries(series)) {
             ItemStack stack = create(item, definition);
             if (stack != null) {
@@ -58,6 +68,11 @@ public final class ItemVariantStacks {
     public static ItemStack of(@Nullable Item item, @Nullable ResourceLocation variantId) {
         if (item == null || variantId == null) {
             return ItemStack.EMPTY;
+        }
+        // Shop, silver and recipe outputs must carry the local conflict group, not display series.
+        if (item instanceof WeaponModItem) {
+            ItemStack result = WeaponModHosts.create(variantId);
+            return !result.isEmpty() && result.getItem() == item ? result : ItemStack.EMPTY;
         }
         ItemVariantDefinition definition = ItemVariantDatapackSource.get(variantId);
         if (definition == null) {

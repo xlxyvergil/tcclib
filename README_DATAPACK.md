@@ -35,7 +35,7 @@ Add `xlvlib_attribute_modifiers` at the top level of `data/<namespace>/weapon_mo
 | `operation` | 必填：`add_value` 加固定数值；`add_multiplied_base` 按基础值乘算增量；`add_multiplied_total` 在总值上乘算。 / Required: `add_value` adds a value; `add_multiplied_base` adds a fraction of the base; `add_multiplied_total` multiplies the total by `1 + amount`. |
 | `base`, `scaling` | 必填；`base` 是有限数字。`flat` 始终用 `base`；`fusion_rank` 通过卡牌融合等级与稀有度换算实际值，需要宿主提供融合数据。 / Required; `base` is finite. `flat` always uses `base`; `fusion_rank` scales by the card's fusion rank and rarity and requires fusion data from the host. |
 | `display` | 可选，仅用于宿主渲染提示，不改实际数值。省略或 `hidden: true` 时不显示。 / Optional tooltip metadata for the host; never changes the applied value. Omit it or set `hidden: true` for no tooltip line. |
-| `display.format`, `display.color` | 可见时必填。格式：`%.0f%%` 或 `%.1f`。颜色：`gold`、`white`、`gray`、`blue`、`aqua`、`light_purple`、`dark_purple`。 / Required when visible, using only the listed formats and colors. |
+| `display.format`, `display.color` | 可见时必填。格式：`%.0f%%`、`%.1f%%` 或 `%.1f`。颜色：`gold`、`white`、`gray`、`blue`、`aqua`、`light_purple`、`dark_purple`。 / Required when visible, using only the listed formats and colors. |
 | `display.scale`, `display.absolute`, `display.hidden` | 可选；`scale` 为有限正数，默认 `1.0`；`absolute` 为是否显示绝对值、`hidden` 为隐藏提示，均默认 `false`。 / Optional: positive finite display multiplier (default `1.0`), display magnitude without its sign, and hide the line, respectively. Both flags default to `false`. |
 
 整个字段可省略，空数组也合法。宿主须主动调用 `StaticAttributeModifiers.resolve`（允许省略）或 `require`（缺字段报诊断），再用 `emit` 输出；仅写 JSON 不会自动生效。格式错误使整组不生效；无法解析的属性在输出时逐条跳过。

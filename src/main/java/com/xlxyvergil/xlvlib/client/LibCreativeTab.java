@@ -44,6 +44,10 @@ public final class LibCreativeTab {
                     // 改装材料（原 XLCC 创造页入口迁入，独立 XLVLib / 其他扩展均可获得）
                     output.accept(LibContent.OROKIN_CATALYST.get());
                     output.accept(LibContent.FORMA.get());
+                    output.accept(LibContent.RIVEN_UNIDENTIFIED.get());
+                    for (var entry : com.xlxyvergil.xlvlib.riven.RivenDisplaySnapshot.snapshot()) {
+                        output.accept(entry.sample());
+                    }
                 })
                 .build();
     }

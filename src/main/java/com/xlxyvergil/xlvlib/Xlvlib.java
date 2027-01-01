@@ -72,13 +72,14 @@ public class Xlvlib {
         // 第三方模组（如 XLVB）在自己的 common 构造期注册自有槽组；所有模组构造完成后冻结注册表。
         WeaponModSlotDefaults.registerBuiltins();
         modEventBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(WeaponModSlots::freeze));
+        modEventBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(com.xlxyvergil.xlvlib.weapon.WeaponTypes::freeze));
 
         // 0.3.0 公共内容：融合容器 / 未识别裂罅 / 通用裂罅宿主 / 两个工作台方块、方块实体、菜单、
         // 配方类型与序列化器、set_fusion_count 战利品函数。全部注册在 xlvlib: 命名空间。
         LibContent.register(modEventBus);
         // 库自有应计费卡（xlvlib:riven_general 等）必须携带 xlvlib_modding 元数据，漏字段 fail-closed 而非静默免费
         com.xlxyvergil.xlvlib.modding.ModdingMetadataResolver.requireMetadataFor(MODID);
-        // 通用卡槽框架：默认容量校验器（30/60、极性匹配、空槽 Forma）+ 卡槽网络 xlvlib:modding（协议 "1"）。
+// 通用卡槽框架：默认容量校验器（30/60、极性匹配、空槽 Forma）+ 卡槽网络 xlvlib:modding（协议 "2"，带页面上下文）。
         // 内容模组通过 ModdingRules / ModdingMetadataResolver 声明自己的元数据命名空间与实例极性钩子。
         WeaponModInstallRules.register(ModdingInstallValidator.PRIORITY, ModdingInstallValidator::canInstall);
         // 库提供基础未揭秘裂罅（优先级 0）；扩展可注册自己的自定义未揭秘卡，工作台接受所有已登记版本
@@ -117,6 +118,8 @@ public class Xlvlib {
         NeoForge.EVENT_BUS.addListener(LibNetSync::onPlayerLogin);
 
         // 通用普通物品变体定义数据包加载：AddReloadListenerEvent 必须挂 game bus
+        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(com.xlxyvergil.xlvlib.weapon.WeaponTypes.INSTANCE));
+        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(com.xlxyvergil.xlvlib.riven.RivenTypeManager.INSTANCE));
         NeoForge.EVENT_BUS.addListener(ItemVariantDatapackSource::onAddReloadListener);
         // 槽组不再有数据包重载监听器：旧 data/<ns>/weapon_mod_slots/*.json 不会被读取，/reload 不改变槽组注册表。
         // 数据包重载完成 / 玩家登录时，把服务端的变体定义表下发给客户端

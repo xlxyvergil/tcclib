@@ -51,15 +51,27 @@ public final class RivenGenerator {
 
     /** 生成完整词条并写入 stack。 */
     public static ItemStack generate(RandomSource random) {
-        RivenPool pool = RivenPoolManager.rollPool(random);
-        if (pool == null) return ItemStack.EMPTY;
-        ItemStack stack = RivenPoolManager.resultStack(pool);
-        RivenType type = RivenData.typeOfVariant(pool.result().variant());
-        if (stack.isEmpty() || type == null || !generateInto(stack, pool, type, random)) return ItemStack.EMPTY;
+        RivenPoolManager.Candidate candidate = RivenPoolManager.rollCandidate(random);
+        if (candidate == null) return ItemStack.EMPTY;
+        RivenPool pool = candidate.pool();
+        var type = candidate.type();
+        ItemStack stack = new ItemStack(com.xlxyvergil.xlvlib.registry.LibContent.RIVEN.get());
+        WeaponModNbt.writeVariant(stack, type, RivenData.SERIES_ID);
+        if (!generateInto(stack, pool, type, random)) return ItemStack.EMPTY;
+        RivenPolarity.write(stack, RivenPolarity.initial(random));
         return stack;
     }
 
-    private static boolean generateInto(ItemStack stack, RivenPool pool, RivenType type, RandomSource random) {
+    /** Deterministic display-only stack. Its marker makes it ineligible for installation. */
+    public static ItemStack sample(RivenPoolManager.Candidate candidate) {
+        if (candidate == null || !candidate.pool().supports(candidate.type())) return ItemStack.EMPTY;
+        ItemStack stack = new ItemStack(com.xlxyvergil.xlvlib.registry.LibContent.RIVEN.get());
+        WeaponModNbt.writeVariant(stack, candidate.type(), RivenData.SERIES_ID);
+        com.xlxyvergil.xlvlib.util.ItemNbtHelper.updateTag(stack, tag -> tag.putBoolean("xlvlib_riven_display", true));
+        return stack;
+    }
+
+    private static boolean generateInto(ItemStack stack, RivenPool pool, net.minecraft.resources.ResourceLocation type, RandomSource random) {
         List<RivenAffixDef> defs = pool.affixesFor(type);
         if (defs.size() < MIN_AFFIXES) {
             return false;
@@ -112,22 +124,30 @@ public final class RivenGenerator {
 
     /** 刷新未锁词条，保留锁定词条与位置。 */
     public static boolean reroll(ItemStack stack, RandomSource random) {
+        if (RivenDisplaySnapshot.isDisplay(stack)) return false;
         RivenData old = RivenData.from(stack);
         if (old == null) {
             return false;
         }
+        var oldPolarity = RivenPolarity.read(stack);
+        if (oldPolarity == null) return false;
         int oldCount = old.affixes().size();
         int lockedCount = old.lockCount();
-        if (lockedCount >= oldCount) {
+        if (lockedCount >= oldCount || old.rolls() == Integer.MAX_VALUE) {
             return false;
         }
 
         RivenPool pool = RivenPoolManager.byId(old.poolId());
         if (pool == null || !pool.supports(old.type())
-                || !pool.result().variant().equals(WeaponModNbt.readVariantId(stack))) return false;
-        ItemStack expected = RivenPoolManager.resultStack(pool);
-        if (expected.isEmpty() || expected.getItem() != stack.getItem()) return false;
+                || !old.type().equals(WeaponModNbt.readVariantId(stack))
+                || !stack.is(com.xlxyvergil.xlvlib.registry.LibContent.RIVEN.get())) return false;
         List<RivenAffixDef> defs = pool.affixesFor(old.type());
+        for (int i = 0; i < oldCount; i++) {
+            if (!old.isLocked(i)) continue;
+            RivenAffix locked = old.affixes().get(i);
+            RivenAffixDef def = findDef(defs, locked.id());
+            if (def == null || !locked.attr().equals(def.attr()) || !locked.compute().equals(def.compute())) return false;
+        }
 
         int maxLocked = -1;
         for (int i = 0; i < oldCount; i++) {
@@ -221,9 +241,7 @@ public final class RivenGenerator {
         RivenData data = new RivenData(old.type(), old.poolId(), layout, result,
                 old.rolls() + 1, old.lockMask());
         data.write(stack);
-        if (stack.getItem() instanceof RivenItem item) {
-            item.onRivenRerolled(stack, random);
-        }
+        RivenPolarity.write(stack, RivenPolarity.reroll(oldPolarity, random));
         return true;
     }
 
@@ -335,7 +353,7 @@ public final class RivenGenerator {
 
     /** 掷一条绿条，数值直接取自 buff 区间。 */
     private static RivenAffix greenAffix(RivenAffixDef def, double a, double b, double e, double f,
-                                         double lowBand, RivenType type, RandomSource random) {
+                                         double lowBand, net.minecraft.resources.ResourceLocation type, RandomSource random) {
         double c = rollC(random);
         double d = snapToExtreme(landing(a, b, e, f, c), lowBand, random);
         double t = toT(d);
@@ -344,15 +362,15 @@ public final class RivenGenerator {
 
     /** 掷一条红条，数值直接取自 debuff 区间。 */
     private static RivenAffix redAffix(RivenAffixDef def, double a, double b, double f,
-                                       double lowBand, RivenType type, RandomSource random) {
+                                       double lowBand, net.minecraft.resources.ResourceLocation type, RandomSource random) {
         double c = rollC(random);
         double d = snapToExtreme(landing(a, b, 0.0D, f, c), lowBand, random);
         double t = toT(d);
         return build(def, def.debuffMin() + def.debuffSpan() * t, false, type);
     }
 
-    private static RivenAffix build(RivenAffixDef def, double value, boolean beneficial, RivenType type) {
-        String attr = def.attrFor(type);
+    private static RivenAffix build(RivenAffixDef def, double value, boolean beneficial, net.minecraft.resources.ResourceLocation type) {
+        String attr = def.attr();
         return new RivenAffix(def.id(), java.util.Objects.requireNonNull(attr, "riven affix attr"),
                 value, beneficial, def.compute());
     }

@@ -104,7 +104,7 @@ public final class WeaponModEffectHandler {
         }
         for (InstalledWeaponMod inst : installed) {
             ItemStack modStack = inst.stack();
-            if (!(modStack.getItem() instanceof com.xlxyvergil.xlvlib.compat.tacz.TaczWeaponModItem item)) {
+            if (!(modStack.getItem() instanceof WeaponModItem item)) {
                 continue;
             }
             WeaponModProfile profile = item.profileOf(modStack);
@@ -112,7 +112,7 @@ public final class WeaponModEffectHandler {
                 continue;
             }
             try {
-                item.onGunFireFor(new GunFireContext(gun, inst, profile, shooter, event));
+                com.xlxyvergil.xlvlib.compat.tacz.TaczVariantDispatch.fire(item, new GunFireContext(gun, inst, profile, shooter, event));
             } catch (RuntimeException exception) {
                 logHookError("onGunFire", item, inst.group() + ":" + inst.index(), exception);
             }
@@ -141,7 +141,7 @@ public final class WeaponModEffectHandler {
         LivingEntity victim = event.getHurtEntity() instanceof LivingEntity living ? living : null;
         for (InstalledWeaponMod inst : installed) {
             ItemStack modStack = inst.stack();
-            if (!(modStack.getItem() instanceof com.xlxyvergil.xlvlib.compat.tacz.TaczWeaponModItem item)) {
+            if (!(modStack.getItem() instanceof WeaponModItem item)) {
                 continue;
             }
             WeaponModProfile profile = item.profileOf(modStack);
@@ -149,7 +149,7 @@ public final class WeaponModEffectHandler {
                 continue;
             }
             try {
-                item.onGunHeadshotFor(new GunHeadshotContext(weapon, inst, profile, attacker, victim,
+                com.xlxyvergil.xlvlib.compat.tacz.TaczVariantDispatch.headshot(item, new GunHeadshotContext(weapon, inst, profile, attacker, victim,
                         false, gunId, event, null));
             } catch (RuntimeException exception) {
                 logHookError("onGunHeadshot", item, inst.group() + ":" + inst.index(), exception);
@@ -176,7 +176,7 @@ public final class WeaponModEffectHandler {
         LivingEntity victim = event.getKilledEntity();
         for (InstalledWeaponMod inst : installed) {
             ItemStack modStack = inst.stack();
-            if (!(modStack.getItem() instanceof com.xlxyvergil.xlvlib.compat.tacz.TaczWeaponModItem item)) {
+            if (!(modStack.getItem() instanceof WeaponModItem item)) {
                 continue;
             }
             WeaponModProfile profile = item.profileOf(modStack);
@@ -185,14 +185,14 @@ public final class WeaponModEffectHandler {
             }
             if (headshot) {
                 try {
-                    item.onGunHeadshotFor(new GunHeadshotContext(weapon, inst, profile, attacker, victim,
+                    com.xlxyvergil.xlvlib.compat.tacz.TaczVariantDispatch.headshot(item, new GunHeadshotContext(weapon, inst, profile, attacker, victim,
                             true, gunId, null, event));
                 } catch (RuntimeException exception) {
                     logHookError("onGunHeadshot", item, inst.group() + ":" + inst.index(), exception);
                 }
             }
             try {
-                item.onGunKillFor(new GunKillContext(weapon, inst, profile, attacker, victim,
+                com.xlxyvergil.xlvlib.compat.tacz.TaczVariantDispatch.kill(item, new GunKillContext(weapon, inst, profile, attacker, victim,
                         headshot, gunId, event));
             } catch (RuntimeException exception) {
                 logHookError("onGunKill", item, inst.group() + ":" + inst.index(), exception);
@@ -225,7 +225,7 @@ public final class WeaponModEffectHandler {
         LivingEntity victim = event.getHurtEntity() instanceof LivingEntity living ? living : null;
         for (InstalledWeaponMod inst : snapshot.installed()) {
             ItemStack modStack = inst.stack();
-            if (!(modStack.getItem() instanceof com.xlxyvergil.xlvlib.compat.tacz.TaczWeaponModItem item)) {
+            if (!(modStack.getItem() instanceof WeaponModItem item)) {
                 continue;
             }
             WeaponModProfile profile = item.profileOf(modStack);
@@ -233,7 +233,7 @@ public final class WeaponModEffectHandler {
                 continue;
             }
             try {
-                item.onGunHurtPreFor(new GunHurtContext(weapon, inst, profile, attacker, victim,
+                com.xlxyvergil.xlvlib.compat.tacz.TaczVariantDispatch.hurtPre(item, new GunHurtContext(weapon, inst, profile, attacker, victim,
                         headshot, gunId, event));
             } catch (RuntimeException exception) {
                 logHookError("onGunHurtPre", item, inst.group() + ":" + inst.index(), exception);

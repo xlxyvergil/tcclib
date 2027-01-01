@@ -57,12 +57,20 @@ public final class StaticAttributeModifiers {
     //   DISPLAY_FIELDS，format/color 走白名单、scale 有限且 >0、absolute/hidden 布尔、未知键 INVALID。
     private static final Set<String> FIELDS = Set.of("id", "key", "attribute", "operation", "base", "scaling", "display", "per_rank");
     private static final Set<String> DISPLAY_FIELDS = Set.of("format", "scale", "color", "absolute", "hidden");
-    private static final Set<String> FORMATS = Set.of("%.0f%%", "%.1f");
+    // 格式白名单：%.0f%% 整数百分比、%.1f%% 一位小数百分比（Warframe 数据使用）、%.1f 平值。
+    private static final Set<String> FORMATS = Set.of("%.0f%%", "%.1f%%", "%.1f");
     private StaticAttributeModifiers() { }
 
     public static Result resolve(@Nullable ResourceLocation variantId, @Nullable FusionData fusion) {
         if (variantId == null) return invalid(null, "variant id is null");
         JsonObject raw = ItemVariantDatapackSource.findRawJson(variantId);
+        return resolveFromJson(variantId, raw, fusion);
+    }
+
+    /** Resolve against a caller-verified source rather than cross-source ID lookup. */
+    public static Result resolveFromJson(@Nullable ResourceLocation variantId, @Nullable JsonObject raw,
+                                         @Nullable FusionData fusion) {
+        if (variantId == null) return invalid(null, "variant id is null");
         if (raw == null) return new Result(Status.ABSENT, List.of(), null);
         Parsed parsed = cached(raw, variantId);
         if (parsed.status() == Status.INVALID) return invalid(variantId, parsed.error());

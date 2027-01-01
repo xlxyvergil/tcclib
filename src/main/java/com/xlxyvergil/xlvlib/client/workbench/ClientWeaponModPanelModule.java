@@ -56,6 +56,15 @@ public interface ClientWeaponModPanelModule extends WeaponModPanelModule {
         return false;
     }
 
+    /**
+     * 是否正处于模态输入状态（例如打开了弹层/遮罩，需要接收面板任意位置的点击、滚轮与松开）。
+     * 库对鼠标类钩子的默认派发条件是「指针落在该模块滚动后的可见区域内」；返回 {@code true} 时不受此限制，
+     * 即使指针在模块可见区域之外也会派发，用于点弹层外关闭等交互。默认 {@code false}。
+     */
+    default boolean isModalActive(WeaponModPanelView view) {
+        return false;
+    }
+
     /** 键盘按下（改装页）；返回 {@code true} 消费。 */
     default boolean keyPressed(int keyCode, int scanCode, int modifiers, WeaponModPanelView view) {
         return false;

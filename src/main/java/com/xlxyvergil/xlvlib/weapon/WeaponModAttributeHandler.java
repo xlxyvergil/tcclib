@@ -47,13 +47,13 @@ public final class WeaponModAttributeHandler {
             }
             ItemVariantDefinition def = WeaponModItem.definitionOf(inst.stack());
             WeaponModProfile profile = item.profileOf(inst.stack());
-            if (def == null || profile == null) {
+            if (profile == null || (def == null && !(item instanceof com.xlxyvergil.xlvlib.riven.RivenItem))) {
                 continue;
             }
             final String group = inst.group().toString();
             final int index = inst.index();
             final String variantId = profile.variantId();
-            item.collectModifiersFor(inst.stack(), def, profile, ctx, (attr, op, amount, key) -> {
+            com.xlxyvergil.xlvlib.weapon.api.ModifierSink sink = (attr, op, amount, key) -> {
                 if (attr == null || op == null || key == null || key.isEmpty() || !Double.isFinite(amount)) {
                     return;
                 }
@@ -62,7 +62,12 @@ public final class WeaponModAttributeHandler {
                 // 1.21.1：AttributeModifier 是 (ResourceLocation id, amount, operation) 记录；id 用确定性 UUID 的字符串保证合法
                 ResourceLocation modifierId = ResourceLocation.fromNamespaceAndPath("xlvlib", uuid.toString());
                 event.addModifier(attr, new AttributeModifier(modifierId, amount, op), EquipmentSlotGroup.MAINHAND);
-            });
+            };
+            if (item instanceof com.xlxyvergil.xlvlib.riven.RivenItem riven) {
+                riven.collectRivenModifiers(inst.stack(), sink);
+            } else {
+                item.collectModifiersFor(inst.stack(), def, profile, ctx, sink);
+            }
         }
     }
 }

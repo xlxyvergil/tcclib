@@ -68,7 +68,12 @@ public final class DynamicCardValues {
     public static Result resolve(@Nullable ResourceLocation variantId) {
         if (variantId == null) return new Result(Status.ABSENT, Map.of(), null);
         JsonObject raw = ItemVariantDatapackSource.findRawJson(variantId);
-        if (raw == null) return new Result(Status.ABSENT, Map.of(), null);
+        return resolveFromJson(variantId, raw);
+    }
+
+    /** Resolve only against the caller-verified source. */
+    public static Result resolveFromJson(@Nullable ResourceLocation variantId, @Nullable JsonObject raw) {
+        if (variantId == null || raw == null) return new Result(Status.ABSENT, Map.of(), null);
         Parsed parsed = cached(raw, variantId);
         if (parsed.status == Status.INVALID) return invalid(variantId, parsed.error);
         if (parsed.status == Status.ABSENT) return new Result(Status.ABSENT, Map.of(), null);

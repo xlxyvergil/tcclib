@@ -43,6 +43,18 @@ public final class WeaponModInstallSuccessHooks {
             return false;
         }
         boolean allOk = true;
+        com.xlxyvergil.xlvlib.variant.plain.ItemVariantDefinition definition =
+                WeaponModItem.definitionOf(installed);
+        VariantBehavior behavior = definition == null ? null : VariantBehaviors.get(definition.id());
+        if (behavior != null) {
+            try {
+                if (!behavior.onInstalled(installer, ordinal, installed, definition)) {
+                    allOk = false;
+                }
+            } catch (RuntimeException failure) {
+                allOk = false;
+            }
+        }
         for (Listener listener : LISTENERS) {
             try {
                 if (!listener.onInstalled(installer, ordinal, installed)) {

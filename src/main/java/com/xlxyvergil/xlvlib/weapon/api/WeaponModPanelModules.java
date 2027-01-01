@@ -1,6 +1,7 @@
 package com.xlxyvergil.xlvlib.weapon.api;
 
 import com.xlxyvergil.xlvlib.weapon.WeaponModSlotGroup;
+import com.xlxyvergil.xlvlib.workbench.menu.NativePage;
 import com.xlxyvergil.xlvlib.weapon.WeaponModSlots;
 import net.minecraft.resources.ResourceLocation;
 
@@ -401,18 +402,29 @@ public final class WeaponModPanelModules {
      * <p>旧的整体滚动 {@link #resolve(WeaponModPanelFrame)} 保留不动，仅作兼容；界面使用本方法。</p>
      */
     public static WeaponModPanelPages resolvePages(WeaponModPanelFrame frame) {
+        List<Group> groups = WeaponModSlots.groups().stream().map(g -> new Group(g.id(), g.count())).toList();
+        return resolvePages(frame, groups, modules, WeaponModSlots.totalSlots(), WeaponModSlots::ordinalOf);
+    }
+    private record Group(ResourceLocation id, int count) {}
+    public static WeaponModPanelPages resolvePages(WeaponModPanelFrame frame, NativePage page,
+                                                    List<? extends WeaponModPanelModule> local) {
+        Map<ResourceLocation, List<Integer>> indices = new LinkedHashMap<>();
+        for (var slot : page.slots()) indices.computeIfAbsent(slot.group(), k -> new ArrayList<>()).add(slot.ordinal());
+        var groups = indices.entrySet().stream().map(e -> new Group(e.getKey(), e.getValue().size())).toList();
+        return resolvePages(frame, groups, List.copyOf(local), page.slots().size(), (g, i) -> indices.get(g).get(i));
+    }
+    private static WeaponModPanelPages resolvePages(WeaponModPanelFrame frame, List<Group> groups,
+            List<WeaponModPanelModule> registered, int total, java.util.function.ToIntBiFunction<ResourceLocation, Integer> ordinalOf) {
         Objects.requireNonNull(frame, "frame");
-        List<WeaponModPanelModule> registered = modules;
-        List<WeaponModSlotGroup> groups = WeaponModSlots.groups();
         if (groups.isEmpty() || registered.isEmpty()) {
             throw new IllegalStateException("[XLVLib] 改装页没有可用的槽位面板模块（已注册槽组="
                     + groups.size() + "，模块=" + registered.size() + "）");
         }
-        int total = WeaponModSlots.totalSlots();
+
 
         // ① 认领仲裁：已按唯一序号升序，先声明认领者即拥有者。
         Map<ResourceLocation, WeaponModPanelModule> owners = new LinkedHashMap<>();
-        for (WeaponModSlotGroup group : groups) {
+        for (Group group : groups) {
             WeaponModPanelModule owner = claimOwner(group.id(), registered);
             if (owner != null) {
                 owners.put(group.id(), owner);
@@ -499,7 +511,7 @@ public final class WeaponModPanelModules {
                             + entry.getKey() + " 的坐标");
                 }
             }
-            for (WeaponModSlotGroup group : groups) {
+            for (Group group : groups) {
                 if (owners.get(group.id()) != module) {
                     continue;
                 }
@@ -535,7 +547,7 @@ public final class WeaponModPanelModules {
         ResourceLocation[] unclaimedPage = new ResourceLocation[total];
         int trayIndex = 0;
         int within = 0;
-        for (WeaponModSlotGroup group : groups) {
+        for (Group group : groups) {
             if (owners.containsKey(group.id())) {
                 continue;
             }
@@ -547,7 +559,7 @@ public final class WeaponModPanelModules {
                 if (trayIndex >= trays.size()) {
                     throw new IllegalStateException("[XLVLib] 未认领槽组 " + group.id() + " 没有足够的默认托盘格");
                 }
-                int ordinal = WeaponModSlots.ordinalOf(group.id(), index);
+                int ordinal = ordinalOf.applyAsInt(group.id(), index);
                 if (ordinal >= 0 && ordinal < total) {
                     PagedTray placed = trays.get(trayIndex);
                     unclaimedX[ordinal] = placed.origin().x() + placed.tray().slotX(within);
@@ -578,14 +590,14 @@ public final class WeaponModPanelModules {
                 applied.put(pm.id(), pm.layout());
                 boxes.put(pm.id(), pm.box());
                 contentHeight = Math.max(contentHeight, pm.box().y() + pm.box().height() - regionY);
-                for (WeaponModSlotGroup group : groups) {
+                for (Group group : groups) {
                     if (owners.get(group.id()) != pm.module()) {
                         continue;
                     }
                     int[] xs = pm.layout().slotX(group.id());
                     int[] ys = pm.layout().slotY(group.id());
                     for (int index = 0; index < group.count(); index++) {
-                        int ordinal = WeaponModSlots.ordinalOf(group.id(), index);
+                        int ordinal = ordinalOf.applyAsInt(group.id(), index);
                         if (ordinal >= 0 && ordinal < total) {
                             slotX[ordinal] = pm.box().x() + xs[index];
                             slotY[ordinal] = pm.box().y() + ys[index];

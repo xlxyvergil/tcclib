@@ -51,36 +51,32 @@ public final class RivenPoolManager extends SimpleJsonResourceReloadListener {
     }
 
     static RivenPool parse(ResourceLocation fileId, JsonObject json) {
+        return parse(fileId, json, attr -> RivenAttributes.resolve(attr) != null);
+    }
+
+    static RivenPool parse(ResourceLocation fileId, JsonObject json, java.util.function.Predicate<String> knownAttribute) {
         ResourceLocation id = fileId;
-        JsonObject resultJson = GsonHelper.getAsJsonObject(json, "result");
-        String itemText = GsonHelper.getAsString(resultJson, "item");
-        String variantText = GsonHelper.getAsString(resultJson, "variant");
-        ResourceLocation itemId = ResourceLocation.tryParse(itemText);
-        ResourceLocation variantId = ResourceLocation.tryParse(variantText);
-        if (itemText.indexOf(':') <= 0 || variantText.indexOf(':') <= 0 || itemId == null || variantId == null
-                || itemId.getPath().isEmpty() || variantId.getPath().isEmpty()
-                || !itemId.getNamespace().equals(variantId.getNamespace())) {
-            throw new IllegalArgumentException("invalid result in pool " + fileId);
+        if (!id.getNamespace().equals("xlvlib") || json.has("result")) throw new IllegalArgumentException("invalid pool namespace or legacy result");
+        JsonObject weightJson = GsonHelper.getAsJsonObject(json, "type_weights");
+        Map<ResourceLocation, Double> weights = new LinkedHashMap<>();
+        for (var entry : weightJson.entrySet()) {
+            String text = entry.getKey();
+            ResourceLocation type = text.indexOf(':') > 0 ? ResourceLocation.tryParse(text) : null;
+            JsonElement value = entry.getValue();
+            if (type == null || !type.getNamespace().equals("xlvlib") || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) throw new IllegalArgumentException("invalid type weight " + text);
+            double weight = value.getAsDouble();
+            if (!Double.isFinite(weight) || weight <= 0) throw new IllegalArgumentException("invalid type weight " + text);
+            weights.put(type, weight);
         }
-        RivenPool.Result result = new RivenPool.Result(itemId, variantId);
-        // The result variant determines the type; pool IDs need not be type names.
-        RivenType fileType = RivenData.typeOfVariant(variantId);
-        if (fileType == null) {
-            throw new IllegalArgumentException("pool " + fileId + " result variant does not match any riven type");
-        }
-        // 类型权重，越大越常见
-        Map<RivenType, Double> weights = new EnumMap<>(RivenType.class);
-        double poolWeight = GsonHelper.getAsDouble(json, "type_weights", 1.0D);
-        if (!Double.isFinite(poolWeight) || poolWeight <= 0) {
-            throw new IllegalArgumentException("invalid type_weights in pool " + fileId);
-        }
-        weights.put(fileType, poolWeight);
+        if (weights.isEmpty()) throw new IllegalArgumentException("empty type_weights");
+        java.util.Set<String> seenIds = new java.util.HashSet<>();
         List<RivenAffixDef> affixes = new ArrayList<>();
         for (JsonElement element : GsonHelper.getAsJsonArray(json, "affixes")) {
             JsonObject affix = element.getAsJsonObject();
             String affixId = GsonHelper.getAsString(affix, "id");
+            if (affixId.isBlank() || !seenIds.add(affixId)) throw new IllegalArgumentException("empty or duplicate affix ID " + affixId);
             String attr = affix.has("attr") ? GsonHelper.getAsString(affix, "attr").trim() : "";
-            if (attr.isEmpty()) {
+            if (attr.isEmpty() || !knownAttribute.test(attr)) {
                 LOGGER.warn("Affix '{}' in pool {} has no attr, skipping", affixId, id);
                 continue;
             }
@@ -134,7 +130,7 @@ public final class RivenPoolManager extends SimpleJsonResourceReloadListener {
         if (affixes.isEmpty()) {
             throw new IllegalArgumentException("pool " + id + " has no affixes");
         }
-        return new RivenPool(fileId, weights, affixes, result);
+        return new RivenPool(fileId, weights, affixes);
     }
 
     /** 读取 [min, max] 数组，非法返回 null。 */
@@ -172,40 +168,46 @@ public final class RivenPoolManager extends SimpleJsonResourceReloadListener {
         return pools.get(id);
     }
 
-    /** Resolve against the current variant registry, not its possibly stale reload state. */
-    public static net.minecraft.world.item.ItemStack resultStack(RivenPool pool) {
-        var registry = net.minecraft.core.registries.BuiltInRegistries.ITEM;
-        if (!registry.containsKey(pool.result().item())) return net.minecraft.world.item.ItemStack.EMPTY;
-        var item = registry.get(pool.result().item());
-        if (!(item instanceof RivenItem riven)) return net.minecraft.world.item.ItemStack.EMPTY;
-        var stack = com.xlxyvergil.xlvlib.variant.plain.ItemVariantStacks.of(item, pool.result().variant());
-        return !stack.isEmpty() && riven.profileOf(stack) != null ? stack : net.minecraft.world.item.ItemStack.EMPTY;
-    }
+    public record Candidate(RivenPool pool, ResourceLocation type, double weight) { }
 
-    @Nullable
-    public static RivenPool rollPool(RandomSource random) {
-        List<RivenPool> candidates = new ArrayList<>();
-        List<Double> weights = new ArrayList<>();
-        double total = 0;
+    /** Stable globally weighted pool/type pairs. Missing types disable only their own pair. */
+    public static List<Candidate> candidates() {
+        List<Candidate> result = new ArrayList<>();
         List<RivenPool> ordered = new ArrayList<>(pools.values());
         ordered.sort(java.util.Comparator.comparing(pool -> pool.id().toString()));
         for (RivenPool pool : ordered) {
-            RivenType type = RivenData.typeOfVariant(pool.result().variant());
-            if (type == null || !pool.supports(type) || resultStack(pool).isEmpty()) {
-                LOGGER.debug("Skipping riven pool {}: invalid result or unsupported type", pool.id());
-                continue;
+            for (ResourceLocation type : pool.supportedTypes()) {
+                if (pool.supports(type)) result.add(new Candidate(pool, type, pool.weightFor(type)));
             }
-            double weight = pool.weightFor(type);
-            if (!Double.isFinite(weight) || weight <= 0 || !Double.isFinite(total + weight)) continue;
-            total += weight;
-            candidates.add(pool);
-            weights.add(weight);
         }
-        if (candidates.isEmpty()) return null;
+        return List.copyOf(result);
+    }
+
+    /** Server-side reveal summary for synchronization; never includes affix pools. */
+    public static Map<ResourceLocation, Double> revealWeights() {
+        Map<ResourceLocation, Double> weights = new java.util.TreeMap<>();
+        double total = 0;
+        for (Candidate candidate : candidates()) {
+            total += candidate.weight();
+            if (!Double.isFinite(total)) return Map.of();
+            weights.merge(candidate.type(), candidate.weight(), Double::sum);
+        }
+        return java.util.Collections.unmodifiableMap(weights);
+    }
+
+    @Nullable
+    public static Candidate rollCandidate(RandomSource random) {
+        List<Candidate> candidates = candidates();
+        double total = 0.0D;
+        for (Candidate candidate : candidates) {
+            total += candidate.weight();
+            if (!Double.isFinite(total)) return null;
+        }
+        if (candidates.isEmpty() || total <= 0) return null;
         double roll = random.nextDouble() * total;
-        for (int i = 0; i < candidates.size(); i++) {
-            if (roll < weights.get(i)) return candidates.get(i);
-            roll -= weights.get(i);
+        for (Candidate candidate : candidates) {
+            if (roll < candidate.weight()) return candidate;
+            roll -= candidate.weight();
         }
         return candidates.get(candidates.size() - 1);
     }

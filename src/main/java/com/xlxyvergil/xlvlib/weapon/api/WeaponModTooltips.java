@@ -11,6 +11,19 @@ public final class WeaponModTooltips {
     private WeaponModTooltips() {
     }
 
+    public static net.minecraft.ChatFormatting color(com.xlxyvergil.xlvlib.attribute.StaticAttributeModifiers.Color color) {
+        if (color == null) return net.minecraft.ChatFormatting.WHITE;
+        return switch (color) {
+            case GOLD -> net.minecraft.ChatFormatting.GOLD;
+            case WHITE -> net.minecraft.ChatFormatting.WHITE;
+            case GRAY -> net.minecraft.ChatFormatting.GRAY;
+            case BLUE -> net.minecraft.ChatFormatting.BLUE;
+            case AQUA -> net.minecraft.ChatFormatting.AQUA;
+            case LIGHT_PURPLE -> net.minecraft.ChatFormatting.LIGHT_PURPLE;
+            case DARK_PURPLE -> net.minecraft.ChatFormatting.DARK_PURPLE;
+        };
+    }
+
     /**
      * 等价 xlvlib 旧版改装件基类的 {@code formatModifierTooltip} 口径：
      * {@code String.format(valueFormat, value >= 0 ? value : -value)} +

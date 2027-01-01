@@ -28,7 +28,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class LibNet {
 
     /** 协议版本；包结构一变就升，两端不一致时在登录阶段直接被拒绝。 */
-    public static final String PROTOCOL_VERSION = "10";
+    public static final String PROTOCOL_VERSION = "13";
 
     private LibNet() {
     }
@@ -45,21 +45,11 @@ public final class LibNet {
             ItemVariantSyncS2CPacket.TYPE,
             ItemVariantSyncS2CPacket.STREAM_CODEC,
             ItemVariantSyncS2CPacket::handle);
-        // 数据包武器改装槽组定义同步
-        registrar.playToClient(
-            WeaponModSlotSyncS2CPacket.TYPE,
-            WeaponModSlotSyncS2CPacket.STREAM_CODEC,
-            WeaponModSlotSyncS2CPacket::handle);
         // 爆头/弱点规则表同步（仅客户端 F3+B 调试叠加层读取）
         registrar.playToClient(
             HeadshotRuleSyncS2CPacket.TYPE,
             HeadshotRuleSyncS2CPacket.STREAM_CODEC,
             HeadshotRuleSyncS2CPacket::handle);
-        // 裂罅碎银有效条目同步（供客户端 JEI 显示产物与概率）
-        registrar.playToClient(
-            RiftSilverSyncS2CPacket.TYPE,
-            RiftSilverSyncS2CPacket.STREAM_CODEC,
-            RiftSilverSyncS2CPacket::handle);
         // 0.3.0：工作台商店载荷（原 XLCC WorkbenchNet 下沉）
         WorkbenchNet.register(registrar);
         Xlvlib.LOGGER.debug("xlvlib: 网络包已注册，协议版本 {}", PROTOCOL_VERSION);

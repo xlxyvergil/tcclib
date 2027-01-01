@@ -41,7 +41,7 @@ import java.util.List;
  * 因此这里把数据包加载出来的那一条真实配方实例交给 JEI，类别内部再用真实物品/NBT 摆出示例槽位。</p>
  *
  * <p>泰辛工作台的三个页签与裂罅揭示的条目同样不从 {@code RecipeManager} 取，
- * 而是由 {@link TeshinJeiRecipes} 按商店目录、变体定义与 {@code RivenType} 本地推导（购买读静态目录，
+ * 而是由 {@link TeshinJeiRecipes} 按商店目录、变体定义与 {@code 有效裂罅类型} 本地推导（购买读静态目录，
  * 可出售 / 可强化按变体栈现算判定，揭示按类型 × 变体拼出），所以不需要数据包里有对应配方类型。</p>
  */
 @JeiPlugin
@@ -119,7 +119,7 @@ public final class LibJeiPlugin implements IModPlugin {
         registration.addRecipes(ShopSellableRecipeCategory.TYPE, TeshinJeiRecipes.sellables());
         registration.addRecipes(ShopUpgradeableRecipeCategory.TYPE, TeshinJeiRecipes.upgradeables());
 
-        // ---- 裂罅揭示：同样本地生成（RivenType × 变体定义），不读 RecipeManager。
+        // ---- 裂罅揭示：同样本地生成（有效裂罅类型 × 变体定义），不读 RecipeManager。
         // 放在 level != null 之后是必需的：产物栈要靠已同步的变体定义才带得上数据组件。
         registration.addRecipes(RivenRevealRecipeCategory.TYPE, TeshinJeiRecipes.rivenReveals());
 

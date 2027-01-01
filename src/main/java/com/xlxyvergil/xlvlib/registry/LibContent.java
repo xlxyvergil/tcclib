@@ -92,6 +92,14 @@ public final class LibContent {
 
     // ---------------- 物品 ----------------
 
+    /** Slot-group owners register ordinary card hosts under the same full IDs. */
+    public static final DeferredHolder<Item, Item> NORMAL = ITEMS.register("normal",
+            () -> new com.xlxyvergil.xlvlib.weapon.api.WeaponModItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredHolder<Item, Item> SPECIAL = ITEMS.register("special",
+            () -> new com.xlxyvergil.xlvlib.weapon.api.WeaponModItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredHolder<Item, Item> ARCANE = ITEMS.register("arcane",
+            () -> new com.xlxyvergil.xlvlib.weapon.api.WeaponModItem(new Item.Properties().stacksTo(1)));
+
     /** 融合容器（内融核心承载物）。 */
     public static final DeferredHolder<Item, Item> FUSION_VESSEL = ITEMS.register("fusion_vessel",
             () -> new FusionVesselItem(new Item.Properties().stacksTo(64)));
@@ -170,25 +178,13 @@ public final class LibContent {
             LOOT_FUNCTIONS.register("set_fusion_count",
                     () -> new LootItemFunctionType<>(SetFusionCountFunction.CODEC));
 
-    /** 扩展注册的改装件宿主物品（供通用 JEI/创造页遍历）；XLCC 在入口登记自己的宿主。 */
-    private static final List<Supplier<DeferredHolder<Item, Item>>> EXTRA_HOSTS = new CopyOnWriteArrayList<>();
-
-    public static void registerHost(Supplier<DeferredHolder<Item, Item>> host) {
-        if (host != null) {
-            EXTRA_HOSTS.add(host);
-        }
-    }
-
-    /** 全部已知改装件宿主：库基础父卡宿主 + 扩展登记宿主（保持顺序）。 */
+    /** 全部 Lib 注册的改装件宿主：三个普通槽组宿主与已揭示裂罅（供 JEI 等遍历）。 */
     public static List<DeferredHolder<Item, Item>> ordered() {
         List<DeferredHolder<Item, Item>> out = new ArrayList<>();
+        out.add(NORMAL);
+        out.add(SPECIAL);
+        out.add(ARCANE);
         out.add(RIVEN);
-        for (Supplier<DeferredHolder<Item, Item>> host : EXTRA_HOSTS) {
-            DeferredHolder<Item, Item> obj = host.get();
-            if (obj != null) {
-                out.add(obj);
-            }
-        }
         return out;
     }
 

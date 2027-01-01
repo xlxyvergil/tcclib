@@ -48,6 +48,24 @@ public final class TaczGunBackend {
         return WeaponKind.gun(gunType);
     }
 
+    /** Returns no modes if the gun or any declared mode is unrecognised. */
+    public static Set<String> fireModes(ItemStack stack) {
+        IGun gun = IGun.getIGunOrNull(stack);
+        if (gun == null || gun.getGunId(stack) == null) return Set.of();
+        var modes = TimelessAPI.getCommonGunIndex(gun.getGunId(stack))
+                .map(CommonGunIndex::getGunData)
+                .map(com.tacz.guns.resource.pojo.data.gun.GunData::getFireModeSet).orElse(null);
+        if (modes == null || modes.isEmpty()) return Set.of();
+        Set<String> result = new HashSet<>();
+        for (var mode : modes) {
+            if (mode == null) return Set.of();
+            String name = mode.name().toLowerCase(java.util.Locale.ROOT);
+            if (!Set.of("auto", "semi", "burst").contains(name)) return Set.of();
+            result.add(name);
+        }
+        return Set.copyOf(result);
+    }
+
     public static boolean matchesHeldGunType(ItemStack heldItem, Set<String> validTypes) {
         IGun iGun = IGun.getIGunOrNull(heldItem);
         if (iGun == null) {

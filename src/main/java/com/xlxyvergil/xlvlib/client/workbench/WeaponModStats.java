@@ -81,14 +81,19 @@ public final class WeaponModStats {
             }
             WeaponModProfile profile = item.profileOf(stack);
             ItemVariantDefinition definition = WeaponModItem.definitionOf(stack);
-            if (profile == null || definition == null) {
+            if (profile == null || (definition == null && !(item instanceof com.xlxyvergil.xlvlib.riven.RivenItem))) {
                 continue;
             }
-            item.collectPanelModifiersFor(stack, definition, profile, ctx, (attribute, operation, amount, key) -> {
+            com.xlxyvergil.xlvlib.weapon.api.ModifierSink sink = (attribute, operation, amount, key) -> {
                 if (attribute != null && Double.isFinite(amount) && amount != 0.0D) {
                     totals.merge(attribute, amount, Double::sum);
                 }
-            });
+            };
+            if (item instanceof com.xlxyvergil.xlvlib.riven.RivenItem riven) {
+                riven.collectRivenModifiers(stack, sink);
+            } else {
+                item.collectPanelModifiersFor(stack, definition, profile, ctx, sink);
+            }
         }
         List<Entry> result = new ArrayList<>(totals.size());
         for (Map.Entry<Holder<Attribute>, Double> e : totals.entrySet()) {

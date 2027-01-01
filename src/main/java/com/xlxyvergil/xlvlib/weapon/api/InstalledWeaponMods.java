@@ -27,43 +27,23 @@ public final class InstalledWeaponMods {
         return WeaponMods.readInstalled(weapon);
     }
 
-    /** 查找某物品（任意变体）的安装项。 */
-    public static Optional<InstalledWeaponMod> find(@Nullable ItemStack weapon, Item modItem) {
-        if (modItem == null) {
-            return Optional.empty();
-        }
-        for (InstalledWeaponMod installed : WeaponMods.readInstalled(weapon)) {
-            if (installed.stack().getItem() == modItem) {
-                return Optional.of(installed);
-            }
-        }
-        return Optional.empty();
+    /** Look up an ordinary card by its complete definition ID. */
+    public static Optional<InstalledWeaponMod> findByDefinition(@Nullable ItemStack weapon,
+                                                                 @Nullable ResourceLocation definitionId) {
+        if (definitionId == null) return Optional.empty();
+        return WeaponMods.readInstalled(weapon).stream()
+                .filter(entry -> definitionId.equals(com.xlxyvergil.xlvlib.weapon.WeaponModNbt.readVariantId(entry.stack()))
+                        && WeaponModHosts.matches(entry.stack(), WeaponModHosts.header(definitionId)))
+                .findFirst();
     }
 
-    /** 查找某物品的指定变体安装项。 */
-    public static Optional<InstalledWeaponMod> find(@Nullable ItemStack weapon, Item modItem,
-                                                    @Nullable String variantId) {
-        if (modItem == null || variantId == null) {
-            return Optional.empty();
-        }
-        for (InstalledWeaponMod installed : WeaponMods.readInstalled(weapon)) {
-            ItemStack stack = installed.stack();
-            if (stack.getItem() != modItem) {
-                continue;
-            }
-            if (modItem instanceof WeaponModItem item) {
-                WeaponModProfile profile = item.profileOf(stack);
-                if (profile != null && variantId.equals(profile.variantId())) {
-                    return Optional.of(installed);
-                }
-            }
-        }
-        return Optional.empty();
-    }
-
-    /** 是否安装了该物品（任意变体）。 */
-    public static boolean isInstalled(@Nullable ItemStack weapon, Item modItem) {
-        return find(weapon, modItem).isPresent();
+    /** Find an installed ordinary card by its complete authoritative group key. */
+    public static Optional<InstalledWeaponMod> findByGroup(@Nullable ItemStack weapon,
+                                                            @Nullable ResourceLocation groupKey) {
+        if (groupKey == null) return Optional.empty();
+        return WeaponMods.readInstalled(weapon).stream()
+                .filter(entry -> groupKey.equals(WeaponModHosts.conflictKey(entry.stack())))
+                .findFirst();
     }
 
     /**
@@ -116,7 +96,9 @@ public final class InstalledWeaponMods {
                 return false;
             }
             WeaponModProfile after = editedItem.profileOf(edited);
-            if (after == null || !before.variantId().equals(after.variantId())) {
+            if (after == null || !before.variantId().equals(after.variantId())
+                    || !java.util.Objects.equals(com.xlxyvergil.xlvlib.weapon.WeaponModNbt.readVariantId(current),
+                            com.xlxyvergil.xlvlib.weapon.WeaponModNbt.readVariantId(edited))) {
                 return false;
             }
             if (!editedItem.supportsSlot(after, group, index)) {
@@ -126,8 +108,7 @@ public final class InstalledWeaponMods {
                 return false;
             }
             slots[ordinal] = edited;
-            WeaponMods.write(weapon, slots);
-            return true;
+            return WeaponMods.writeChecked(weapon, slots);
         } catch (RuntimeException exception) {
             return false;
         }

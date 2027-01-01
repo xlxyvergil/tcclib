@@ -2,6 +2,8 @@ package com.xlxyvergil.xlvlib.client.modding;
 
 import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.modding.ModdingCapacity;
+import com.xlxyvergil.xlvlib.workbench.menu.NativePage;
+import com.xlxyvergil.xlvlib.workbench.menu.NativeHostAdapter;
 import com.xlxyvergil.xlvlib.modding.ModdingMaterials;
 import com.xlxyvergil.xlvlib.modding.ModdingMetadataResolver;
 import com.xlxyvergil.xlvlib.modding.ModdingPolarity;
@@ -53,9 +55,8 @@ import java.util.Set;
  * （全页唯一正整数序号；XLCC 在最上，xlvb order=2 等后续模块由库紧贴排在本模块盒下方）；
  * {@link #size(WeaponModPanelFrame)} 声明本模块盒占用的宽高（右侧内容区全宽 × 模块区域顶部到 XLCC 槽群下沿 = 96）；
  * {@link #layout(WeaponModPanelFrame)} 与全部渲染/命中坐标均为相对本模块盒左上角的本地坐标，库统一把
- * {@code resolution.moduleBox(MODULE_ID)} 的原点加回认领槽位与默认托盘；武器格归 XLVLib 所有并固定在全部
- * 模块上方。重复/非正序号注册、任何尺寸/布局/越界错误都会由库直接抛 {@link IllegalStateException}，
- * <b>没有旧布局回退</b>。</p>
+ * {@code resolution.moduleBox(id())} 的原点加回槽位、武器格与默认托盘。重复/非正序号注册、任何尺寸/
+ * 布局/越界错误都会由库直接抛 {@link IllegalStateException}。</p>
  *
  * <p><b>槽位与 HUD：</b></p>
  * <ul>
@@ -161,7 +162,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     private TeshinShopMenu boundMenu;
 
     /** 单调递增的客户端请求序号；旧结果靠 requestId 不匹配被忽略，关闭界面不重置以免旧包撞号。 */
-    private int nextRequestId = 1;
+    private long boundRevision = -1;
     /** 待回催化请求的 requestId；-1 表示没有 pending。 */
     private int pendingCatalyzeRequestId = -1;
     /** 待回催化请求发起时的菜单 id。 */
@@ -210,8 +211,16 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         }
     }
 
-    private ModdingPanelModule() {
+    private final NativePage local;
+    private final ModdingPageLayout grid;
+    private ModdingPanelModule() { local = null; grid = null; }
+    public ModdingPanelModule(NativePage page, int columns, List<Integer> order) {
+        local = page;
+        boolean[] polarizable = new boolean[page.slots().size()];
+        for (var slot : page.slots()) polarizable[slot.ordinal()] = slot.polarizable();
+        grid = ModdingPageLayout.grid(columns, order, polarizable);
     }
+    private int tab() { return local == null ? TeshinShopMenu.TAB_MOD : local.button(); }
 
     // ================================================================== 模块契约（common 布局 + 客户端渲染子接口）
 
@@ -232,7 +241,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
 
     @Override
     public ResourceLocation id() {
-        return MODULE_ID;
+        return local == null ? MODULE_ID : local.id();
     }
 
     @Override
@@ -256,6 +265,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      */
     @Override
     public WeaponModPanelSize size(WeaponModPanelFrame frame) {
+        if (grid != null) return new WeaponModPanelSize(grid.availW(), grid.clusterBottom());
         if (frame == null) {
             throw new IllegalStateException("XLCC 面板模块无法声明尺寸：frame 为 null");
         }
@@ -273,7 +283,8 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
 
     @Override
     public Set<ResourceLocation> claimedGroups() {
-        return CLAIMED_GROUPS;
+        return local == null ? CLAIMED_GROUPS : local.slots().stream().map(NativePage.SlotSpec::group)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     /**
@@ -282,7 +293,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      */
     @Override
     public boolean canInstall(WeaponModInstallContext context) {
-        return ModdingInstallValidator.canInstall(context);
+        return local == null && ModdingInstallValidator.canInstall(context);
     }
 
     /**
@@ -298,6 +309,15 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     @Override
     @Nullable
     public WeaponModPanelLayout layout(WeaponModPanelFrame frame) {
+        if (grid != null) {
+            var builder = WeaponModPanelLayout.builder();
+            for (var group : claimedGroups()) {
+                var ordinals = local.slots().stream().filter(s -> s.group().equals(group)).toList();
+                builder.slots(group, ordinals.stream().mapToInt(s -> grid.slotX(s.ordinal())).toArray(),
+                        ordinals.stream().mapToInt(s -> grid.slotY(s.ordinal())).toArray());
+            }
+            return builder.build();
+        }
         if (frame == null || !hasExpectedOwnGroups()) {
             return null;
         }
@@ -337,7 +357,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
 
     /**
      * 当前帧的 XLCC 模块视图：盒内本地几何 + 模块盒原点的 GUI 绝对坐标。
-     * 原点一律取库解析结果 {@code resolution.moduleBox(MODULE_ID)} 的 (x, y) 再加 {@code leftPos/topPos}；
+     * 原点一律取库解析结果 {@code resolution.moduleBox(id())} 的 (x, y) 再加 {@code leftPos/topPos}；
      * 渲染、tooltip 命中与鼠标相对坐标全部以它为基准，不再直接使用面板左上角。
      */
     private record ModuleFrame(ModdingPageLayout layout, int originX, int originY) {
@@ -364,20 +384,20 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
 
     /**
      * 取当前帧生效的 XLCC 模块视图：只有库解析结果确认本模块生效（{@code resolution.isModuleActive}）、
-     * 能取到分配给本模块的盒矩形（{@code resolution.moduleBox(MODULE_ID)}）、自己的三个槽组结构与尺寸仍满足、
+     * 能取到分配给本模块的盒矩形（{@code resolution.moduleBox(id())}）、自己的三个槽组结构与尺寸仍满足、
      * 且本地几何可计算时才返回；否则返回 {@code null}（XLCC 不画任何 UI / 不消费输入）。
      */
     @Nullable
-    private static ModuleFrame resolveFrame(@Nullable WeaponModPanelView ctx) {
-        if (ctx == null || ctx.resolution() == null || !ctx.resolution().isModuleActive(MODULE_ID)
-                || !hasExpectedOwnGroups()) {
+    private ModuleFrame resolveFrame(@Nullable WeaponModPanelView ctx) {
+        if (ctx == null || ctx.resolution() == null || !ctx.resolution().isModuleActive(id())
+                || local == null && !hasExpectedOwnGroups()) {
             return null;
         }
-        WeaponModPanelModuleBox box = ctx.resolution().moduleBox(MODULE_ID);
+        WeaponModPanelModuleBox box = ctx.resolution().moduleBox(id());
         if (box == null) {
             return null;
         }
-        ModdingPageLayout layout = ModdingPageLayout.compute(ctx.panelW(), ctx.panelH(), ctx.modInventoryX());
+        ModdingPageLayout layout = grid != null ? grid : ModdingPageLayout.compute(ctx.panelW(), ctx.panelH(), ctx.modInventoryX());
         if (layout == null) {
             return null;
         }
@@ -385,7 +405,8 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /** XLCC 视觉槽位下标（0..7 normal 的 index、8 special、9 arcane）→ 当前注册表的全局 ordinal；无效返回 -1。 */
-    private static int xlccOrdinal(int visualIndex) {
+    private int xlccOrdinal(int visualIndex) {
+        if (local != null) return visualIndex >= 0 && visualIndex < grid.count() ? visualIndex : -1;
         if (visualIndex < 0 || visualIndex >= ModdingPageLayout.MOD_SLOT_COUNT) {
             return -1;
         }
@@ -398,6 +419,27 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         return ModdingSlots.ordinalOf(ModdingSlots.idOf(ModdingSlots.ROLE_ARCANE), 0);
     }
 
+    /**
+     * 指针（GUI 绝对坐标）是否落在 XLCC 模块滚动后的盒子与内容区滚动视口的交集内。
+     * 仅用 0.3.1 已公开的 {@code moduleBox} / {@code frame.moduleTop()} / {@code frame.contentBottom()}，
+     * 新库返回的 {@code moduleBox} 已带当前滚动偏移，因此这里得到的就是屏幕上的可见范围。
+     */
+    private boolean isPointerOverVisibleModule(WeaponModPanelView ctx, double mouseX, double mouseY) {
+        if (ctx == null || ctx.resolution() == null) {
+            return false;
+        }
+        WeaponModPanelModuleBox box = ctx.resolution().moduleBox(id());
+        if (box == null) {
+            return false;
+        }
+        WeaponModPanelFrame frame = ctx.frame();
+        int visibleTop = ctx.topPos() + Math.max(box.y(), frame.moduleTop());
+        int visibleBottom = ctx.topPos() + Math.min(box.y() + box.height(), frame.contentBottom());
+        int left = ctx.leftPos() + box.x();
+        int right = left + box.width();
+        return mouseX >= left && mouseX < right && mouseY >= visibleTop && mouseY < visibleBottom;
+    }
+
     // ================================================================== HUD 前景绘制（WIDGET_Z）
 
     @Override
@@ -407,7 +449,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             return;
         }
         ensureBound(ctx.menu());
-        if (ctx.tab() != TeshinShopMenu.TAB_MOD) {
+        if (ctx.tab() != tab()) {
             return;
         }
         ModuleFrame frame = resolveFrame(ctx);
@@ -416,13 +458,13 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         if (frame == null || menu == null || font == null) {
             return;
         }
-        ItemStack weapon = menu.weaponStack();
+        ItemStack weapon = menu.panelStack();
         if (weapon == null || weapon.isEmpty()) {
             // 空武器：不画槽位/状态/按钮/图标/角标，保留库的“空武器”提示。
             return;
         }
         ModdingPageLayout layout = frame.layout();
-        // 盒原点：库分配的 moduleBox(MODULE_ID) 面板相对坐标 + 面板左上角；本地布局坐标再叠加到它上面。
+        // 盒原点：库分配的 moduleBox(id()) 面板相对坐标 + 面板左上角；本地布局坐标再叠加到它上面。
         int originX = frame.originX();
         int originY = frame.originY();
         int relX = frame.relX(mouseX);
@@ -433,9 +475,14 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         drawOwnedSlots(g, ctx, menu, layout, originX, originY, relX, relY);
 
         HudSnapshot hud = snapshot(menu);
+        if (local != null && !hud.summary().stateValid()) {
+            g.drawString(font, Component.translatable("xlvlib.modding.msg.invalid"), originX + 4, originY + 6,
+                    ModdingPalette.CAPACITY_OVER, false);
+            return;
+        }
         drawCapacityStatus(g, font, hud.summary(), layout, originX, originY);
         drawCatalystButton(g, font, menu, hud, layout, originX, originY, relX, relY);
-        drawPolarityIcons(g, hud.state(), layout, originX, originY, relX, relY);
+        drawPolarityIcons(g, hud, layout, originX, originY, relX, relY);
         drawCapacityBadges(g, font, hud, layout, originX, originY);
     }
 
@@ -444,10 +491,10 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      * 视觉与库默认真实槽位绘制保持一致：外缘悬停能量蓝辉光、1px 槽组边框色、16×16 槽组底色、可选 256 纹理整图缩放。
      * 槽位坐标按 XLCC 视觉下标取布局值，槽位内容按「槽组 id + 组内 index → 全局 ordinal」读取，不假设 ordinal 连续。
      */
-    private static void drawOwnedSlots(GuiGraphics g, WeaponModPanelView ctx, TeshinShopMenu menu,
+    private void drawOwnedSlots(GuiGraphics g, WeaponModPanelView ctx, TeshinShopMenu menu,
                                        ModdingPageLayout layout, int originX, int originY, int relX, int relY) {
         Font font = ctx.font();
-        for (int visual = 0; visual < ModdingPageLayout.MOD_SLOT_COUNT; visual++) {
+        for (int visual = 0; visual < layout.count(); visual++) {
             int ordinal = xlccOrdinal(visual);
             if (ordinal < 0) {
                 continue;
@@ -460,7 +507,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             if (hovered) {
                 g.fill(ax - 1, ay - 1, ax + 19, ay + 19, ModdingPalette.SLOT_HOVER_GLOW);
             }
-            WeaponModSlotGroup group = WeaponModSlots.groupOfOrdinal(ordinal);
+            WeaponModSlotGroup group = local == null ? WeaponModSlots.groupOfOrdinal(ordinal) : null;
             int border = group == null ? ModdingPalette.SLOT_BORDER
                     : (hovered ? group.hoverBorderColor() : group.borderColor());
             int fill = group == null ? ModdingPalette.SLOT_FILL
@@ -473,7 +520,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
                 g.blit(slotTexture, ax, ay, ModdingPageLayout.SLOT_SIZE, ModdingPageLayout.SLOT_SIZE,
                         0.0F, 0.0F, 256, 256, 256, 256);
             }
-            ItemStack stack = menu.installedMod(ordinal);
+            ItemStack stack = menu.getSlot(menu.hostIndex() + 1 + ordinal).getItem();
             if (stack != null && !stack.isEmpty()) {
                 g.renderItem(stack, originX + sx, originY + sy);
                 g.renderItemDecorations(font, stack, originX + sx, originY + sy);
@@ -558,20 +605,22 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         // 1px 暖金描边 + 象牙底；按钮在 WIDGET_Z（槽位物品之后）绘制。
         g.fill(x, y, x + w, y + h, border);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, background);
-        Component label = Component.translatable("xlvlib.modding.catalyze");
+        Component label = menu.nativeActive()
+                ? Component.translatable(menu.panelCatalyzeMaterial().getDescriptionId())
+                : Component.translatable("xlvlib.modding.catalyze");
         int textW = font.width(label);
         g.drawString(font, label, x + (w - textW) / 2, y + (h - 8) / 2, textColor, false);
     }
 
     private boolean isCatalystEnabled(HudSnapshot hud, TeshinShopMenu menu) {
         ModdingCapacity.Summary summary = hud.summary();
-        return summary.stateValid() && isWeaponEligible(menu) && !summary.catalyzed()
+        return menu.ready() && summary.stateValid() && isWeaponEligible(menu) && !summary.catalyzed()
                 && hud.catalystCount() >= 1L && !isCatalystPending(menu);
     }
 
     /** 菜单武器格里的物品是否为服务端同样认可的可改装武器（非空、单枚、枪械/弓弩/合格近战）。 */
     private static boolean isWeaponEligible(TeshinShopMenu menu) {
-        return menu != null && WeaponModCompatibility.isModifiable(menu.weaponStack());
+        return menu != null && (menu.nativeActive() || WeaponModCompatibility.isModifiable(menu.panelStack()));
     }
 
     private boolean isCatalystPending(TeshinShopMenu menu) {
@@ -579,16 +628,17 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /** 9 个极性格：普通 8 槽与特殊功能槽上方；赋能槽没有极性、不绘制也不可点击。 */
-    private static void drawPolarityIcons(GuiGraphics g, WeaponModdingState state, ModdingPageLayout layout,
+    private void drawPolarityIcons(GuiGraphics g, HudSnapshot hud, ModdingPageLayout layout,
                                           int originX, int originY, int relX, int relY) {
-        for (int visual = 0; visual < ModdingPageLayout.POLARITY_SLOT_COUNT; visual++) {
+        for (int visual = 0; visual < layout.count(); visual++) {
+            if (!layout.polarizable(visual)) continue;
             int ordinal = xlccOrdinal(visual);
             if (ordinal < 0) {
                 continue;
             }
             int x = originX + layout.iconX(visual);
             int y = originY + layout.iconY(visual);
-            ModdingPolarity polarity = ModdingSlots.slotPolarity(state, ordinal);
+            ModdingPolarity polarity = hud.polarity(ordinal);
             if (layout.isOverIcon(visual, relX, relY)) {
                 int accent = ModdingPalette.guiTint(polarity);
                 int left = x - 1;
@@ -613,9 +663,9 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      * 槽位容量角标：仅 normal(0..7)/special(8) 中“已安装卡 + 元数据合法 XLCC 卡 + 计入容量”的槽显示 actual；
      * 赋能(9)、非 XLCC 豁免卡、元数据缺失/非法、空槽一律不显示。角标在物品之后绘制，不遮上方极性格。
      */
-    private static void drawCapacityBadges(GuiGraphics g, Font font, HudSnapshot hud, ModdingPageLayout layout,
+    private void drawCapacityBadges(GuiGraphics g, Font font, HudSnapshot hud, ModdingPageLayout layout,
                                            int originX, int originY) {
-        for (int visual = 0; visual <= ModdingPageLayout.ARCANE_ORDINAL; visual++) {
+        for (int visual = 0; visual < layout.count(); visual++) {
             // 覆盖全部 10 个内置视觉槽位（含 arcane）；是否显示角标完全由实际报价 countsTowardCapacity() 决定，跟随 ModdingSlots counted 配置
             int ordinal = xlccOrdinal(visual);
             if (ordinal < 0) {
@@ -625,8 +675,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             if (card == null || card.isEmpty()) {
                 continue;
             }
-            ModdingMetadataResolver.Resolution resolution = ModdingMetadataResolver.resolve(card);
-            if (!resolution.isValid()) {
+            if (local == null && !ModdingMetadataResolver.resolve(card).isValid()) {
                 continue; // 非 XLCC 豁免，或 XLCC 元数据缺失/非法：不画数字角标
             }
             ModdingCapacity.SlotQuote quote = hud.summary().quote(ordinal);
@@ -655,6 +704,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             String text = Long.toString(quote.actual());
             int textW = font.width(text);
             int badgeW = Math.max(BADGE_MIN_W, textW + BADGE_TEXT_PAD);
+            if (local != null && badgeW > 18) continue;
             int right = originX + layout.slotX(visual) + BADGE_RIGHT_FROM_SLOT;
             int bottom = originY + layout.slotY(visual) + BADGE_BOTTOM_FROM_SLOT;
             int x = right - badgeW;
@@ -672,7 +722,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             return;
         }
         ensureBound(ctx.menu());
-        if (ctx.tab() != TeshinShopMenu.TAB_MOD) {
+        if (ctx.tab() != tab()) {
             return;
         }
         if (this.chooser != null) {
@@ -685,7 +735,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         if (frame == null || menu == null || font == null) {
             return;
         }
-        ItemStack weapon = menu.weaponStack();
+        ItemStack weapon = menu.panelStack();
         if (weapon == null || weapon.isEmpty()) {
             return;
         }
@@ -697,13 +747,13 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         List<Component> lines = null;
         if (hud.summary().stateValid() && !hud.summary().catalyzed()
                 && isWeaponEligible(menu) && layout.isOverButton(relX, relY)) {
-            lines = catalystTooltip(hud);
+            lines = catalystTooltip(hud, menu);
         }
         if (lines == null) {
             int visual = layout.iconAt(relX, relY);
             int ordinal = xlccOrdinal(visual);
             if (visual >= 0 && ordinal >= 0) {
-                lines = polarityTooltip(hud.state(), ordinal, visual);
+                lines = polarityTooltip(hud, ordinal, visual);
             }
         }
         if (lines == null) {
@@ -718,10 +768,10 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /** 悬停极性格：极性名/未设置 → 点击说明 → 赋能槽附不参与容量结算。 */
-    private static List<Component> polarityTooltip(WeaponModdingState state, int ordinal,
+    private List<Component> polarityTooltip(HudSnapshot hud, int ordinal,
                                                    int visualIndex) {
         List<Component> lines = new ArrayList<>(4);
-        ModdingPolarity polarity = ModdingSlots.slotPolarity(state, ordinal);
+        ModdingPolarity polarity = hud.polarity(ordinal);
         if (polarity == null || polarity.isNone()) {
             lines.add(Component.translatable("xlvlib.tooltip.polarity_empty"));
         } else {
@@ -730,7 +780,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         }
         int role = visualIndex < ModdingPageLayout.SPECIAL_ORDINAL ? ModdingSlots.ROLE_NORMAL
                 : (visualIndex == ModdingPageLayout.SPECIAL_ORDINAL ? ModdingSlots.ROLE_SPECIAL : ModdingSlots.ROLE_ARCANE);
-        boolean counted = ModdingSlots.isCountedRole(role);
+        boolean counted = local != null ? local.slots().get(ordinal).polarizable() : ModdingSlots.isCountedRole(role);
         if (counted) {
             lines.add(Component.translatable("xlvlib.tooltip.click_set"));
         }
@@ -744,10 +794,13 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      * 悬停 Catalyst 按钮：已催化 / 材料不足（需要 1、持有 N）/ 可催化（作用、消耗、持有数）。
      * lang 里的多行提示按显式 '\n' 拆成独立 tooltip 行，不依赖原版对换行符的排版行为。
      */
-    private static List<Component> catalystTooltip(HudSnapshot hud) {
+    private List<Component> catalystTooltip(HudSnapshot hud, TeshinShopMenu menu) {
         ModdingCapacity.Summary summary = hud.summary();
         Component line;
-        if (summary.catalyzed()) {
+        if (local != null) {
+            Component material = Component.translatable(menu.panelCatalyzeMaterial().getDescriptionId());
+            line = Component.translatable("xlvlib.modding.native.cost_item", material, Long.toString(hud.catalystCount()));
+        } else if (summary.catalyzed()) {
             line = Component.translatable("xlvlib.modding.catalyst.tip_done");
         } else if (hud.catalystCount() <= 0L) {
             line = Component.translatable("xlvlib.modding.catalyst.tip_no_material",
@@ -771,11 +824,11 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /** 悬停容量汇总：当前 已用/上限 + 现有 lang 的灰字说明（赋能槽不参与容量结算）。 */
-    private static List<Component> capacityTooltip(ModdingCapacity.Summary summary) {
+    private List<Component> capacityTooltip(ModdingCapacity.Summary summary) {
         List<Component> lines = new ArrayList<>(2);
         lines.add(capacityText(summary));
         // 仅当确有任一角色槽组被配置为不计费时提示“不参与容量结算”（默认 arcane 不计费）；全部计费时不显示
-        if (!ModdingSlots.isCountedRole(ModdingSlots.ROLE_NORMAL) || !ModdingSlots.isCountedRole(ModdingSlots.ROLE_SPECIAL)
+        if (local != null || !ModdingSlots.isCountedRole(ModdingSlots.ROLE_NORMAL) || !ModdingSlots.isCountedRole(ModdingSlots.ROLE_SPECIAL)
                 || !ModdingSlots.isCountedRole(ModdingSlots.ROLE_ARCANE)) {
             lines.add(Component.translatable("xlvlib.tooltip.arcane_exempt"));
         }
@@ -813,7 +866,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             return false;
         }
         ensureBound(ctx.menu());
-        if (ctx.tab() != TeshinShopMenu.TAB_MOD) {
+        if (ctx.tab() != tab()) {
             return false;
         }
         if (this.chooser != null) {
@@ -828,7 +881,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         if (frame == null || menu == null) {
             return false;
         }
-        ItemStack weapon = menu.weaponStack();
+        ItemStack weapon = menu.panelStack();
         if (weapon == null || weapon.isEmpty()) {
             return false;
         }
@@ -842,11 +895,13 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
                 return false; // 按钮未显示（状态损坏、武器不可改装或已催化不再显示）
             }
             if (isCatalystEnabled(hud, menu)) {
-                int requestId = allocateRequestId();
+                var request = menu.request();
+                if (request == null) return true;
+                int requestId = request.requestId();
                 this.pendingCatalyzeRequestId = requestId;
                 this.pendingCatalyzeContainerId = menu.containerId;
                 // 只发意图与请求序号；材料/状态/扣料/写 NBT 全部由服务端权威处理。
-                ModdingNet.sendCatalyze(requestId, menu.containerId);
+                ModdingNet.sendCatalyze(request);
             }
             // 按钮可见时（无论可用/禁用/pending）都消费点击，避免穿透到下层。
             return true;
@@ -866,9 +921,17 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      * 返回 true 表示这次点击归扩展处理。
      */
     private boolean handlePolarityIconClick(TeshinShopMenu menu, int ordinal) {
-        ItemStack weapon = menu.weaponStack();
+        ItemStack weapon = menu.panelStack();
         if (weapon == null || weapon.isEmpty()) {
             return false;
+        }
+        if (!menu.ready()) return true;
+        if (local != null) {
+            var spec = local.slots().get(ordinal);
+            var view = local.adapter().inspect(weapon.copy());
+            if (view.status() == NativeHostAdapter.Status.OK && spec.polarizable() && !view.slots().get(ordinal).locked())
+                chooser = new Chooser(ordinal, spec.group(), -1, spec.index(), view.slots().get(ordinal).polarity());
+            return true;
         }
         WeaponModdingState state = ModdingStateNbt.read(weapon);
         if (!state.isValid()) {
@@ -952,7 +1015,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             return false;
         }
         ensureBound(ctx.menu());
-        if (ctx.tab() != TeshinShopMenu.TAB_MOD) {
+        if (ctx.tab() != tab()) {
             return false;
         }
         return this.chooser != null;
@@ -965,10 +1028,24 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             return false;
         }
         ensureBound(ctx.menu());
-        if (ctx.tab() != TeshinShopMenu.TAB_MOD) {
+        if (ctx.tab() != tab()) {
             return false;
         }
         return this.chooser != null;
+    }
+
+    /**
+     * 新库（带模块区滚动的 XLVLib 0.3.2）{@code ClientWeaponModPanelModule#isModalActive} 的运行时覆写：极性选择弹层打开时，
+     * 即使指针在 XLCC 模块可见区域之外（弹层居中覆盖整个面板，选项/取消/确认/点外关闭都可能落在盒子外），
+     * 也必须继续接收鼠标点击/滚轮/松开。此处不加 {@code @Override}，源码可继续用 0.3.1 发布构件编译；
+     * 运行时由新库的接口默认方法按虚分派命中本方法。
+     */
+    public boolean isModalActive(@Nullable WeaponModPanelView ctx) {
+        if (ctx == null) {
+            return false;
+        }
+        ensureBound(ctx.menu());
+        return ctx.tab() == tab() && this.chooser != null;
     }
 
     /** 有弹层时任意键先被模态消费；Esc 只关弹层不发包（再按一次才由库交给原版关闭界面）。 */
@@ -978,7 +1055,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             return false;
         }
         ensureBound(ctx.menu());
-        if (ctx.tab() != TeshinShopMenu.TAB_MOD || this.chooser == null) {
+        if (ctx.tab() != tab() || this.chooser == null) {
             return false;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
@@ -996,24 +1073,26 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         if (active == null || menu == null || isPolarityPending(menu)) {
             return;
         }
-        ItemStack weapon = menu.weaponStack();
+        ItemStack weapon = menu.panelStack();
         if (weapon == null || weapon.isEmpty()) {
             closeChooserOnly();
             return;
         }
-        WeaponModdingState state = ModdingStateNbt.read(weapon);
+        HudSnapshot state = snapshot(menu);
         long heldForma = countForma();
         if (!canConfirmPolarity(menu, weapon, state, heldForma, active, false)) {
             return;
         }
         ModdingPolarity target = active.selected;
-        int requestId = allocateRequestId();
+        var request = menu.request();
+        if (request == null) return;
+        int requestId = request.requestId();
         this.pendingPolarityRequestId = requestId;
         this.pendingPolarityContainerId = menu.containerId;
         this.pendingPolarityTarget = target;
         active.errorKey = null;
         try {
-            ModdingNet.sendSetPolarity(requestId, menu.containerId, active.group, active.index, target.networkId());
+            ModdingNet.sendSetPolarity(request, active.group, active.index, target.networkId());
         } catch (RuntimeException failure) {
             // 发送失败（如连接已断开）：回滚 awaiting，不留下永远等不到结果的 pending。
             this.pendingPolarityRequestId = -1;
@@ -1029,19 +1108,19 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      * 服务端仍会独立重查材料/状态并权威裁决；改后容量不足时由服务端自动卸下该槽改装件。
      */
     private static boolean canConfirmPolarity(@Nullable TeshinShopMenu menu, @Nullable ItemStack weapon,
-                                               @Nullable WeaponModdingState state, long heldForma,
+                                               @Nullable HudSnapshot state, long heldForma,
                                                @Nullable Chooser active, boolean pending) {
         if (pending || menu == null || active == null || weapon == null || weapon.isEmpty()) {
             return false;
         }
-        if (state == null || !state.isValid()) {
+        if (!menu.ready() || state == null || !state.summary.stateValid()) {
             return false;
         }
         ModdingPolarity selected = active.selected;
         if (selected == null || !selected.isSelectable() || selected == ModdingPolarity.NONE) {
             return false;
         }
-        ModdingPolarity current = state.polarity(active.groupIndex, active.index);
+        ModdingPolarity current = state.polarity(active.ordinal);
         if (selected == current) {
             return false;
         }
@@ -1081,11 +1160,11 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         ChatFormatting color;
         switch (status) {
             case OK -> {
-                key = "xlvlib.modding.msg.catalyzed";
+                key = local == null ? "xlvlib.modding.msg.catalyzed" : "xlvlib.modding.catalyzed";
                 color = ChatFormatting.GREEN;
             }
             case ALREADY_CATALYZED -> {
-                key = "xlvlib.modding.msg.already_catalyzed";
+                key = local == null ? "xlvlib.modding.msg.already_catalyzed" : "xlvlib.modding.catalyzed";
                 color = ChatFormatting.GOLD;
             }
             case NO_CATALYST -> {
@@ -1168,7 +1247,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             return;
         }
         ensureBound(ctx.menu());
-        if (ctx.tab() != TeshinShopMenu.TAB_MOD) {
+        if (ctx.tab() != tab()) {
             return;
         }
         Chooser active = this.chooser;
@@ -1184,14 +1263,14 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             closeChooserOnly(); // 本模块不再生效/几何不可用：关闭弹层（解析失败会直接抛异常）
             return;
         }
-        ItemStack weapon = menu.weaponStack();
+        ItemStack weapon = menu.panelStack();
         if (weapon == null || weapon.isEmpty()) {
             closeChooserOnly();
             return;
         }
-        WeaponModdingState state = ModdingStateNbt.read(weapon);
-        if (state.isValid()) {
-            active.current = state.polarity(active.groupIndex, active.index);
+        HudSnapshot state = snapshot(menu);
+        if (state.summary.stateValid()) {
+            active.current = state.polarity(active.ordinal);
         }
         long heldForma = countForma();
         boolean pending = isPolarityPending(menu);
@@ -1290,7 +1369,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
 
     /** 底部按钮（oy+112，高 16）：取消 x=ox+24，确认 x=ox+96，各宽 56。等待结果/条件不满足时确认呈禁用样式且点击无效。 */
     private static void drawChooserButtons(GuiGraphics g, Font font, TeshinShopMenu menu, ItemStack weapon,
-                                           WeaponModdingState state, Chooser active, long heldForma, boolean pending,
+                                           HudSnapshot state, Chooser active, long heldForma, boolean pending,
                                            int originX, int originY, int mouseX, int mouseY) {
         int buttonY = originY + CHOOSER_BUTTON_Y;
         int cancelX = originX + CHOOSER_CANCEL_X;
@@ -1368,7 +1447,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             return;
         }
         ensureBound(ctx.menu());
-        if (oldTab != TeshinShopMenu.TAB_MOD || newTab != TeshinShopMenu.TAB_MOD) {
+        if (oldTab != tab() || newTab != tab()) {
             clearTransientState();
         }
     }
@@ -1381,7 +1460,8 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
 
     /** 菜单实例变化时清理全部临时请求状态（含极性选择弹层/pending）。 */
     private void ensureBound(@Nullable TeshinShopMenu menu) {
-        if (this.boundMenu != menu) {
+        if (this.boundMenu != menu || menu != null && boundRevision != menu.context().revision()) {
+            boundRevision = menu == null ? -1 : menu.context().revision();
             clearTransientState();
             this.boundMenu = menu;
         }
@@ -1411,17 +1491,6 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         this.chooser = null;
     }
 
-    private int allocateRequestId() {
-        if (this.nextRequestId <= 0) {
-            this.nextRequestId = 1;
-        }
-        int id = this.nextRequestId++;
-        if (this.nextRequestId <= 0) {
-            this.nextRequestId = 1;
-        }
-        return id;
-    }
-
     // ================================================================== 实时只读快照
 
     /**
@@ -1429,26 +1498,33 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      * 全部实时读取，不缓存跨帧、不写任何 NBT。
      */
     private record HudSnapshot(WeaponModdingState state, ModdingCapacity.Summary summary,
-                               long catalystCount, ItemStack[] installed) {
+                               long catalystCount, ItemStack[] installed, NativeHostAdapter.HostView nativeView) {
+        ModdingPolarity polarity(int ordinal) {
+            if (nativeView == null) return ModdingSlots.slotPolarity(state, ordinal);
+            return ordinal < nativeView.slots().size() ? nativeView.slots().get(ordinal).polarity() : ModdingPolarity.NONE;
+        }
     }
 
-    private static HudSnapshot snapshot(TeshinShopMenu menu) {
-        ItemStack weapon = menu.weaponStack();
-        int slotCount = WeaponMods.slotCount();
-        ItemStack[] installed = new ItemStack[slotCount];
-        for (int i = 0; i < slotCount; i++) {
-            ItemStack stack = menu.installedMod(i);
-            installed[i] = stack == null ? ItemStack.EMPTY : stack;
-        }
-        WeaponModdingState state = ModdingStateNbt.read(weapon);
-        ModdingCapacity.Summary summary = ModdingCapacity.summarize(weapon, installed);
+    private HudSnapshot snapshot(TeshinShopMenu menu) {
+        ItemStack weapon = menu.panelStack();
         long catalystCount = 0L;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null) {
-            catalystCount = ModdingMaterials.count(minecraft.player.getInventory().items,
-                    LibContent.OROKIN_CATALYST.get());
+            var material = menu.nativeActive() ? menu.panelCatalyzeMaterial() : LibContent.OROKIN_CATALYST.get();
+            catalystCount = ModdingMaterials.count(minecraft.player.getInventory().items, material);
         }
-        return new HudSnapshot(state, summary, catalystCount, installed);
+        if (local != null) {
+            var view = local.adapter().inspect(weapon.copy());
+            var quotes = view.slots().stream().map(NativeHostAdapter.SlotView::quote).toArray(ModdingCapacity.SlotQuote[]::new);
+            var installed = view.slots().stream().map(NativeHostAdapter.SlotView::card).toArray(ItemStack[]::new);
+            var summary = new ModdingCapacity.Summary(view.used(), view.capacity(), view.catalyzed(),
+                    view.used() > view.capacity(), quotes, false, view.status() == NativeHostAdapter.Status.OK);
+            return new HudSnapshot(null, summary, catalystCount, installed, view);
+        }
+        ItemStack[] installed = new ItemStack[WeaponMods.slotCount()];
+        for (int i = 0; i < installed.length; i++) installed[i] = menu.installedMod(i);
+        return new HudSnapshot(ModdingStateNbt.read(weapon), ModdingCapacity.summarize(weapon, installed),
+                catalystCount, installed, null);
     }
 
 }

@@ -141,25 +141,34 @@ public final class ModdingMetadataResolver {
         if (stack == null || stack.isEmpty()) {
             return EXEMPT_EMPTY;
         }
-        if (!(stack.getItem() instanceof WeaponModItem item)) {
+        if (stack.getItem() instanceof RivenItem) {
+            var data = com.xlxyvergil.xlvlib.riven.RivenData.from(stack);
+            var polarity = com.xlxyvergil.xlvlib.riven.RivenPolarity.read(stack);
+            if (data == null || polarity == null) return new Resolution(Kind.MISSING_METADATA, null, null);
+            return new Resolution(Kind.VALID, new ModdingMetadata(polarity, 10, 1), data.type());
+        }
+        if (!(stack.getItem() instanceof WeaponModItem) && !(stack.getItem() instanceof ModCardItem)) {
             return EXEMPT_EMPTY;
         }
-        ItemVariantDefinition definition = WeaponModItem.definitionOf(stack);
+        boolean ordinary = stack.getItem() instanceof WeaponModItem;
+        ItemVariantDefinition definition = ordinary ? WeaponModItem.definitionOf(stack) : ModCardItem.definitionOf(stack);
         ResourceLocation definitionId = definition == null ? null : definition.id();
-        ResourceLocation itemKey = BuiltInRegistries.ITEM.getKey(item);
+        ResourceLocation itemKey = BuiltInRegistries.ITEM.getKey(stack.getItem());
         String itemNamespace = itemKey == null ? "" : itemKey.getNamespace();
         boolean required = REQUIRED_NAMESPACES.contains(itemNamespace);
         if (definitionId == null || !itemNamespace.equals(definitionId.getNamespace())) {
             // 自己的卡拿不到本命名空间的合法定义：需要元数据的命名空间按缺失处理（fail-closed）
             return new Resolution(required ? Kind.MISSING_METADATA : Kind.EXEMPT, null, definitionId);
         }
-        JsonObject raw = ItemVariantDatapackSource.findRawJson(definitionId);
+        JsonObject raw = ordinary
+                ? com.xlxyvergil.xlvlib.weapon.WeaponModDefinitions.source().rawJson(definitionId)
+                : ItemVariantDatapackSource.findRawJson(definitionId);
         boolean declared = raw != null && raw.has(ModdingMetadata.JSON_KEY);
         ModdingMetadata metadata = ModdingMetadata.fromDefinitionJson(raw);
         if (metadata == null) {
             return new Resolution(declared || required ? Kind.MISSING_METADATA : Kind.EXEMPT, null, definitionId);
         }
-        if (stack.getItem() instanceof RivenItem || !POLARITY_HOOKS.isEmpty()) {
+        if (!POLARITY_HOOKS.isEmpty()) {
             metadata = applyPolarityHooks(stack, metadata);
         }
         return new Resolution(Kind.VALID, metadata, definitionId);

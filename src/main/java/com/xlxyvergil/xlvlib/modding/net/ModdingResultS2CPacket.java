@@ -2,6 +2,7 @@ package com.xlxyvergil.xlvlib.modding.net;
 
 import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.client.modding.ModdingClientHandler;
+import com.xlxyvergil.xlvlib.workbench.menu.TeshinActionContext;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -10,25 +11,24 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import javax.annotation.Nullable;
+import java.util.Objects;
 
 /**
- * 服务端 → 客户端：一次改装请求（催化 / 设置极性）的终态结果（{@code xlcc:modding_result}）。
+ * 服务端 → 客户端：一次改装请求（催化 / 设置极性）的终态结果（{@code xlvlib:modding_result}）。
  *
- * <p>字段：{@code requestId}（回显客户端请求序号）、{@code action}（0 催化 / 1 设置极性）、
- * {@code containerId}、{@code status}（{@link Status} 序号）。解码对未知的 action/status 不做越界访问，
- * 原样保留原始数值交给客户端；客户端把未知值按「失败」处理并忽略即可。</p>
+ * <p>协议 2 携带完整的 {@link TeshinActionContext}（页面、会话、修订号、请求序号）；客户端只接受与当前
+ * 菜单 pending 完全匹配的结果。</p>
  *
  * <p>1.21.1 NeoForge 载荷：实现 {@link CustomPacketPayload}，由 {@link ModdingNet#register} 以
  * {@code playToClient} 注册。{@link #handle} 在 {@code enqueueWork} 内先判
  * {@link FMLEnvironment#dist} 是否物理客户端，再用独立分支触达客户端类
  * {@link ModdingClientHandler}，避免专用服务器加载客户端界面类。</p>
  *
- * @param requestId   回显的请求序号
- * @param action      {@link #ACTION_CATALYZE} 或 {@link #ACTION_SET_POLARITY}
- * @param containerId 结果对应的菜单 id
- * @param status      {@link Status#ordinal()}；未知数值原样保留
+ * @param context 相关性上下文（页面/会话/修订号/请求序号）
+ * @param action  {@link #ACTION_CATALYZE} 或 {@link #ACTION_SET_POLARITY}
+ * @param status  {@link Status#ordinal()}；未知数值原样保留
  */
-public record ModdingResultS2CPacket(int requestId, int action, int containerId, int status)
+public record ModdingResultS2CPacket(TeshinActionContext context, int action, int status)
         implements CustomPacketPayload {
 
     /** 动作：催化。 */
@@ -36,7 +36,7 @@ public record ModdingResultS2CPacket(int requestId, int action, int containerId,
     /** 动作：设置/更换极性。 */
     public static final int ACTION_SET_POLARITY = 1;
 
-    /** 载荷类型 id：{@code xlcc:modding_result}。 */
+    /** 载荷类型 id：{@code xlvlib:modding_result}。 */
     public static final CustomPacketPayload.Type<ModdingResultS2CPacket> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Xlvlib.MODID, "modding_result"));
 
@@ -76,7 +76,11 @@ public record ModdingResultS2CPacket(int requestId, int action, int containerId,
         }
     }
 
-    /** 网络编解码：委托本类的 {@link #encode}/{@link #decode}，字段与校验语义与旧通道一致。 */
+    public ModdingResultS2CPacket {
+        Objects.requireNonNull(context);
+    }
+
+    /** 网络编解码：委托本类的 encode/decode。 */
     public static final StreamCodec<RegistryFriendlyByteBuf, ModdingResultS2CPacket> STREAM_CODEC =
             new StreamCodec<>() {
                 @Override
@@ -90,9 +94,12 @@ public record ModdingResultS2CPacket(int requestId, int action, int containerId,
                 }
             };
 
-    /** 按枚举状态构造结果包。 */
-    public static ModdingResultS2CPacket of(int requestId, int action, int containerId, Status status) {
-        return new ModdingResultS2CPacket(requestId, action, containerId, status == null ? -1 : status.ordinal());
+    public int requestId() {
+        return context.requestId();
+    }
+
+    public int containerId() {
+        return context.containerId();
     }
 
     /** 解析状态枚举；未知/越界返回 {@code null}，不抛异常。 */
@@ -112,19 +119,13 @@ public record ModdingResultS2CPacket(int requestId, int action, int containerId,
     }
 
     public void encode(RegistryFriendlyByteBuf buf) {
-        buf.writeVarInt(this.requestId);
+        TeshinWire.put(context, buf);
         buf.writeVarInt(this.action);
-        buf.writeVarInt(this.containerId);
         buf.writeVarInt(this.status);
     }
 
     public static ModdingResultS2CPacket decode(RegistryFriendlyByteBuf buf) {
-        int requestId = buf.readVarInt();
-        int action = buf.readVarInt();
-        int containerId = buf.readVarInt();
-        int status = buf.readVarInt();
-        // 未知 action/status 不在解码阶段拒绝：原样保留，客户端按失败处理，避免越界
-        return new ModdingResultS2CPacket(requestId, action, containerId, status);
+        return new ModdingResultS2CPacket(TeshinWire.read(buf, false), buf.readVarInt(), buf.readVarInt());
     }
 
     /**

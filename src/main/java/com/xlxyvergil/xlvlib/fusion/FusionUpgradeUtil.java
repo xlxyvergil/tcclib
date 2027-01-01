@@ -1,6 +1,7 @@
 package com.xlxyvergil.xlvlib.fusion;
 
 import com.xlxyvergil.xlvlib.registry.LibRarities;
+import com.xlxyvergil.xlvlib.modding.ModCardItem;
 import com.xlxyvergil.xlvlib.util.ItemNbtHelper;
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantDefinition;
 import com.xlxyvergil.xlvlib.weapon.api.WeaponModItem;
@@ -64,7 +65,10 @@ public class FusionUpgradeUtil {
         if (stack == null || stack.isEmpty()) {
             return 0;
         }
-        ItemVariantDefinition definition = WeaponModItem.definitionOf(stack);
+        if (stack.getItem() instanceof com.xlxyvergil.xlvlib.riven.RivenItem riven) {
+            return riven.profileOf(stack) == null ? 0 : 8;
+        }
+        ItemVariantDefinition definition = ModCardItem.definitionOf(stack);
         return definition == null ? 0 : Math.max(0, definition.maxLevel());
     }
 
@@ -106,7 +110,7 @@ public class FusionUpgradeUtil {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
-        if (!(stack.getItem() instanceof WeaponModItem)) {
+        if (!(stack.getItem() instanceof WeaponModItem) && !(stack.getItem() instanceof ModCardItem)) {
             return false;
         }
         return FusionData.from(stack).isUpgradeable();

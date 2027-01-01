@@ -186,12 +186,4 @@ public final class RivenAffixDef {
         return operationFor(this.compute);
     }
 
-    public boolean supports(RivenType type) {
-        return this.attr != null && !this.attr.isEmpty();
-    }
-
-    @Nullable
-    public String attrFor(RivenType type) {
-        return this.attr;
-    }
 }

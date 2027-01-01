@@ -5,6 +5,12 @@ import com.xlxyvergil.xlvlib.registry.LibContent;
 import com.xlxyvergil.xlvlib.workbench.WorkbenchCoreBlockEntity;
 import com.xlxyvergil.xlvlib.weapon.WeaponModSlotGroup;
 import com.xlxyvergil.xlvlib.weapon.WeaponModSlots;
+import com.xlxyvergil.xlvlib.registry.LibContent;
+import com.xlxyvergil.xlvlib.modding.net.*;
+import com.xlxyvergil.xlvlib.modding.ModdingPolarity;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
 import com.xlxyvergil.xlvlib.fusion.FusionUpgradeUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -112,6 +118,90 @@ public class TeshinShopMenu extends AbstractContainerMenu {
     private static final int DATA_COUNT = 4;
 
     private final BlockPos pos;
+    private final TeshinClock clock;
+    private final List<NativeSession> nativeSessions = new ArrayList<>();
+    private final int weaponEnd = MOD_SLOT_BASE + modSlotCount();
+    private final String shape;
+    private boolean closed, announced;
+    private ItemStack weaponBaseline = ItemStack.EMPTY;
+
+    public int activeTab() { return TeshinPages.tab(clock.page()); }
+    public boolean nativeActive() { return activeTab() >= 64; }
+    public boolean ready() { return !closed && clock.ready(); }
+    public TeshinActionContext pending() { return clock.pending(); }
+    public TeshinActionContext request() { return clientSide && !closed ? clock.begin() : null; }
+    public TeshinActionContext context() { return clock.snapshot(); }
+    private NativeSession active() {
+        for (var s : nativeSessions) if (s.page.id().equals(clock.page())) return s;
+        return null;
+    }
+    public int hostIndex() { var s = active(); return s == null ? MOD_WEAPON_SLOT : s.base; }
+    public ItemStack panelStack() { var s = active(); return s == null ? weaponStack() : s.stack(); }
+    /** Aggregated bonuses for the active native page; read-only and never throws to the screen. */
+    public List<NativeHostAdapter.Stat> panelStats() {
+        var s = active();
+        if (s == null) return List.of();
+        try { return s.page.adapter().stats(s.stack()); } catch (RuntimeException ignored) { return List.of(); }
+    }
+    /** Capacity-doubling material for the active native page; weapons and non-native pages use the Lib catalyst. */
+    public Item panelCatalyzeMaterial() {
+        var s = active();
+        return s == null ? LibContent.OROKIN_CATALYST.get() : s.page.adapter().catalyzeMaterial();
+    }
+    public boolean receive(TeshinWire.Ack ack) {
+        if (!clientSide || closed || ack.current().containerId() != containerId) return false;
+        if (!shape.equals(ack.shape())) { playerInventory.player.closeContainer(); return false; }
+        return clock.sync(ack.current(), ack.reply());
+    }
+    public boolean claim(ServerPlayer player, TeshinActionContext c) {
+        if (clientSide || player.containerMenu != this || !stillValid(player)) return false;
+        observeWeapon();
+        return clock.claim(c);
+    }
+    public void select(ResourceLocation target) {
+        if (TeshinPages.tab(target) < 0 || target.equals(clock.page())) return;
+        resetQuickCraft();
+        clock.advance(target);
+    }
+    public void committed() {
+        weaponBaseline = weaponStack().copy();
+        clock.advance(clock.page());
+        playerInventory.setChanged();
+    }
+    public void exchange(TeshinActionContext.Exchange x) {
+        var s = active();
+        if (s != null && x.stateId() == getStateId() && s.exchange(x)) committed();
+    }
+    public ModdingResultS2CPacket.Status paid(Item material, ResourceLocation group, int index, ModdingPolarity polarity) {
+        return active().paid(material, group, index, polarity, stack -> playerInventory.player.drop(stack, false));
+    }
+    public void ack(ServerPlayer player, TeshinActionContext reply) {
+        if (player.containerMenu != this || player != playerInventory.player || closed) return;
+        if (!stillValid(player)) { player.closeContainer(); return; }
+        super.sendAllDataToRemote();
+        ModdingNet.sync(player, new TeshinWire.Ack(clock.snapshot(), reply, shape));
+    }
+    private void observeWeapon() {
+        if (ItemStack.matches(weaponBaseline, weaponStack())) return;
+        weaponBaseline = weaponStack().copy();
+        clock.advance(clock.page());
+        if (playerInventory.player instanceof ServerPlayer server)
+            ModdingNet.sync(server, new TeshinWire.Ack(clock.snapshot(), null, shape));
+    }
+    @Override public void broadcastChanges() {
+        super.broadcastChanges();
+        if (!closed && playerInventory.player instanceof ServerPlayer server && server.containerMenu == this) {
+            if (!announced) {
+                announced = true;
+                ModdingNet.sync(server, new TeshinWire.Ack(clock.snapshot(), null, shape));
+            }
+            observeWeapon();
+        }
+    }
+    @Override public void initializeContents(int state, List<ItemStack> items, ItemStack carried) {
+        if (items.size() != slots.size()) { playerInventory.player.closeContainer(); return; }
+        super.initializeContents(state, items, carried);
+    }
 
     /** 玩家背包引用：重排槽位时要用它重建 {@link Slot}（见 {@link #applyTabLayout}）。 */
     private final Inventory playerInventory;
@@ -219,6 +309,7 @@ public class TeshinShopMenu extends AbstractContainerMenu {
         this.pos = pos;
         this.playerInventory = playerInventory;
         this.clientSide = playerInventory.player.level().isClientSide;
+        this.clock = new TeshinClock(containerId, clientSide);
         this.modSession = new TeshinModSession(this.weaponContainer, this.installedModsContainer, this.clientSide,
                 playerInventory.player);
         // 方块实体在客户端也由 EntityBlock 创建，但那份的 pool 永远是本地 0，
@@ -240,6 +331,17 @@ public class TeshinShopMenu extends AbstractContainerMenu {
         for (int i = 0; i < modSlotCount(); i++) {
             this.addSlot(this.createInstalledModSlot(i, -10000, -10000));
         }
+        var signature = new StringBuilder().append(weaponEnd);
+        for (var page : TeshinPages.nativePages()) {
+            var session = new NativeSession(page, slots.size(), this::getCarried, this::setCarried, playerInventory.items,
+                    () -> playerInventory.player.containerMenu == this && stillValid(playerInventory.player));
+            nativeSessions.add(session);
+            signature.append('|').append(page.id()).append('#').append(page.button());
+            for (var spec : page.slots()) signature.append(';').append(spec.group()).append('#')
+                    .append(spec.index()).append(spec.polarizable() ? '+' : '-');
+            for (int i = 0; i <= page.slots().size(); i++) addSlot(session.slot(i, -10000, -10000));
+        }
+        shape = signature.toString();
         // 所有状态迁移只由容器 listener（服务端）与 finish 驱动；Slot 子类零同步副作用。
         this.weaponContainer.addListener(container -> this.modSession.onWeaponContainerChanged());
         this.installedModsContainer.addListener(container -> this.modSession.onModsContainerChanged());
@@ -463,7 +565,7 @@ public class TeshinShopMenu extends AbstractContainerMenu {
                                int upgradeX, int upgradeY, ModLayout modLayout,
                                @Nullable int[] modSlotX, @Nullable int[] modSlotY) {
         // 出售页、强化页与改装页都要看见背包；购买页把它们全部留在屏外
-        boolean showInventory = tab == TAB_SELL || tab == TAB_UPGRADE || tab == TAB_MOD;
+        boolean showInventory = tab == TAB_SELL || tab == TAB_UPGRADE || tab == TAB_MOD || tab >= 64;
         for (int inv = 0; inv < PLAYER_SLOTS; inv++) {
             int x = -10000;
             int y = -10000;
@@ -499,6 +601,17 @@ public class TeshinShopMenu extends AbstractContainerMenu {
         int weaponY = modTab ? layout.weaponY() : -10000;
         this.slots.set(MOD_WEAPON_SLOT, this.createModWeaponSlot(weaponX, weaponY));
 
+        for (var session : nativeSessions) {
+            boolean visible = tab == session.page.button();
+            slots.set(session.base, session.slot(0, visible ? layout.weaponX() : -10000,
+                    visible ? layout.weaponY() : -10000));
+            for (int i = 0; i < session.page.slots().size(); i++) {
+                boolean draw = visible && layout.showModSlots() && modSlotX != null && modSlotY != null
+                        && i < modSlotX.length && i < modSlotY.length;
+                slots.set(session.base + i + 1, session.slot(i + 1,
+                        draw ? modSlotX[i] : -10000, draw ? modSlotY[i] : -10000));
+            }
+        }
         // 10 个改装位（普通 8 + 特殊 1 + 赋能 1）：改装页且武器格非空时才摆出来；重建的每个 Slot 都写回菜单下标
         boolean showModSlots = modTab && layout.showModSlots();
         for (int i = 0; i < modSlotCount(); i++) {
@@ -525,6 +638,8 @@ public class TeshinShopMenu extends AbstractContainerMenu {
      */
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (closed || player != playerInventory.player || !clientSide && (player.containerMenu != this || !stillValid(player))
+                || nativeActive() || !visibleSlot(slotId) || clickType == ClickType.SWAP && (button < 0 || button > 8)) return;
         // 已安装改装槽禁止原版 Q 丢弃：THROW 在 super.clicked 里立即生成掉落实体，事务回滚无法撤回，
         // 取消/回滚时会复制物品。两端在入口一并拒绝（不改槽位、不生成实体）；光标非空时的 THROW 与原版一致。
         ItemStack carried = this.getCarried();
@@ -545,15 +660,38 @@ public class TeshinShopMenu extends AbstractContainerMenu {
             throw failure;
         }
         this.modSession.endClick(outer);
+        observeWeapon();
+    }
+    private boolean visibleSlot(int id) {
+        if (id < 0) return id == -999 || id == -1;
+        if (id < 36) return activeTab() != TAB_BUY;
+        if (id == UPGRADE_SLOT) return activeTab() == TAB_UPGRADE;
+        return id >= MOD_WEAPON_SLOT && id < weaponEnd && activeTab() == TAB_MOD;
+    }
+    @Override public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return !nativeActive() && visibleSlot(slot.index) && super.canTakeItemForPickAll(stack, slot);
+    }
+    @Override public boolean canDragTo(Slot slot) {
+        return !nativeActive() && visibleSlot(slot.index) && super.canDragTo(slot);
+    }
+
+    // Vanilla's button handler checks containerId before dispatch. Never accept a client-supplied position.
+    @Override public boolean clickMenuButton(Player player, int button) {
+        return player instanceof net.minecraft.server.level.ServerPlayer server && player == playerInventory.player
+                && player.containerMenu == this && stillValid(player) && blockEntity != null
+                && pos.equals(blockEntity.getBlockPos()) && TeshinPages.open(server, blockEntity, button);
     }
 
     /** 服务端按原版规则归还：死亡或断线时掉落，避免写入已保存的离线背包。 */
     @Override
     public void removed(Player player) {
+        if (closed) return;
+        closed = true;
         if (!player.level().isClientSide) {
             // 先写回武器并解绑；已安装件只是视图，不能再单独归还。
             List<ItemStack> returns = new ArrayList<>();
             this.modSession.finishInto(returns);
+            for (var session : nativeSessions) session.finishInto(returns);
             returns.addAll(this.saleList);
             this.saleList.clear();
             this.clearContainer(player, new SimpleContainer(returns.toArray(ItemStack[]::new)));
@@ -564,6 +702,12 @@ public class TeshinShopMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
+        if (closed || player != playerInventory.player || clock.exhausted()) return false;
+        if (player instanceof ServerPlayer server) {
+            if (!TeshinPages.valid(server, blockEntity) || !pos.equals(blockEntity.getBlockPos())) return false;
+            for (var session : nativeSessions) if (!session.current()) return false;
+            return true;
+        }
         return player.distanceToSqr(Vec3.atCenterOf(this.pos)) <= MAX_DISTANCE_SQR
                 && player.level().getBlockState(this.pos).is(LibContent.TESHIN_WORKBENCH.get());
     }
