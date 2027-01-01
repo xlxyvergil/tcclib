@@ -17,6 +17,7 @@ import com.xlxyvergil.xlvlib.workbench.net.ShopBuyC2SPacket;
 import com.xlxyvergil.xlvlib.workbench.net.ShopSellC2SPacket;
 import com.xlxyvergil.xlvlib.workbench.net.ShopUpgradeC2SPacket;
 import com.xlxyvergil.xlvlib.recipe.ShopCatalogManager;
+import com.xlxyvergil.xlvlib.recipe.ShopDisplayRules;
 import com.xlxyvergil.xlvlib.workbench.menu.TeshinShopMenu;
 import com.xlxyvergil.xlvlib.fusion.FusionData;
 import com.xlxyvergil.xlvlib.fusion.FusionUpgradeUtil;
@@ -1643,9 +1644,9 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
             int iconY = y + (this.sellRowH - 16) / 2;
             int textY = y + (this.sellRowH - 8) / 2;
-            guiGraphics.renderItem(stack, x0 + this.contentLeft() + 2, iconY);
-            guiGraphics.drawString(this.font, this.trim(stack.getHoverName().getString(), this.tableNameW()),
-                    x0 + this.nameX(), textY, COLOR_TEXT, false);
+        guiGraphics.renderItem(stack, x0 + this.contentLeft() + 2, iconY);
+        guiGraphics.drawString(this.font, this.trim(stack.getHoverName().getString(), this.tableNameW()),
+                x0 + this.nameX(), textY, ShopDisplayRules.nameColor(stack, true), false);
             this.drawCentered(guiGraphics, Component.literal("+" + FusionUpgradeUtil.sellValue(stack)),
                     x0 + this.totalCenterX(), textY, COLOR_PRICE, true);
         }
@@ -2207,9 +2208,9 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             // 勾选状态由整行底色表示（选中整行变蓝），不再额外画勾选框，把宽度让给名称
             int iconY = rowY + (this.rowH - 16) / 2;
             guiGraphics.renderItem(entry.stack(), x0 + content + 2, iconY);
-            // 名称在行内垂直居中，并按名称列宽度截断，绝不会压到单价列
-            guiGraphics.drawString(this.font, this.trim(entry.stack().getHoverName().getString(), nameWidth),
-                    x0 + this.nameX(), rowY + (this.rowH - 8) / 2, COLOR_TEXT, false);
+        // 名称在行内垂直居中，并按名称列宽度截断，绝不会压到单价列
+        guiGraphics.drawString(this.font, this.trim(entry.stack().getHoverName().getString(), nameWidth),
+                x0 + this.nameX(), rowY + (this.rowH - 8) / 2, ShopDisplayRules.nameColor(entry.stack(), true), false);
 
             int count = this.quantityOf(index);
             this.renderStepper(guiGraphics, x0, rowY, count, selected);
@@ -2501,9 +2502,9 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             int iconY = y + (this.cartRowH - 16) / 2;
             int textY = y + (this.cartRowH - 8) / 2;
             guiGraphics.renderItem(entry.stack(), x0 + nameLeft - 20, iconY);
-            guiGraphics.drawString(this.font,
-                    this.trim(entry.stack().getHoverName().getString(), nameW), x0 + nameLeft, textY,
-                    COLOR_TEXT, false);
+        guiGraphics.drawString(this.font,
+                this.trim(entry.stack().getHoverName().getString(), nameW), x0 + nameLeft, textY,
+                ShopDisplayRules.nameColor(entry.stack(), true), false);
             // 单价列同样带货币图标
             this.drawPrice(guiGraphics, x0 + unitCenter, y, this.cartRowH,
                     entry.currency(), entry.price(), COLOR_TEXT);

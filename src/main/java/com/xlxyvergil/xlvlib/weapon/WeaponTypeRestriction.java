@@ -6,6 +6,9 @@ import com.xlxyvergil.xlvlib.weapon.api.WeaponKind;
 import com.xlxyvergil.xlvlib.weapon.api.WeaponRestriction;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /** Fail-closed interpretation of the built-in weapon type IDs in a weapon definition. */
@@ -35,7 +38,40 @@ public final class WeaponTypeRestriction {
     public static WeaponRestriction restriction(RivenTypeDefinition spec) {
         if (spec == null) return kind -> false;
         if (spec.unrestricted()) return WeaponRestriction.any();
-        // Item and tag rules need the actual stack; canInstallOn performs the definitive check.
+        List<ResourceLocation> kinds = spec.weaponKinds();
+        if (kinds == null || kinds.isEmpty()) return kind -> false;
+        boolean allBuiltin = true;
+        boolean hasAny = false;
+        boolean hasGun = false;
+        boolean hasMelee = false;
+        boolean hasBow = false;
+        List<String> gunTypes = new ArrayList<>();
+        for (ResourceLocation id : kinds) {
+            if (id == null || !id.getNamespace().equals("xlvlib") || !BUILTINS.contains(id.getPath())) {
+                allBuiltin = false;
+                continue;
+            }
+            String path = id.getPath();
+            if (path.equals("any")) hasAny = true;
+            else if (path.equals("gun")) hasGun = true;
+            else if (path.equals("melee")) hasMelee = true;
+            else if (path.equals("bow")) hasBow = true;
+            else if (GUN_TYPES.contains(path)) gunTypes.add(path);
+            else allBuiltin = false;
+        }
+        // 数据驱动的自定义武器类型需要实际物品栈才能判定，保留宽松画像，由安装校验最终判定。
+        if (!allBuiltin) return kind -> kind != null;
+        if (hasAny) return WeaponRestriction.any();
+        if (hasGun && !hasMelee && !hasBow && gunTypes.isEmpty()) return WeaponRestriction.gunOnly();
+        if (!hasGun && !hasMelee && !hasBow && !gunTypes.isEmpty() && gunTypes.size() == kinds.size()) {
+            return WeaponRestriction.gunTypes(new LinkedHashSet<>(gunTypes));
+        }
+        if (hasMelee && !hasGun && !hasBow && gunTypes.isEmpty() && kinds.size() == 1) {
+            return WeaponRestriction.meleeOnly();
+        }
+        if (hasBow && !hasGun && !hasMelee && gunTypes.isEmpty() && kinds.size() == 1) {
+            return WeaponRestriction.bowOnly();
+        }
         return kind -> kind != null;
     }
 

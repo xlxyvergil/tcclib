@@ -235,6 +235,7 @@
   "tooltip.minecraft.rarity.uncommon": "§7稀有度：§b罕见",
   "tooltip.xlvlib.bound": "使用后，需要拥有崩坏结晶，才可卸下。",
   "tooltip.xlvlib.invalid_variant": "数据缺失，此物品无效",
+  "tooltip.xlvlib.card_data_invalid": "属性数据无效；此卡牌的属性加成已停用。",
   "tooltip.xlvlib.modifier.plus": "+%s %s",
   "tooltip.xlvlib.modifier.take": "-%s %s",
   "tooltip.xlvlib.rarity.rift": "§7稀有度：§d裂罅",
