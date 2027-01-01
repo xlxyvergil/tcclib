@@ -6,9 +6,12 @@ import com.xlxyvergil.xlvlib.weapon.WeaponMods;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -24,6 +27,13 @@ public final class SetEffects {
     public record Result(Set<ResourceLocation> members, int total) {
         public Result { members = Set.copyOf(members); }
         public int count() { return members.size(); }
+    }
+    /**
+     * One resolved set that uses a given source slot. {@code total} is the resolved member count and
+     * {@code translationKey} is the set JSON {@code translationKey} field, or a
+     * {@code gui.<namespace>.set.<path>} fallback when the JSON does not declare one.
+     */
+    public record SetInfo(ResourceLocation id, String translationKey, int total) {
     }
     private static final Result ABSENT = new Result(Set.of(), 0);
     private static final Map<String, SlotProvider> PROVIDERS = new LinkedHashMap<>();
@@ -110,6 +120,34 @@ public final class SetEffects {
                 return Set.of();
             }
         }));
+    }
+
+    /**
+     * All currently resolved sets that contain at least one member allowed in {@code slot}.
+     * Listed in id order; used by content mods that present "sets touching this slot" in their UI.
+     */
+    public static List<SetInfo> setsUsing(ResourceLocation slot) {
+        if (slot == null) return List.of();
+        List<SetInfo> result = new ArrayList<>();
+        for (Map.Entry<ResourceLocation, SetDefinition> entry : definitions.entrySet()) {
+            SetDefinition definition = entry.getValue();
+            boolean uses = false;
+            for (SetDefinition.Member member : definition.members()) {
+                if (member.slots().contains(slot)) {
+                    uses = true;
+                    break;
+                }
+            }
+            if (!uses) continue;
+            String key = definition.translationKey();
+            if (key == null || key.isBlank()) {
+                ResourceLocation id = entry.getKey();
+                key = "gui." + id.getNamespace() + ".set." + id.getPath();
+            }
+            result.add(new SetInfo(entry.getKey(), key, definition.memberCount()));
+        }
+        result.sort(Comparator.comparing(SetInfo::id));
+        return List.copyOf(result);
     }
 
     /** Built-in provider for cards installed on the player's held items. */

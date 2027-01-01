@@ -25,49 +25,64 @@ public final class SetDefinition {
     }
 
     private final Map<ResourceLocation, Member> members;
+    private final String translationKey;
 
-    private SetDefinition(Map<ResourceLocation, Member> members) {
+    private SetDefinition(Map<ResourceLocation, Member> members, String translationKey) {
         this.members = Map.copyOf(members);
+        this.translationKey = translationKey;
     }
 
     // Stream rather than constructing a JsonObject: duplicate object keys must not disappear.
     public static SetDefinition parse(Reader reader) throws IOException {
         JsonReader in = new JsonReader(reader);
         in.beginObject();
-        if (!in.hasNext() || !"members".equals(in.nextName())) throw new IOException("Expected members");
-        in.beginArray();
         Map<ResourceLocation, Member> members = new HashMap<>();
+        boolean sawMembers = false;
+        String translationKey = null;
         while (in.hasNext()) {
-            in.beginObject();
-            ResourceLocation card = null;
-            String modId = null;
-            Set<ResourceLocation> slots = null;
-            while (in.hasNext()) {
-                String key = in.nextName();
-                if (key.equals("card") && card == null) card = id(in);
-                else if (key.equals("mod") && modId == null) modId = modId(in);
-                else if (key.equals("slots") && slots == null) {
-                    slots = new HashSet<>();
-                    in.beginArray();
+            String field = in.nextName();
+            if (field.equals("members") && !sawMembers) {
+                sawMembers = true;
+                in.beginArray();
+                while (in.hasNext()) {
+                    in.beginObject();
+                    ResourceLocation card = null;
+                    String modId = null;
+                    Set<ResourceLocation> slots = null;
                     while (in.hasNext()) {
-                        ResourceLocation slot = id(in);
-                        if (!slots.add(slot)) throw new IOException("Duplicate slot " + slot);
+                        String key = in.nextName();
+                        if (key.equals("card") && card == null) card = id(in);
+                        else if (key.equals("mod") && modId == null) modId = modId(in);
+                        else if (key.equals("slots") && slots == null) {
+                            slots = new HashSet<>();
+                            in.beginArray();
+                            while (in.hasNext()) {
+                                ResourceLocation slot = id(in);
+                                if (!slots.add(slot)) throw new IOException("Duplicate slot " + slot);
+                            }
+                            in.endArray();
+                            if (slots.isEmpty()) throw new IOException("Empty slots at " + in.getPath());
+                        } else throw new IOException("Unexpected or duplicate field " + in.getPath());
                     }
-                    in.endArray();
-                    if (slots.isEmpty()) throw new IOException("Empty slots at " + in.getPath());
-                } else throw new IOException("Unexpected or duplicate field " + in.getPath());
+                    if (card == null || modId == null || slots == null) throw new IOException("Missing card, mod or slots at " + in.getPath());
+                    if (!card.getNamespace().equals(modId)) throw new IOException("Mod " + modId + " does not own card " + card);
+                    if (members.putIfAbsent(card, new Member(card, modId, slots)) != null) throw new IOException("Duplicate card " + card);
+                    in.endObject();
+                }
+                in.endArray();
+                if (members.isEmpty()) throw new IOException("Empty members");
+            } else if (field.equals("translationKey") && translationKey == null) {
+                if (in.peek() != JsonToken.STRING) throw new IOException("Expected translationKey string at " + in.getPath());
+                translationKey = in.nextString();
+                if (translationKey.isBlank()) throw new IOException("Empty translationKey at " + in.getPath());
+            } else {
+                throw new IOException("Unexpected or duplicate field " + in.getPath());
             }
-            if (card == null || modId == null || slots == null) throw new IOException("Missing card, mod or slots at " + in.getPath());
-            if (!card.getNamespace().equals(modId)) throw new IOException("Mod " + modId + " does not own card " + card);
-            if (members.putIfAbsent(card, new Member(card, modId, slots)) != null) throw new IOException("Duplicate card " + card);
-            in.endObject();
         }
-        in.endArray();
-        if (members.isEmpty()) throw new IOException("Empty members");
-        if (in.hasNext()) throw new IOException("Unexpected or duplicate field " + in.nextName());
+        if (!sawMembers) throw new IOException("Expected members");
         in.endObject();
         if (in.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing data");
-        return new SetDefinition(members);
+        return new SetDefinition(members, translationKey);
     }
 
     private static String modId(JsonReader in) throws IOException {
@@ -104,12 +119,22 @@ public final class SetDefinition {
             }
             if (!activeSlots.isEmpty()) active.put(member.card(), new Member(member.card(), member.modId(), activeSlots));
         }
-        return new SetDefinition(active);
+        return new SetDefinition(active, this.translationKey);
     }
 
     /** Number of members available in this resolved definition. */
     public int memberCount() {
         return members.size();
+    }
+
+    /** Resolved members of this definition (card id -> allowed source slots). */
+    public Collection<Member> members() {
+        return members.values();
+    }
+
+    /** Optional display name translation key declared in the set JSON; may be {@code null}. */
+    public String translationKey() {
+        return translationKey;
     }
 
     public SetEffects.Result count(Function<ResourceLocation, Set<ResourceLocation>> source) {
