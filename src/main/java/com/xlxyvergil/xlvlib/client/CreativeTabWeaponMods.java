@@ -4,8 +4,10 @@ import com.mojang.logging.LogUtils;
 import com.xlxyvergil.xlvlib.registry.LibRarities;
 import com.xlxyvergil.xlvlib.riven.RivenItem;
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantDefinition;
+import com.xlxyvergil.xlvlib.variant.plain.ItemVariantNbt;
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantStacks;
 import com.xlxyvergil.xlvlib.weapon.api.WeaponModItem;
+import com.xlxyvergil.xlvlib.util.ItemNbtHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
@@ -23,10 +25,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 创造模式标签页的武器改装卡固定排序规则（全库共用）：
- * 跳过裂罅宿主后，枚举每个 {@link WeaponModItem} 的全部变体，固定排序规则：
+ * 创造页条目的统一固定排序规则（卡牌与普通道具一致）：
  * 宿主物品注册顺序（数字注册 ID）→ 稀有度 {@link LibRarities#order(ResourceLocation)}
  * （common → uncommon → rare → epic → rift_legacy → rift → 未知）→ 限定分组（{@code weapon_types}
- * 规范化后相同者相邻）→ 变体 id 字典序。全部规则由 Lib 决定，内容模组不传排序参数。
+ * 规范化后相同者相邻）→ 变体 id 字典序 → NBT 字符串字典序。
+ * 全部规则由 Lib 决定，内容模组不传排序参数。
  */
 public final class CreativeTabWeaponMods {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -82,6 +85,29 @@ public final class CreativeTabWeaponMods {
         return List.copyOf(entries);
     }
 
+    /**
+     * 按统一固定规则排序任意创造页条目（变体卡牌与普通道具可一起传入）。
+     * 同一物品注册 id 内再按稀有度、限定、变体 id、NBT 排序。
+     */
+    public static List<ItemStack> sortedStacks(java.util.Collection<ItemStack> stacks) {
+        List<ItemStack> list = new ArrayList<>();
+        if (stacks == null) {
+            return List.of();
+        }
+        for (ItemStack stack : stacks) {
+            if (stack != null && !stack.isEmpty()) {
+                list.add(stack);
+            }
+        }
+        list.sort(Comparator
+                .comparingInt(CreativeTabWeaponMods::hostRegistrationOrder)
+                .thenComparingInt(LibRarities::orderOf)
+                .thenComparing(CreativeTabWeaponMods::stackRestrictionKey)
+                .thenComparing(CreativeTabWeaponMods::stackVariantId)
+                .thenComparing(CreativeTabWeaponMods::stackNbtKey));
+        return List.copyOf(list);
+    }
+
     /** 将全部武器改装卡按固定稀有度顺序追加到创造页输出。 */
     public static void addSorted(CreativeModeTab.Output output, Item[] hosts) {
         addSorted(output, null, hosts);
@@ -115,6 +141,24 @@ public final class CreativeTabWeaponMods {
     private static int hostRegistrationOrder(ItemStack stack) {
         int id = BuiltInRegistries.ITEM.getId(stack.getItem());
         return id < 0 ? Integer.MAX_VALUE : id;
+    }
+
+    private static String stackVariantId(ItemStack stack) {
+        ResourceLocation id = ItemVariantNbt.readVariantId(stack);
+        return id == null ? "" : id.toString();
+    }
+
+    private static String stackRestrictionKey(ItemStack stack) {
+        ResourceLocation id = ItemVariantNbt.readVariantId(stack);
+        if (id == null) {
+            return "";
+        }
+        return restrictionKey(com.xlxyvergil.xlvlib.weapon.WeaponModDefinitions.source().rawJson(id));
+    }
+
+    private static String stackNbtKey(ItemStack stack) {
+        net.minecraft.nbt.CompoundTag tag = ItemNbtHelper.getTag(stack);
+        return tag == null ? "" : tag.toString();
     }
 
     /**
