@@ -10,14 +10,20 @@ public final class HealthWriteScope {
     private HealthWriteScope() { }
 
     public static void markedWrite(LivingEntity self, float value, Operation<Void> original) {
-        if (!CombatRegistry.hasRules()) { original.call(self, value); return; }
         HealthWriteScope.run(self, Mth.clamp(value, 0.0F, self.getMaxHealth()), () -> original.call(self, value));
     }
     public static void normalWrite(LivingEntity self, float value, Operation<Void> original) {
-        if (!CombatRegistry.hasRules()) { original.call(self, value); return; }
         float before = self.getHealth();
+        if (value < before && com.xlxyvergil.xlvlib.shield.ShieldEngine.INSTANCE.blocksHealthDamage(self)) return;
         markedWrite(self, value, original);
         if (!self.level().isClientSide && before <= self.getMaxHealth() && self.getHealth() < before) CombatRegistry.startCooldown(self);
+    }
+
+    /** Marks an administrative health change, not direct damage. */
+    public static void setHealthManaged(LivingEntity entity, float value) {
+        if (!Float.isFinite(value)) throw new IllegalArgumentException("Non-finite health");
+        float clamped = Mth.clamp(value, 0.0F, entity.getMaxHealth());
+        run(entity, clamped, () -> entity.setHealth(clamped));
     }
 
     public static void run(Object entity, float expected, Runnable write) {

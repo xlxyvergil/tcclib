@@ -16,6 +16,15 @@ description="${mod_description}"
 # 缺这一行 FML 不会读取 enumextensions.json，Rarity 扩展项根本不存在（proxy.getValue() 恒为 null）。
 enumExtensions="META-INF/enumextensions.json"
 
+# NeoForge 21.1 只读取 neoforge.mods.toml 里的 [[mixins]] 来加载 mixin 配置；
+# 仅写 MANIFEST 的 MixinConfigs 在 1.21.1 上不会被识别（mixin 静默不生效）。
+[[mixins]]
+config="META-INF/xlvlib.mixins.json"
+
+[[mixins]]
+config="META-INF/xlvlib.tacz.mixins.json"
+requiredMods=["tacz"]
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"

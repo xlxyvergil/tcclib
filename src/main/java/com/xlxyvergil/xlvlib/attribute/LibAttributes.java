@@ -42,6 +42,17 @@ public final class LibAttributes {
     public static final DeferredHolder<Attribute, Attribute> COMBO_DURATION = ATTRIBUTES.register("combo_duration",
             () -> new RangedAttribute("attribute.name.xlvlib.combo_duration", 2.0D, 0.0D, Double.MAX_VALUE).setSyncable(true));
 
+    public static final DeferredHolder<Attribute, Attribute> SHIELD_CAPACITY = ATTRIBUTES.register("shield_capacity",
+            () -> new RangedAttribute("attribute.name.xlvlib.shield_capacity", 0.0D, 0.0D, 1_000_000.0D).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> SHIELD_REGEN_MULTIPLIER = ATTRIBUTES.register("shield_regen_multiplier",
+            () -> new RangedAttribute("attribute.name.xlvlib.shield_regen_multiplier", 1.0D, 0.0D, 10_000.0D).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> SHIELD_REGEN_DELAY = ATTRIBUTES.register("shield_regen_delay",
+            () -> new RangedAttribute("attribute.name.xlvlib.shield_regen_delay", 1.0D, 0.0D, 86_400.0D).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> SHIELD_BREAK_EXTRA_DELAY = ATTRIBUTES.register("shield_break_extra_delay",
+            () -> new RangedAttribute("attribute.name.xlvlib.shield_break_extra_delay", 3.0D, 0.0D, 86_400.0D).setSyncable(true));
+    public static final DeferredHolder<Attribute, Attribute> SHIELD_DAMAGE_REDUCTION = ATTRIBUTES.register("shield_damage_reduction",
+            () -> new RangedAttribute("attribute.name.xlvlib.shield_damage_reduction", 0.0D, 0.0D, 1.0D).setSyncable(true));
+
     private LibAttributes() {}
 
     /** 由主类在构造器里调用，把 DeferredRegister 挂到 mod 事件总线。 */
@@ -69,6 +80,11 @@ public final class LibAttributes {
             event.add(type, BOW_PROJECTILE_SPEED);
             event.add(type, BOW_PIERCE);
             event.add(type, BOW_HEADSHOT_DAMAGE);
+            event.add(type, SHIELD_CAPACITY);
+            event.add(type, SHIELD_REGEN_MULTIPLIER);
+            event.add(type, SHIELD_REGEN_DELAY);
+            event.add(type, SHIELD_BREAK_EXTRA_DELAY);
+            event.add(type, SHIELD_DAMAGE_REDUCTION);
         });
     }
 }

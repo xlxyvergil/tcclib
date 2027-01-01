@@ -67,11 +67,13 @@ public final class CombatMixins {
         @ModifyVariable(method = "set(Lnet/minecraft/network/syncher/EntityDataAccessor;Ljava/lang/Object;Z)V", at = @At("HEAD"), argsOnly = true, index = 2)
         private Object xlvlib$health(Object value, @Local(argsOnly = true) EntityDataAccessor<?> key) {
             if (!(entity instanceof LivingEntity living) || key != HealthId.xlvlib$healthId() || !(value instanceof Float next)) return value;
-            if (!CombatRegistry.hasRules() || HealthWriteScope.consume(living, next)) return value;
+            if (HealthWriteScope.consume(living, next)) return value;
             if (!living.isAddedToLevel() || living.isRemoved() || living.isDeadOrDying() || living.level().isClientSide
                     || living.getServer() == null || !living.getServer().isSameThread()) return value;
             float current = living.getHealth(), max = living.getMaxHealth();
             if (!Float.isFinite(current) || !Float.isFinite(next) || !Float.isFinite(max) || current > max || next >= current) return value;
+            if (com.xlxyvergil.xlvlib.shield.ShieldEngine.INSTANCE.blocksHealthDamage(living)) return current;
+            if (!CombatRegistry.hasRules()) return value;
             return CombatRegistry.directHealth(living, current, next);
         }
     }

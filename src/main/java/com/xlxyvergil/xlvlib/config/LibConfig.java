@@ -102,6 +102,7 @@ public final class LibConfig {
                 "gunsmithlib:bullet_damage",
         // 默认排除的属性注册名（按实际命名空间登记）
                 "xlvergilbaubles:imaginary_damage_resistance",
+                "xlvlib:shield_regen_delay", "xlvlib:shield_break_extra_delay",
                 "minecraft:generic.movement_speed", "minecraft:bounciness", "minecraft:burning_time", "minecraft:gravity",
                 // 1.20.5 起原版有了体型属性：全属性不该把玩家撑大，碰撞箱和视高都会跟着变
                 "minecraft:generic.scale", "minecraft:generic.step_height",

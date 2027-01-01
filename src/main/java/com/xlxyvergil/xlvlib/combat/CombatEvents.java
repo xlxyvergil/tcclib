@@ -12,10 +12,8 @@ public final class CombatEvents {
     public static void onHurt(LivingIncomingDamageEvent event) {
         if (!CombatRegistry.hasRules()) return;
         LivingEntity target = event.getEntity();
-        if (!target.level().isClientSide && !target.isDeadOrDying() && event.getAmount() > 0.0F) {
-            float amount = CombatRegistry.normal(target, event.getSource(), event.getAmount());
-            event.setAmount(CombatRegistry.cooldown(target, amount));
-        }
+        if (!target.level().isClientSide && !target.isDeadOrDying() && event.getAmount() > 0.0F)
+            event.setAmount(CombatRegistry.normal(target, event.getSource(), event.getAmount()));
     }
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) { CombatRegistry.clearCooldowns(); }

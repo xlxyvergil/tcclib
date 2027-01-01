@@ -28,7 +28,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class LibNet {
 
     /** 协议版本；包结构一变就升，两端不一致时在登录阶段直接被拒绝。 */
-    public static final String PROTOCOL_VERSION = "13";
+    public static final String PROTOCOL_VERSION = "14";
 
     private LibNet() {
     }
@@ -51,6 +51,8 @@ public final class LibNet {
             HeadshotRuleSyncS2CPacket.STREAM_CODEC,
             HeadshotRuleSyncS2CPacket::handle);
         // 0.3.0：工作台商店载荷（原 XLCC WorkbenchNet 下沉）
+        registrar.playToClient(com.xlxyvergil.xlvlib.shield.ShieldPacket.TYPE,
+            com.xlxyvergil.xlvlib.shield.ShieldPacket.CODEC, com.xlxyvergil.xlvlib.shield.ShieldPacket::handle);
         WorkbenchNet.register(registrar);
         Xlvlib.LOGGER.debug("xlvlib: 网络包已注册，协议版本 {}", PROTOCOL_VERSION);
     }
