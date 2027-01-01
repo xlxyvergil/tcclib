@@ -4,7 +4,6 @@ import com.mojang.logging.LogUtils;
 import com.xlxyvergil.xlvlib.registry.LibRarities;
 import com.xlxyvergil.xlvlib.riven.RivenItem;
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantDefinition;
-import com.xlxyvergil.xlvlib.variant.plain.ItemVariantNbt;
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantStacks;
 import com.xlxyvergil.xlvlib.weapon.api.WeaponModItem;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -90,11 +89,11 @@ public final class CreativeTabWeaponMods {
     }
 
     /**
-     * 按同一固定规则排序任意物品栈列表（卡牌与普通道具可混排）：
-     * 稀有度 {@link LibRarities#orderOf} → 变体 id（无变体时用物品注册 id）→ NBT 字符串字典序。
+     * 按固定规则排序普通道具栈（不处理卡牌，卡牌走 {@link #sortedVariants}）：
+     * 稀有度 {@link LibRarities#orderOf} → 物品注册 id → NBT 字符串字典序。
      * 内容模组只提供要展示的栈，不自行编写排序。
      */
-    public static List<ItemStack> sortedStacks(java.util.Collection<ItemStack> stacks) {
+    public static List<ItemStack> sortedItems(java.util.Collection<ItemStack> stacks) {
         List<ItemStack> list = new ArrayList<>();
         if (stacks == null) {
             return List.of();
@@ -106,16 +105,12 @@ public final class CreativeTabWeaponMods {
         }
         list.sort(Comparator
                 .comparingInt(LibRarities::orderOf)
-                .thenComparing(CreativeTabWeaponMods::sortKey)
+                .thenComparing(CreativeTabWeaponMods::itemIdKey)
                 .thenComparing(CreativeTabWeaponMods::nbtKey));
         return List.copyOf(list);
     }
 
-    private static String sortKey(ItemStack stack) {
-        ResourceLocation variant = ItemVariantNbt.readVariantId(stack);
-        if (variant != null) {
-            return variant.toString();
-        }
+    private static String itemIdKey(ItemStack stack) {
         ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
         return id == null ? "" : id.toString();
     }
