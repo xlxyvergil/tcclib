@@ -15,16 +15,18 @@ import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 创造模式标签页的武器改装卡固定排序规则（全库共用）：
- * 跳过裂罅宿主后，枚举每个 {@link WeaponModItem} 的全部变体：
- * 先按宿主物品顺序（调用方给出的 hostOrder 注册/槽位顺序）分组，
- * 同一宿主内再按 {@link LibRarities#order(ResourceLocation)} 稀有度
- * （common → uncommon → rare → epic → rift_legacy → rift → 未知）与变体 id 字典序输出。
+ * 跳过裂罅宿主后，枚举每个 {@link WeaponModItem} 的全部变体，固定排序规则：
+ * 宿主物品注册顺序（数字注册 ID）→ 稀有度 {@link LibRarities#order(ResourceLocation)}
+ * （common → uncommon → rare → epic → rift_legacy → rift → 未知）→ 限定分组（{@code weapon_types}
+ * 规范化后相同者相邻）→ 变体 id 字典序。全部规则由 Lib 决定，内容模组不传排序参数。
  */
 public final class CreativeTabWeaponMods {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -42,14 +44,18 @@ public final class CreativeTabWeaponMods {
     /** 仅包含定义路径以指定前缀开头的卡牌（如 {@code xlcc/}）；null 表示不筛选。 */
     public static List<CardEntry> sortedCards(@javax.annotation.Nullable String pathPrefix, Item[] hosts) {
         List<CardEntry> entries = new ArrayList<>();
+        Map<String, String> restrictionKeys = new HashMap<>();
         if (hosts == null) return List.of();
         for (ItemVariantDefinition def : com.xlxyvergil.xlvlib.weapon.WeaponModDefinitions.source().variants().values()) {
             if (pathPrefix != null && !def.id().getPath().startsWith(pathPrefix)) continue;
             ItemStack stack = com.xlxyvergil.xlvlib.weapon.api.WeaponModHosts.create(def.id());
             if (stack.isEmpty() || !java.util.Arrays.asList(hosts).contains(stack.getItem())) continue;
-            entries.add(new CardEntry(LibRarities.order(def.rarityId()), def.id().toString(), stack));
+            String variantId = def.id().toString();
+            entries.add(new CardEntry(LibRarities.order(def.rarityId()), variantId, stack));
+            restrictionKeys.put(variantId, restrictionKey(
+                    com.xlxyvergil.xlvlib.weapon.WeaponModDefinitions.source().rawJson(def.id())));
         }
-        entries.sort(entryOrder(hosts));
+        entries.sort(entryOrder(restrictionKeys));
         return List.copyOf(entries);
     }
 
@@ -61,28 +67,18 @@ public final class CreativeTabWeaponMods {
             com.xlxyvergil.xlvlib.variant.plain.ItemVariantDatapackSource source,
             @javax.annotation.Nullable java.util.function.Predicate<ItemVariantDefinition> filter,
             java.util.function.Function<ResourceLocation, ItemStack> factory) {
-        return sortedVariants(source, filter, factory, null);
-    }
-
-    /**
-     * 同 {@link #sortedVariants(ItemVariantDatapackSource, java.util.function.Predicate, java.util.function.Function)}，
-     * 但按 {@code hostOrder} 给出的宿主物品顺序分组，组内再按稀有度与变体 id 排序；
-     * {@code hostOrder} 为 {@code null} 时退回全局稀有度排序。
-     */
-    public static List<CardEntry> sortedVariants(
-            com.xlxyvergil.xlvlib.variant.plain.ItemVariantDatapackSource source,
-            @javax.annotation.Nullable java.util.function.Predicate<ItemVariantDefinition> filter,
-            java.util.function.Function<ResourceLocation, ItemStack> factory,
-            @javax.annotation.Nullable Item[] hostOrder) {
         List<CardEntry> entries = new ArrayList<>();
+        Map<String, String> restrictionKeys = new HashMap<>();
         if (source == null || factory == null) return List.of();
         for (ItemVariantDefinition def : source.variants().values()) {
             if (filter != null && !filter.test(def)) continue;
             ItemStack stack = factory.apply(def.id());
             if (stack == null || stack.isEmpty()) continue;
-            entries.add(new CardEntry(LibRarities.order(def.rarityId()), def.id().toString(), stack));
+            String variantId = def.id().toString();
+            entries.add(new CardEntry(LibRarities.order(def.rarityId()), variantId, stack));
+            restrictionKeys.put(variantId, restrictionKey(source.rawJson(def.id())));
         }
-        entries.sort(entryOrder(hostOrder));
+        entries.sort(entryOrder(restrictionKeys));
         return List.copyOf(entries);
     }
 
@@ -108,28 +104,41 @@ public final class CreativeTabWeaponMods {
         }
     }
 
-    private static Comparator<CardEntry> entryOrder(@javax.annotation.Nullable Item[] hostOrder) {
-        if (hostOrder == null) {
-            return Comparator.comparingInt(CardEntry::rarityOrder).thenComparing(CardEntry::variantId);
-        }
+    private static Comparator<CardEntry> entryOrder(Map<String, String> restrictionKeys) {
         return Comparator
-                .comparingInt((CardEntry entry) -> hostIndex(entry.stack(), hostOrder))
-                .thenComparing(entry -> hostKey(entry.stack()))
+                .comparingInt((CardEntry entry) -> hostRegistrationOrder(entry.stack()))
                 .thenComparingInt(CardEntry::rarityOrder)
+                .thenComparing(entry -> restrictionKeys.getOrDefault(entry.variantId(), ""))
                 .thenComparing(CardEntry::variantId);
     }
 
-    private static int hostIndex(ItemStack stack, Item[] hostOrder) {
-        for (int i = 0; i < hostOrder.length; i++) {
-            if (hostOrder[i] != null && hostOrder[i] == stack.getItem()) {
-                return i;
-            }
-        }
-        return Integer.MAX_VALUE;
+    private static int hostRegistrationOrder(ItemStack stack) {
+        int id = BuiltInRegistries.ITEM.getId(stack.getItem());
+        return id < 0 ? Integer.MAX_VALUE : id;
     }
 
-    private static String hostKey(ItemStack stack) {
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        return id == null ? "" : id.toString();
+    /**
+     * 限定分组键：把 {@code weapon_types} 的 kinds 与 fire_modes 规范化（排序后拼接）。
+     * 未设限返回空串（排在最前），无法解析返回兜底键（排最后），相同限定必然相邻。
+     */
+    private static String restrictionKey(@javax.annotation.Nullable com.google.gson.JsonObject raw) {
+        var spec = com.xlxyvergil.xlvlib.weapon.WeaponTypeRestriction.parse(raw);
+        if (spec == null) {
+            return "~invalid";
+        }
+        if (spec.unrestricted()) {
+            return "";
+        }
+        StringBuilder key = new StringBuilder();
+        spec.weaponKinds().stream()
+                .filter(java.util.Objects::nonNull)
+                .map(ResourceLocation::toString)
+                .sorted()
+                .forEach(kind -> key.append(kind).append(','));
+        if (!spec.fireModes().isEmpty()) {
+            key.append('|');
+            spec.fireModes().stream().sorted().forEach(mode -> key.append(mode).append(','));
+        }
+        return key.toString();
     }
 }
