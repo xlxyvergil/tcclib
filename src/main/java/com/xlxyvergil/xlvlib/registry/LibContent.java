@@ -88,10 +88,10 @@ public final class LibContent {
                     .noOcclusion()));
 
     public static final DeferredHolder<Item, Item> TESHIN_WORKBENCH_ITEM = ITEMS.register("teshin_workbench",
-            () -> new LibBlockItem(TESHIN_WORKBENCH.get(), new Item.Properties().rarity(Rarity.UNCOMMON)));
+            () -> new LibBlockItem(TESHIN_WORKBENCH.get(), new Item.Properties().rarity(Rarity.RARE)));
 
     public static final DeferredHolder<Item, Item> RIVEN_WORKBENCH_ITEM = ITEMS.register("riven_workbench",
-            () -> new LibBlockItem(RIVEN_WORKBENCH.get(), new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+            () -> new LibBlockItem(RIVEN_WORKBENCH.get(), new Item.Properties().stacksTo(1).rarity(LibRarities.RIFT)));
 
     // ---------------- 物品 ----------------
 
