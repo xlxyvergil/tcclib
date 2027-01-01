@@ -5,6 +5,7 @@ import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.client.modding.PolarityTooltipComponent;
 import com.xlxyvergil.xlvlib.modding.ModCardItem;
 import com.xlxyvergil.xlvlib.modding.ModdingCapacity;
+import com.xlxyvergil.xlvlib.modding.LibTooltipItem;
 import com.xlxyvergil.xlvlib.modding.ModdingMetadata;
 import com.xlxyvergil.xlvlib.modding.ModdingMetadataResolver;
 import com.xlxyvergil.xlvlib.modding.ModdingPolarity;
@@ -96,7 +97,7 @@ public final class ModdingItemTooltipHandler {
     public static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
         if (com.xlxyvergil.xlvlib.riven.RivenDisplaySnapshot.isDisplay(stack)) return;
-        if (!ModCardItem.isCard(stack)) {
+        if (!isTooltipItem(stack)) {
             return;
         }
         List<Component> tooltip = event.getToolTip();
@@ -173,6 +174,11 @@ public final class ModdingItemTooltipHandler {
     }
 
     // ------------------------------------------------------------------ 内部
+
+    /** 改装件卡牌与实现 {@link LibTooltipItem} 的普通道具均走 Lib 统一 tooltip 行。 */
+    private static boolean isTooltipItem(ItemStack stack) {
+        return ModCardItem.isCard(stack) || stack.getItem() instanceof LibTooltipItem;
+    }
 
     /**
      * 等级行之后追加 XLCC 改装元数据行（顺序：极性 → 基础容量消耗；或单行红色诊断）。

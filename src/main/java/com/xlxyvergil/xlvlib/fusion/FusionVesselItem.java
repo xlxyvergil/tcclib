@@ -1,5 +1,6 @@
 package com.xlxyvergil.xlvlib.fusion;
 
+import com.xlxyvergil.xlvlib.modding.LibTooltipItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -16,7 +17,7 @@ import java.util.List;
  * 保存一个内融核心数量（NBT {@code xlvlib_fusion_count}）。数值从泰辛工作台的「强化」页由工作台池灌入，
  * 在「出售」页卖掉容器时倒回池。容量由 {@link EngineSettings.Provider#fusionVesselCapacity()} 提供。
  */
-public class FusionVesselItem extends Item {
+public class FusionVesselItem extends Item implements LibTooltipItem {
 
     public static final String TAG_COUNT = "xlvlib_fusion_count";
 

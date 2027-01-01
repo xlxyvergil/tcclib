@@ -1,5 +1,6 @@
 package com.xlxyvergil.xlvlib.riftsilver;
 
+import com.xlxyvergil.xlvlib.modding.LibTooltipItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.stats.Stats;
@@ -10,7 +11,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-public final class RiftSilverItem extends Item {
+public final class RiftSilverItem extends Item implements LibTooltipItem {
     public RiftSilverItem(Properties properties) { super(properties.stacksTo(64)); }
 
     @Override

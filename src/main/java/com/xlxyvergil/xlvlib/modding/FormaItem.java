@@ -18,7 +18,7 @@ import java.util.List;
  *
  * <p>tooltip 功能说明取自 {@code item.xlvlib.forma.desc1..3} 语言键。</p>
  */
-public class FormaItem extends Item {
+public class FormaItem extends Item implements LibTooltipItem {
 
     public FormaItem(Properties properties) {
         super(properties);
