@@ -3,6 +3,8 @@ package com.xlxyvergil.xlvlib.registry;
 import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.fusion.FusionVesselItem;
 import com.xlxyvergil.xlvlib.modding.FormaItem;
+import com.xlxyvergil.xlvlib.modding.LibBlockItem;
+import com.xlxyvergil.xlvlib.modding.LibItem;
 import com.xlxyvergil.xlvlib.modding.OrokinCatalystItem;
 import com.xlxyvergil.xlvlib.riftsilver.RiftSilverItem;
 import com.xlxyvergil.xlvlib.riven.RivenItem;
@@ -25,6 +27,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
@@ -85,10 +88,10 @@ public final class LibContent {
                     .noOcclusion()));
 
     public static final DeferredHolder<Item, Item> TESHIN_WORKBENCH_ITEM = ITEMS.register("teshin_workbench",
-            () -> new BlockItem(TESHIN_WORKBENCH.get(), new Item.Properties()));
+            () -> new LibBlockItem(TESHIN_WORKBENCH.get(), new Item.Properties().rarity(Rarity.UNCOMMON)));
 
     public static final DeferredHolder<Item, Item> RIVEN_WORKBENCH_ITEM = ITEMS.register("riven_workbench",
-            () -> new BlockItem(RIVEN_WORKBENCH.get(), new Item.Properties().stacksTo(1)));
+            () -> new LibBlockItem(RIVEN_WORKBENCH.get(), new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
 
     // ---------------- 物品 ----------------
 
@@ -102,14 +105,14 @@ public final class LibContent {
 
     /** 融合容器（内融核心承载物）。 */
     public static final DeferredHolder<Item, Item> FUSION_VESSEL = ITEMS.register("fusion_vessel",
-            () -> new FusionVesselItem(new Item.Properties().stacksTo(64)));
+            () -> new FusionVesselItem(new Item.Properties().stacksTo(64).rarity(Rarity.RARE)));
 
     public static final DeferredHolder<Item, Item> RIFT_SILVER = ITEMS.register("rift_silver",
             () -> new RiftSilverItem(new Item.Properties().rarity(LibRarities.RIFT)));
 
     /** 未揭秘裂罅（库提供模型与基础物品）。 */
     public static final DeferredHolder<Item, Item> RIVEN_UNIDENTIFIED = ITEMS.register("riven_unidentified",
-            () -> new Item(new Item.Properties().stacksTo(64)));
+            () -> new LibItem(new Item.Properties().stacksTo(64).rarity(LibRarities.RIFT)));
 
     /** 基础父卡宿主（默认仅通用型 riven_general；扩展注册的 8 类型定制卡优先级更高）。 */
     public static final DeferredHolder<Item, Item> RIVEN = ITEMS.register("riven",
@@ -117,11 +120,11 @@ public final class LibContent {
 
     /** 奥罗金催化剂（xlvlib:orokin_catalyst）：可堆叠 64 的改装材料，用于永久催化装备（容量 30 → 60）。 */
     public static final DeferredHolder<Item, Item> OROKIN_CATALYST = ITEMS.register("orokin_catalyst",
-            () -> new OrokinCatalystItem(new Item.Properties().stacksTo(64)));
+            () -> new OrokinCatalystItem(new Item.Properties().stacksTo(64).rarity(Rarity.RARE)));
 
     /** Forma（xlvlib:forma）：可堆叠 64 的改装材料，用于把空改装槽设置为指定极性。 */
     public static final DeferredHolder<Item, Item> FORMA = ITEMS.register("forma",
-            () -> new FormaItem(new Item.Properties().stacksTo(64)));
+            () -> new FormaItem(new Item.Properties().stacksTo(64).rarity(Rarity.RARE)));
 
     // ---------------- 方块实体 ----------------
 

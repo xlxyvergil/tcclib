@@ -15,7 +15,7 @@ import java.util.List;
  *
  * <p>tooltip 功能说明取自 {@code item.xlvlib.orokin_catalyst.desc1..3} 语言键。</p>
  */
-public class OrokinCatalystItem extends Item {
+public class OrokinCatalystItem extends Item implements LibTooltipItem {
 
     public OrokinCatalystItem(Properties properties) {
         super(properties);

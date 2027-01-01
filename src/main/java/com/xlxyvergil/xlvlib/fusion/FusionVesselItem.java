@@ -1,6 +1,7 @@
 package com.xlxyvergil.xlvlib.fusion;
 
 import com.xlxyvergil.xlvlib.util.ItemNbtHelper;
+import com.xlxyvergil.xlvlib.modding.LibTooltipItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -17,7 +18,7 @@ import java.util.List;
  *
  * <p>1.21.1：自定义 NBT 收在 {@code minecraft:custom_data} 组件（统一经 {@link ItemNbtHelper} 读写）。</p>
  */
-public class FusionVesselItem extends Item {
+public class FusionVesselItem extends Item implements LibTooltipItem {
 
     public static final String TAG_COUNT = "xlvlib_fusion_count";
 
