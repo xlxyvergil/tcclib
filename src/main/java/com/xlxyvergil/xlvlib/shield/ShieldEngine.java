@@ -1,6 +1,7 @@
 package com.xlxyvergil.xlvlib.shield;
 
 import com.xlxyvergil.xlvlib.attribute.LibAttributes;
+import com.xlxyvergil.xlvlib.combat.CombatRegistry;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -11,7 +12,10 @@ import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.Holder;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 
 /** Server-thread shield state. Attributes are live values read when damage, tick or API access needs them. */
@@ -32,7 +36,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
         if (entity.level().isClientSide || entity.getServer() == null || !entity.getServer().isSameThread())
             throw new IllegalStateException("Shield access requires the server thread");
     }
-    private static double value(LivingEntity entity, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute) {
+    private static double value(LivingEntity entity, Holder<Attribute> attribute) {
         AttributeInstance instance = entity.getAttribute(attribute);
         return instance == null ? 0 : instance.getValue();
     }
@@ -85,7 +89,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
         return e.machine.gateActive(now(entity)) || e.state.current > 0.0;
     }
     /** Called from LivingIncomingDamageEvent after combat normal rules, before vanilla armor. */
-    public float normalHit(LivingEntity entity, net.minecraft.world.damagesource.DamageSource source, float amount) {
+    public float normalHit(LivingEntity entity, DamageSource source, float amount) {
         if (entity.level().isClientSide || entity.isDeadOrDying() || !Float.isFinite(amount) || amount <= 0.0F) return amount;
         check(entity);
         if (notifying) throw new IllegalStateException("Recursive shield damage");
@@ -101,7 +105,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
             notifyChange(entity, ShieldListener.Reason.HIT, before, view(entity, e, maximum));
             return 0.0F;
         }
-        if (com.xlxyvergil.xlvlib.combat.CombatRegistry.cooldown(entity, amount) <= 0.0F) return 0.0F;
+        if (CombatRegistry.cooldown(entity, amount) <= 0.0F) return 0.0F;
         if (e.state.current <= 0.0) return amount;
         ShieldSnapshot before = view(entity, e, maximum);
         ShieldMachine.HitResult result = e.machine.hit(time, amount, maximum, reduction(entity));

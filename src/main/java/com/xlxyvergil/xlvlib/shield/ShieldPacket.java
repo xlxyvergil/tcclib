@@ -1,6 +1,7 @@
 package com.xlxyvergil.xlvlib.shield;
 
 import com.xlxyvergil.xlvlib.Xlvlib;
+import com.xlxyvergil.xlvlib.client.shield.ShieldClientState;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -23,7 +24,7 @@ public record ShieldPacket(int entityId, String dimension, double current, doubl
     }
     private static final class ClientSink {
         static void accept(ShieldPacket p) {
-            com.xlxyvergil.xlvlib.client.shield.ShieldClientState.accept(p.entityId, p.dimension, p.current, p.maximum, p.depleted, p.gate);
+            ShieldClientState.accept(p.entityId, p.dimension, p.current, p.maximum, p.depleted, p.gate);
         }
     }
 }

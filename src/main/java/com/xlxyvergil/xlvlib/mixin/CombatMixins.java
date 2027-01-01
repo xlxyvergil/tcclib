@@ -7,6 +7,7 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalFloatRef;
 import com.xlxyvergil.xlvlib.combat.CombatRegistry;
 import com.xlxyvergil.xlvlib.combat.HealthWriteScope;
+import com.xlxyvergil.xlvlib.shield.ShieldEngine;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.network.syncher.SyncedDataHolder;
@@ -72,7 +73,7 @@ public final class CombatMixins {
                     || living.getServer() == null || !living.getServer().isSameThread()) return value;
             float current = living.getHealth(), max = living.getMaxHealth();
             if (!Float.isFinite(current) || !Float.isFinite(next) || !Float.isFinite(max) || current > max || next >= current) return value;
-            if (com.xlxyvergil.xlvlib.shield.ShieldEngine.INSTANCE.blocksHealthDamage(living)) return current;
+            if (ShieldEngine.INSTANCE.blocksHealthDamage(living)) return current;
             if (!CombatRegistry.hasRules()) return value;
             return CombatRegistry.directHealth(living, current, next);
         }

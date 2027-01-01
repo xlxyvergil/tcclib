@@ -1,6 +1,7 @@
 package com.xlxyvergil.xlvlib.net;
 
 import com.xlxyvergil.xlvlib.Xlvlib;
+import com.xlxyvergil.xlvlib.shield.ShieldPacket;
 import com.xlxyvergil.xlvlib.workbench.net.WorkbenchNet;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -51,8 +52,8 @@ public final class LibNet {
             HeadshotRuleSyncS2CPacket.STREAM_CODEC,
             HeadshotRuleSyncS2CPacket::handle);
         // 0.3.0：工作台商店载荷（原 XLCC WorkbenchNet 下沉）
-        registrar.playToClient(com.xlxyvergil.xlvlib.shield.ShieldPacket.TYPE,
-            com.xlxyvergil.xlvlib.shield.ShieldPacket.CODEC, com.xlxyvergil.xlvlib.shield.ShieldPacket::handle);
+        registrar.playToClient(ShieldPacket.TYPE,
+            ShieldPacket.CODEC, ShieldPacket::handle);
         WorkbenchNet.register(registrar);
         Xlvlib.LOGGER.debug("xlvlib: 网络包已注册，协议版本 {}", PROTOCOL_VERSION);
     }
