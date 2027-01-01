@@ -44,10 +44,10 @@ public final class WeaponModDefinitions {
 
     @Nullable
     public static ItemVariantDefinition get(@Nullable ResourceLocation id) {
-        return ItemVariantDatapackSource.get(id);
+        return source().find(id);
     }
 
     public static List<ItemVariantDefinition> bySeries(String series) {
-        return ItemVariantDatapackSource.bySeries(series);
+        return source().series(series);
     }
 }

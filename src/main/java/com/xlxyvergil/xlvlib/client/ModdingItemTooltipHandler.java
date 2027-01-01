@@ -95,6 +95,7 @@ public final class ModdingItemTooltipHandler {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
+        if (com.xlxyvergil.xlvlib.riven.RivenDisplaySnapshot.isDisplay(stack)) return;
         if (!ModCardItem.isCard(stack)) {
             return;
         }

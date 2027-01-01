@@ -54,6 +54,11 @@ public final class WeaponModSlotSync {
      * 一致时返回 true 且不做任何修改；不一致/空表/非法条目整包拒绝并返回 false，注册表保持不变。
      */
     public static boolean applySynced(@Nullable Map<ResourceLocation, String> rawById) {
+        return validateSynced(rawById);
+    }
+
+    /** Validation only: the frozen local registry is never modified. */
+    public static boolean validateSynced(@Nullable Map<ResourceLocation, String> rawById) {
         if (rawById == null || rawById.isEmpty()) {
             Xlvlib.LOGGER.error("xlvlib: 收到空的武器改装槽组同步快照，已整包拒绝并保留本地代码注册表");
             return false;

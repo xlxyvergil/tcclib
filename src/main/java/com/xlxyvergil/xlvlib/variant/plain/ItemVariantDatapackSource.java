@@ -86,11 +86,21 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
     @Nullable
     public static <T> T field(ResourceLocation id, Field<T> decoder) {
         if (id == null) return null;
+        VariantData found = null;
         for (ItemVariantDatapackSource source : SOURCES) {
             VariantData data = source.rawById.get(id);
-            if (data != null) return data.read(decoder);
+            if (data != null) {
+                if (found != null) return null;
+                found = data;
+            }
         }
-        return null;
+        return found == null ? null : found.read(decoder);
+    }
+
+    @Nullable
+    public <T> T fieldInSource(ResourceLocation id, Field<T> decoder) {
+        VariantData data = id == null ? null : this.rawById.get(id);
+        return data == null ? null : data.read(decoder);
     }
 
     /**
@@ -224,7 +234,9 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
                     Xlvlib.LOGGER.warn("通用物品变体[{}]定义 {} 不是 JSON 对象，已跳过", this.directory, id);
                     continue;
                 }
-                ItemVariantDefinition definition = ItemVariantDefinition.fromJson(id, element);
+                ItemVariantDefinition definition = "weapon_mods".equals(this.directory)
+                        ? com.xlxyvergil.xlvlib.weapon.api.WeaponModDefinitionParser.parse(id, element)
+                        : ItemVariantDefinition.fromJson(id, element);
                 if (definition == null) {
                     // fromJson 内部已记 warn
                     continue;
@@ -313,13 +325,15 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
         if (id == null) {
             return null;
         }
+        ItemVariantDefinition found = null;
         for (ItemVariantDatapackSource source : SOURCES) {
             ItemVariantDefinition definition = source.variantsById.get(id);
             if (definition != null) {
-                return definition;
+                if (found != null) return null;
+                found = definition;
             }
         }
-        return null;
+        return found;
     }
 
     /** 某系列的全部变体（跨源合并，TreeMap 去重按 id 排序；无此系列返回空列表）。 */
@@ -330,7 +344,7 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
         Map<ResourceLocation, ItemVariantDefinition> merged = new TreeMap<>();
         for (ItemVariantDatapackSource source : SOURCES) {
             for (ItemVariantDefinition definition : source.variantsBySeries.getOrDefault(series, List.of())) {
-                merged.put(definition.id(), definition);
+                if (get(definition.id()) != null) merged.put(definition.id(), definition);
             }
         }
         return List.copyOf(merged.values());
@@ -347,12 +361,15 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
         if (id == null) {
             return null;
         }
+        VariantData found = null;
         for (ItemVariantDatapackSource source : SOURCES) {
-            // Existing attribute/card caches key on this read-only object's identity.
             VariantData data = source.rawById.get(id);
-            if (data != null) return data.raw;
+            if (data != null) {
+                if (found != null) return null;
+                found = data;
+            }
         }
-        return null;
+        return found == null ? null : found.raw;
     }
 
     /** 清空所有新通用源（客户端切换远程服时调用）。 */

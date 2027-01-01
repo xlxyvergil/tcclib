@@ -640,7 +640,7 @@ public final class TeshinModSession {
                 continue;
             }
             ItemStack other = this.modsContainer.getItem(j);
-            if (!other.isEmpty() && other.getItem() == stack.getItem()) {
+            if (com.xlxyvergil.xlvlib.weapon.api.WeaponModHosts.conflicts(other, stack)) {
                 return false;
             }
         }

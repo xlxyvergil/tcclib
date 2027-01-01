@@ -61,6 +61,9 @@ public class FusionUpgradeUtil {
         if (stack == null || stack.isEmpty()) {
             return 0;
         }
+        if (stack.getItem() instanceof com.xlxyvergil.xlvlib.riven.RivenItem riven) {
+            return riven.profileOf(stack) == null ? 0 : 8;
+        }
         ItemVariantDefinition definition = ModCardItem.definitionOf(stack);
         return definition == null ? 0 : Math.max(0, definition.maxLevel());
     }

@@ -13,7 +13,6 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
@@ -24,41 +23,20 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 已揭示的裂罅改装件基类（XLVLib 通用引擎）：变体宿主 {@code riven_pistol … riven_general}。
  *
- * <p>类型只由物品的变体 id（{@code <ns>:riven_<type>}）表达，词条数据走 {@link RivenData}。
- * 武器类型准入与槽组由 {@code WeaponModRules} 注册的解析器提供（XLCC 注册了全部 riven_* 变体规则）；
- * 扩展模组可继承本类注册自己的宿主物品（{@code xlcc:riven} 即 XLCC 的宿主子类）。</p>
+ * <p>全生态只有 {@code xlvlib:riven} 一件已揭示宿主，类型来自 {@code xlvlib:riven_types/} 的完整类型 ID，
+ * 实例数据走 {@link RivenData}；槽组固定为普通槽，全局互斥。附属不得再注册子类或宿主。</p>
  */
 public class RivenItem extends WeaponModItem {
-
-    /** 8 个裂罅变体 id（path 部分）。 */
-    public static final String[] RIVEN_VARIANTS = {
-            "riven_pistol",
-            "riven_rifle",
-            "riven_shotgun",
-            "riven_sniper",
-            "riven_smg",
-            "riven_mg",
-            "riven_rpg",
-            "riven_general"
-    };
 
     private static final Set<String> WARNED_ATTRS = ConcurrentHashMap.newKeySet();
 
     public RivenItem(Item.Properties properties) {
-        super(properties, RIVEN_VARIANTS);
+        super(properties);
     }
 
     @Nullable
     public static RivenData dataOf(ItemStack stack) {
         return RivenData.from(stack);
-    }
-
-    /**
-     * 裂罅循环成功后的通用扩展钩子：此时新词条、循环次数和锁定掩码已写回 {@code stack}，
-     * 赤毒即将按成功事务扣除。仅有锁词条无法重抽等失败路径不会调用。
-     * 默认空实现；内容模组宿主可覆写以维护自己的卡牌实例状态（例如随机极性）。
-     */
-    protected void onRivenRerolled(ItemStack stack, RandomSource random) {
     }
 
     /** 按默认裂罅稀有度（RIFT）与上界构造属性。 */
@@ -69,6 +47,11 @@ public class RivenItem extends WeaponModItem {
     @Override
     protected void collectModifiers(ItemStack self, ItemVariantDefinition def, WeaponModProfile profile,
                                     ModifierContext ctx, ModifierSink sink) {
+        collectRivenModifiers(self, sink);
+    }
+
+    public void collectRivenModifiers(ItemStack self, ModifierSink sink) {
+        if (RivenDisplaySnapshot.isDisplay(self) || RivenPolarity.read(self) == null) return;
         RivenData data = RivenData.from(self);
         if (data == null) {
             return;
@@ -98,13 +81,35 @@ public class RivenItem extends WeaponModItem {
 
     @Override
     public Component getName(ItemStack stack) {
+        if (RivenDisplaySnapshot.isDisplay(stack)) {
+            var type = com.xlxyvergil.xlvlib.weapon.WeaponModNbt.readVariantId(stack);
+            if (type != null) return RivenData.displayName(type);
+        }
         RivenData data = RivenData.from(stack);
         return data == null ? super.getName(stack) : data.displayName();
     }
 
     @Override
-    protected void appendVariantTooltip(ItemStack stack, @Nullable Level level,
-                                        List<Component> tooltip, TooltipFlag flag, ItemVariantDefinition definition) {
+    public net.minecraft.world.item.Rarity getRarity(ItemStack stack) {
+        return LibRarities.RIFT;
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        if (RivenDisplaySnapshot.isDisplay(stack)) {
+            double chance = com.xlxyvergil.xlvlib.util.ItemNbtHelper.getTag(stack).getDouble(RivenDisplaySnapshot.CHANCE_KEY);
+            tooltip.add(Component.translatableWithFallback("tooltip.xlvlib.riven.display", "Display only; cannot be installed or rerolled").withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatableWithFallback("tooltip.xlvlib.riven.chance", "Reveal chance: %s", String.format(java.util.Locale.ROOT, "%.2f%%", chance * 100.0D)).withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        if (RivenData.from(stack) == null || RivenPolarity.read(stack) == null) {
+            tooltip.add(Component.translatable("tooltip.xlvlib.invalid_variant").withStyle(ChatFormatting.RED));
+            return;
+        }
+        appendRivenTooltip(stack, tooltip);
+    }
+
+    private void appendRivenTooltip(ItemStack stack, List<Component> tooltip) {
         RivenData data = RivenData.from(stack);
         if (data == null) {
             return;

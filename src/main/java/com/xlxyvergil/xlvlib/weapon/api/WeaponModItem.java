@@ -4,7 +4,6 @@ import com.xlxyvergil.xlvlib.weapon.WeaponModNbt;
 import com.xlxyvergil.xlvlib.registry.LibRarities;
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantDatapackSource;
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantDefinition;
-import com.xlxyvergil.xlvlib.weapon.WeaponModRules;
 import com.xlxyvergil.xlvlib.weapon.WeaponModSlotGroup;
 import com.xlxyvergil.xlvlib.weapon.WeaponModSlots;
 import net.minecraft.ChatFormatting;
@@ -30,12 +29,7 @@ import java.util.Set;
 /**
  * 武器改装件的公开基类（附属模组可直接继承）：普通 {@link Item}；0.3.0 起由 XLVLib 提供。
  *
- * <p>一个宿主物品可承载多个变体（{@code xlcc_variant} NBT → {@link ItemVariantDefinition}），
- * 构造时用 {@code allowedVariantIds}（变体 id 的 path 部分，保序）声明本物品允许的变体。</p>
- *
- * <p><b>命名空间校验：</b>白名单存的是 path（如 {@code focus_prime}），{@link #profileOf(ItemStack)}
- * 额外要求定义命名空间 == 物品注册命名空间（内置物品为 {@code xlcc}），否则伪造
- * {@code xlcc_variant=other:focus_prime} 可冒用他模组定义。</p>
+ * <p>普通宿主由完整槽组 ID 和定义数据共同确定；裂罅由独立实例数据确定。</p>
  *
  * <p><b>属性钩子</b>由 {@code WeaponModAttributeHandler} 在 {@code ItemAttributeModifierEvent}
  * 中收集，经 {@link #collectModifiersFor} 桥转调到 {@link #collectModifiers}；宿主只输出修饰符，
@@ -43,33 +37,9 @@ import java.util.Set;
  */
 public class WeaponModItem extends Item {
 
-    /** 本物品允许的变体 id（path 部分），LinkedHashSet 保序。 */
-    private final Set<String> variantIds;
-
-    /**
-     * @param properties        物品属性（通常 {@code stacksTo(1)}）
-     * @param allowedVariantIds 允许的变体 id（path 部分），非空、无 null、无重复
-     */
-    public WeaponModItem(Item.Properties properties, String... allowedVariantIds) {
+    /** A slot-group host; definitions determine accepted variants. */
+    public WeaponModItem(Item.Properties properties) {
         super(properties);
-        if (allowedVariantIds == null || allowedVariantIds.length == 0) {
-            throw new IllegalArgumentException("WeaponModItem 至少需要一个变体 id");
-        }
-        LinkedHashSet<String> set = new LinkedHashSet<>();
-        for (String variantId : allowedVariantIds) {
-            if (variantId == null || variantId.isBlank()) {
-                throw new IllegalArgumentException("WeaponModItem 变体 id 不能为空");
-            }
-            if (!set.add(variantId)) {
-                throw new IllegalArgumentException("WeaponModItem 变体 id 重复：" + variantId);
-            }
-        }
-        this.variantIds = Collections.unmodifiableSet(set);
-    }
-
-    /** 本物品允许的变体 id（不可变、保序）。 */
-    public final Set<String> variantIds() {
-        return this.variantIds;
     }
 
     /**
@@ -80,46 +50,38 @@ public class WeaponModItem extends Item {
     @Nullable
     public static ItemVariantDefinition definitionOf(@Nullable ItemStack stack) {
         ResourceLocation id = WeaponModNbt.readVariantId(stack);
-        return id == null ? null : ItemVariantDatapackSource.get(id);
+        if (id == null || stack == null || !(stack.getItem() instanceof WeaponModItem)) return null;
+        return WeaponModHosts.matches(stack, WeaponModHosts.header(id))
+                ? com.xlxyvergil.xlvlib.weapon.WeaponModDefinitions.get(id) : null;
     }
 
     /**
      * 合法变体 → 画像；否则 {@code null}。
-     * 要求：{@code stack.getItem() == this}、定义存在、定义命名空间 == 物品注册命名空间、
-     * {@link #variantIds()} 含 {@code def.id().getPath()}。
+     * 要求宿主、定义和槽组完整 ID 相互匹配。
      */
     @Nullable
     public final WeaponModProfile profileOf(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty() || stack.getItem() != this) {
             return null;
         }
-        ItemVariantDefinition definition = definitionOf(stack);
-        if (definition == null) {
-            return null;
+        if (this instanceof com.xlxyvergil.xlvlib.riven.RivenItem) {
+            if (com.xlxyvergil.xlvlib.util.ItemNbtHelper.getTag(stack).getBoolean("xlvlib_riven_display")) return null;
+            var data = com.xlxyvergil.xlvlib.riven.RivenData.from(stack);
+            if (data == null || com.xlxyvergil.xlvlib.riven.RivenPolarity.read(stack) == null) return null;
+            var spec = com.xlxyvergil.xlvlib.riven.RivenTypeManager.byId(data.type());
+            if (spec == null) return null;
+            return new WeaponModProfile(data.type().getPath(),
+                    com.xlxyvergil.xlvlib.weapon.WeaponTypeRestriction.restriction(spec),
+                    Set.of(ResourceLocation.tryParse("xlvlib:normal")));
         }
-        ResourceLocation itemKey = ForgeRegistries.ITEMS.getKey(this);
-        if (itemKey == null || !itemKey.getNamespace().equals(definition.namespace())) {
-            return null;
-        }
-        String path = definition.id().getPath();
-        if (!this.variantIds.contains(path)) {
-            return null;
-        }
-        // 先按完整变体 id 做命名空间隔离解析；未命中才回退物品自己的 path 覆写（兼容既有自定义物品）
-        WeaponRestriction restriction = WeaponModRules.restrictionForId(definition.id());
-        if (restriction == null) {
-            restriction = this.restrictionFor(path);
-        }
-        return new WeaponModProfile(path, restriction == null ? WeaponRestriction.any() : restriction,
-                definition.slotGroups());
-    }
-
-    /**
-     * 该变体允许装在哪些武器。默认询问 {@link WeaponModRules}（由内容模组注册的解析器，按显式优先级）；
-     * 无解析器认领时回退通用。附属可直接覆写。
-     */
-    protected WeaponRestriction restrictionFor(String variantId) {
-        return WeaponModRules.restrictionFor(variantId);
+        ResourceLocation id = WeaponModNbt.readVariantId(stack);
+        WeaponModDefinitionHeader header = WeaponModHosts.header(id);
+        if (!WeaponModHosts.matches(stack, header)) return null;
+        var spec = com.xlxyvergil.xlvlib.weapon.WeaponTypeRestriction.parse(
+                com.xlxyvergil.xlvlib.weapon.WeaponModDefinitions.source().rawJson(id));
+        if (spec == null) return null;
+        WeaponRestriction restriction = com.xlxyvergil.xlvlib.weapon.WeaponTypeRestriction.restriction(spec);
+        return new WeaponModProfile(id.getPath(), restriction, Set.of(header.identity().slotGroupId()));
     }
 
     /**
@@ -128,7 +90,7 @@ public class WeaponModItem extends Item {
      * 不再回退旧版代码解析器或默认普通槽。安装准入与 NBT 结构校验都以此为准；运行期属性/特效不再检查槽组。
      */
     public final Set<ResourceLocation> allowedSlotGroups(@Nullable WeaponModProfile profile) {
-        if (profile == null || !this.variantIds.contains(profile.variantId())) {
+        if (profile == null) {
             return Set.of();
         }
         Set<ResourceLocation> declared = profile.slotGroups();
@@ -157,16 +119,24 @@ public class WeaponModItem extends Item {
      * 安装者资格钩子（可绑定玩家的改装件覆写；默认任何人可装）。
      * 仅由泰辛改装页安装准入调用，参数为当前打开工作台的玩家；返回 false 时服务端拒绝放入/安装。
      */
-    public boolean canBeInstalledBy(ItemStack self, @Nullable Player player) {
-        return true;
+    public final boolean canBeInstalledBy(ItemStack self, @Nullable Player player) {
+        if (this instanceof com.xlxyvergil.xlvlib.riven.RivenItem) return true;
+        ItemVariantDefinition def = definitionOf(self);
+        if (def == null) return false;
+        VariantBehavior behavior = VariantBehaviors.get(def.id());
+        return behavior == null || behavior.canBeInstalledBy(self, player, def);
     }
 
     /**
      * 武器兼容钩子（按改装件自身变体/NBT 限制可安装的武器，例如事件计数件的枪型限定）。
      * 默认放行；在通用槽位/类型限制之后、服务端实际放入时调用。weapon 是待安装武器栈。
      */
-    public boolean canBeInstalledOn(ItemStack self, ItemStack weapon) {
-        return true;
+    public final boolean canBeInstalledOn(ItemStack self, ItemStack weapon) {
+        if (this instanceof com.xlxyvergil.xlvlib.riven.RivenItem) return true;
+        ItemVariantDefinition def = definitionOf(self);
+        if (def == null) return false;
+        VariantBehavior behavior = VariantBehaviors.get(def.id());
+        return behavior == null || behavior.canBeInstalledOn(self, weapon, def);
     }
 
     // ------------------------------------------------------------------ 属性钩子
@@ -177,6 +147,7 @@ public class WeaponModItem extends Item {
      */
     protected void collectModifiers(ItemStack self, ItemVariantDefinition def, WeaponModProfile profile,
                                     ModifierContext ctx, ModifierSink sink) {
+        WeaponModDefaultData.collect(self, def, sink);
     }
 
     /** 引擎调用桥：校验非空 / profile 与 def 匹配后转调 {@link #collectModifiers}；附属不得直接调。 */
@@ -188,7 +159,9 @@ public class WeaponModItem extends Item {
         if (!def.id().getPath().equals(profile.variantId())) {
             return;
         }
-        this.collectModifiers(self, def, profile, ctx, sink);
+        VariantBehavior behavior = VariantBehaviors.get(def.id());
+        if (behavior != null) behavior.collectModifiers(self, def, profile, ctx, sink);
+        else this.collectModifiers(self, def, profile, ctx, sink);
     }
 
     /**
@@ -214,7 +187,9 @@ public class WeaponModItem extends Item {
         if (!def.id().getPath().equals(profile.variantId())) {
             return;
         }
-        this.collectPanelModifiers(self, def, profile, ctx, sink);
+        VariantBehavior behavior = VariantBehaviors.get(def.id());
+        if (behavior != null) behavior.collectPanelModifiers(self, def, profile, ctx, sink);
+        else this.collectPanelModifiers(self, def, profile, ctx, sink);
     }
 
     // ------------------------------------------------------------------ 特效钩子
@@ -234,7 +209,11 @@ public class WeaponModItem extends Item {
         }
         com.xlxyvergil.xlvlib.effect.TriggeredEffects.apply(ctx.attacker(), ctx.modStack(),
                 com.xlxyvergil.xlvlib.effect.TriggeredEffects.ON_OWNER_HURT);
-        this.onHurt(ctx);
+        WeaponModEffectTypes.apply(ctx);
+        var definition = definitionOf(ctx.modStack());
+        var behavior = definition == null ? null : VariantBehaviors.get(definition.id());
+        if (behavior != null) behavior.onHurt(ctx);
+        else this.onHurt(ctx);
     }
 
     /** 击杀事件桥。 */
@@ -245,7 +224,11 @@ public class WeaponModItem extends Item {
         }
         com.xlxyvergil.xlvlib.effect.TriggeredEffects.apply(ctx.attacker(), ctx.modStack(),
                 com.xlxyvergil.xlvlib.effect.TriggeredEffects.ON_OWNER_KILL);
-        this.onLivingDeath(ctx);
+        WeaponModEffectTypes.apply(ctx);
+        var definition = definitionOf(ctx.modStack());
+        var behavior = definition == null ? null : VariantBehaviors.get(definition.id());
+        if (behavior != null) behavior.onLivingDeath(ctx);
+        else this.onLivingDeath(ctx);
     }
 
     // ------------------------------------------------------------------ tooltip
@@ -253,6 +236,7 @@ public class WeaponModItem extends Item {
     /** 变体 tooltip 扩展点：只在变体定义合法时调用。默认空实现。 */
     protected void appendVariantTooltip(ItemStack self, @Nullable Level level, List<Component> tooltip,
                                         TooltipFlag flag, ItemVariantDefinition def) {
+        WeaponModDefaultData.appendTooltip(self, def, tooltip);
     }
 
     // ------------------------------------------------------------------ Item 覆写
@@ -290,7 +274,9 @@ public class WeaponModItem extends Item {
         if (stack.hasCustomHoverName()) {
             tooltip.add(Component.translatable(def.translationKey()).withStyle(ChatFormatting.DARK_GRAY));
         }
-        this.appendVariantTooltip(stack, level, tooltip, flag, def);
+        VariantBehavior behavior = VariantBehaviors.get(def.id());
+        if (behavior != null) behavior.appendTooltip(stack, level, tooltip, flag, def);
+        else this.appendVariantTooltip(stack, level, tooltip, flag, def);
     }
 
     /** 供子类工具：判断属性对象非空（避免重复 null 检查）。 */

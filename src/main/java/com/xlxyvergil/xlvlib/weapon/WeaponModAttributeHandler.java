@@ -45,13 +45,13 @@ public final class WeaponModAttributeHandler {
             }
             ItemVariantDefinition def = WeaponModItem.definitionOf(inst.stack());
             WeaponModProfile profile = item.profileOf(inst.stack());
-            if (def == null || profile == null) {
+            if (profile == null || (def == null && !(item instanceof com.xlxyvergil.xlvlib.riven.RivenItem))) {
                 continue;
             }
             final String group = inst.group().toString();
             final int index = inst.index();
             final String variantId = profile.variantId();
-            item.collectModifiersFor(inst.stack(), def, profile, ctx, (attr, op, amount, key) -> {
+            com.xlxyvergil.xlvlib.weapon.api.ModifierSink sink = (attr, op, amount, key) -> {
                 if (attr == null || op == null || key == null || key.isEmpty() || !Double.isFinite(amount)) {
                     return;
                 }
@@ -59,7 +59,12 @@ public final class WeaponModAttributeHandler {
                 UUID uuid = UUID.nameUUIDFromBytes(logicalKey.getBytes(StandardCharsets.UTF_8));
                 String name = "xlvlib.mod." + group + "." + index + "." + variantId + "." + key;
                 event.addModifier(attr, new AttributeModifier(uuid, name, amount, op));
-            });
+            };
+            if (item instanceof com.xlxyvergil.xlvlib.riven.RivenItem riven) {
+                riven.collectRivenModifiers(inst.stack(), sink);
+            } else {
+                item.collectModifiersFor(inst.stack(), def, profile, ctx, sink);
+            }
         }
     }
 }

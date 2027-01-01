@@ -104,7 +104,7 @@ public final class WeaponModCompatibility {
      * 能否把 {@code modStack} 装到 {@code weapon} 上（只在安装点击时调用）。
      * 不检查同本体互斥（由会话/视图负责）。
      */
-    public static boolean canInstallOn(@Nullable ItemStack weapon, @Nullable ItemStack modStack) {
+    public static boolean acceptsTypeOn(@Nullable ItemStack weapon, @Nullable ItemStack modStack) {
         if (weapon == null || weapon.isEmpty() || modStack == null || modStack.isEmpty()) {
             return false;
         }
@@ -114,6 +114,17 @@ public final class WeaponModCompatibility {
         if (!(modStack.getItem() instanceof WeaponModItem item)) {
             return false;
         }
+        if (item instanceof RivenItem) {
+            RivenData data = RivenData.from(modStack);
+            if (data == null) return false;
+            var spec = com.xlxyvergil.xlvlib.riven.RivenTypeManager.byId(data.type());
+            WeaponKind kind = classify(weapon);
+            if (!WeaponTypeRestriction.matchesWeapon(spec, weapon, kind)) return false;
+            if (spec.fireModes().isEmpty()) return true;
+            return kind.isGun() && net.minecraftforge.fml.ModList.get().isLoaded("tacz")
+                    && WeaponTypeRestriction.acceptsModes(spec, true,
+                        com.xlxyvergil.xlvlib.compat.tacz.TaczGunBackend.fireModes(weapon));
+        }
         WeaponModProfile profile = item.profileOf(modStack);
         if (profile == null) {
             return false;
@@ -122,6 +133,19 @@ public final class WeaponModCompatibility {
             return false;
         }
         WeaponKind kind = classify(weapon);
-        return kind != null && profile.restriction().accepts(kind) && item.canBeInstalledOn(modStack, weapon);
+        if (kind == null || !profile.restriction().accepts(kind)) return false;
+        var spec = WeaponTypeRestriction.parse(WeaponModDefinitions.source().rawJson(WeaponModNbt.readVariantId(modStack)));
+        if (!WeaponTypeRestriction.matchesWeapon(spec, weapon, kind)) return false;
+        if (!spec.fireModes().isEmpty()) {
+            if (!kind.isGun() || !net.minecraftforge.fml.ModList.get().isLoaded("tacz")) return false;
+            if (!WeaponTypeRestriction.acceptsModes(spec, true,
+                    com.xlxyvergil.xlvlib.compat.tacz.TaczGunBackend.fireModes(weapon))) return false;
+        }
+        return true;
+    }
+
+    public static boolean canInstallOn(@Nullable ItemStack weapon, @Nullable ItemStack modStack) {
+        return acceptsTypeOn(weapon, modStack)
+                && ((WeaponModItem) modStack.getItem()).canBeInstalledOn(modStack, weapon);
     }
 }

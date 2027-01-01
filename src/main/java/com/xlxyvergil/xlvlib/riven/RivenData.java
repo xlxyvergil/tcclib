@@ -22,7 +22,7 @@ import java.util.Set;
 /**
  * 裂罅物品的 NBT 数据。
  *
- * <p><b>类型不再单独存 NBT</b>：裂罅已并入变体体系，类型（{@link RivenType}）的唯一来源是
+ * <p><b>类型不再单独存 NBT</b>：裂罅已并入变体体系，类型（完整类型 ID）的唯一来源是
  * {@code xlcc_variant} 变体 id —— {@code xlcc:riven_pistol} … {@code xlcc:riven_general}。
  * 这里只保存词条池 / 布局 / 词条 / 循环次数 / 锁定掩码这些「变体之外」的数据。
  * 旧存档没有 {@code xlcc_variant} 时一律视为无效裂罅（{@link #from(ItemStack)} 返回 {@code null}），
@@ -44,14 +44,14 @@ public final class RivenData {
     public static final String KEY_LOCK = "xlcc_riven_lock";
     public static final String KEY_SEED = "xlcc_riven_seed";
 
-    private final RivenType type;
+    private final ResourceLocation type;
     private final ResourceLocation poolId;
     private final RivenLayout layout;
     private final List<RivenAffix> affixes;
     private final int rolls;
     private final int lockMask;
 
-    public RivenData(RivenType type, ResourceLocation poolId, RivenLayout layout, List<RivenAffix> affixes,
+    public RivenData(ResourceLocation type, ResourceLocation poolId, RivenLayout layout, List<RivenAffix> affixes,
                      int rolls, int lockMask) {
         this.type = type;
         this.poolId = poolId;
@@ -62,56 +62,56 @@ public final class RivenData {
     }
 
     /**
-     * 类型的唯一来源：变体 id。{@code xlcc:riven_pistol} → {@link RivenType#PISTOL}。
+     * 类型的唯一来源是完整变体 ID。
      *
      * @param variantId 变体 id（必须带命名空间，见 {@code WeaponModNbt}）
      * @return 无法解析成裂罅类型时返回 {@code null}（调用方按无效裂罅处理）
      */
     @Nullable
-    public static RivenType typeOfVariant(@Nullable ResourceLocation variantId) {
-        if (variantId == null) {
-            return null;
-        }
-        String path = variantId.getPath();
-        if (!path.startsWith(VARIANT_PREFIX)) {
-            return null;
-        }
-        return RivenType.byId(path.substring(VARIANT_PREFIX.length()));
+    public static ResourceLocation typeOfVariant(@Nullable ResourceLocation variantId) {
+        return RivenTypeManager.byId(variantId) == null ? null : variantId;
     }
 
     @Nullable
     public static RivenData from(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || stack.getCount() != 1 || !stack.is(com.xlxyvergil.xlvlib.registry.LibContent.RIVEN.get()) || !ItemNbtHelper.hasTag(stack)) return null;
+        if (!SERIES_ID.equals(ItemNbtHelper.getTag(stack).getString(WeaponModNbt.KEY_SERIES))) return null;
         ResourceLocation variantId = WeaponModNbt.readVariantId(stack);
         if (variantId == null) {
             return null;
         }
-        RivenType type = typeOfVariant(variantId);
+        ResourceLocation type = typeOfVariant(variantId);
         if (type == null) {
             return null;
         }
         CompoundTag tag = ItemNbtHelper.getTag(stack);
-        ResourceLocation poolId = ResourceLocation.tryParse(tag.getString(KEY_POOL));
-        if (poolId == null) {
+        String poolText = tag.getString(KEY_POOL);
+        ResourceLocation poolId = poolText.indexOf(':') > 0 ? ResourceLocation.tryParse(poolText) : null;
+        if (poolId == null || !poolId.getNamespace().equals("xlvlib")) {
             return null;
         }
         RivenLayout layout = RivenLayout.byId(tag.getString(KEY_LAYOUT));
-        if (layout == null) {
-            layout = RivenLayout.C2N0;
-        }
+        if (layout == null) return null;
+        int negativeIndex = tag.getInt(KEY_NEG);
         if (layout.hasNegative()) {
-            int negativeIndex = tag.getInt(KEY_NEG);
+            if (negativeIndex < 0 || negativeIndex >= layout.count()) return null;
             layout = layout.withNegativeIndex(negativeIndex);
-        }
+        } else if (negativeIndex != -1) return null;
         List<RivenAffix> affixes = new ArrayList<>();
         ListTag list = tag.getList(KEY_AFFIXES, 10);
         for (int i = 0; i < list.size(); i++) {
             affixes.add(RivenAffix.load(list.getCompound(i)));
         }
-        if (affixes.isEmpty()) {
-            return null;
+        int lock = tag.getInt(KEY_LOCK);
+        int rolls = tag.getInt(KEY_ROLLS);
+        if (affixes.size() != layout.count() || lock < 0 || (lock >>> affixes.size()) != 0 || rolls < 0) return null;
+        Set<String> ids = new java.util.HashSet<>();
+        for (int i = 0; i < affixes.size(); i++) {
+            RivenAffix affix = affixes.get(i);
+            if (affix.id().isBlank() || affix.attr().isBlank() || !Double.isFinite(affix.value())
+                    || !ids.add(affix.id()) || affix.beneficial() == layout.isNegativeSlot(i)) return null;
         }
-        return new RivenData(type, poolId, layout, affixes,
-                tag.getInt(KEY_ROLLS), tag.getInt(KEY_LOCK));
+        return new RivenData(type, poolId, layout, affixes, rolls, lock);
     }
 
     /**
@@ -146,7 +146,7 @@ public final class RivenData {
         });
     }
 
-    public RivenType type() {
+    public ResourceLocation type() {
         return this.type;
     }
 
@@ -214,15 +214,24 @@ public final class RivenData {
         return result;
     }
 
-    public Component displayName() {
-        return Component.translatable("item.xlvlib.riven.name",
-                        Component.translatable("riven.type." + this.type.id()))
-                .withStyle(ChatFormatting.LIGHT_PURPLE);
+    public Component displayName() { return displayName(this.type); }
+
+    public static Component displayName(ResourceLocation type) {
+        var definition = RivenTypeManager.byId(type);
+        Component typeName = definition != null && definition.translationKey() != null
+                ? Component.translatableWithFallback(definition.translationKey(), type.toString())
+                : Component.literal(type.toString());
+        return Component.translatable("item.xlvlib.riven.name", typeName).withStyle(ChatFormatting.LIGHT_PURPLE);
     }
 
     public boolean matches(LivingEntity entity) {
-        return this.type == RivenType.GENERAL
-                || GunTypeChecker.isHoldingValidGunType(entity, Set.of(this.type.id()));
+        var spec = RivenTypeManager.byId(this.type);
+        var weapon = entity.getMainHandItem();
+        var kind = com.xlxyvergil.xlvlib.weapon.WeaponModCompatibility.classify(weapon);
+        if (!com.xlxyvergil.xlvlib.weapon.WeaponTypeRestriction.matchesWeapon(spec, weapon, kind)) return false;
+        return spec.fireModes().isEmpty() || kind.isGun() && net.minecraftforge.fml.ModList.get().isLoaded("tacz")
+                && com.xlxyvergil.xlvlib.weapon.WeaponTypeRestriction.acceptsModes(spec, true,
+                    com.xlxyvergil.xlvlib.compat.tacz.TaczGunBackend.fireModes(weapon));
     }
 
     public List<Component> tooltipLines(@Nullable FusionData fusion) {

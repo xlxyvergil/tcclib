@@ -3,8 +3,6 @@ package com.xlxyvergil.xlvlib.client.jei;
 import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.weapon.api.WeaponModItem;
 import com.xlxyvergil.xlvlib.recipe.ShopCatalogManager;
-import com.xlxyvergil.xlvlib.riven.RivenHosts;
-import com.xlxyvergil.xlvlib.riven.RivenType;
 import com.xlxyvergil.xlvlib.fusion.FusionVesselItem;
 import com.xlxyvergil.xlvlib.registry.LibContent;
 import com.xlxyvergil.xlvlib.fusion.FusionData;
@@ -265,18 +263,11 @@ public final class TeshinJeiRecipes {
         Item input = com.xlxyvergil.xlvlib.riven.RivenContent.unidentifiedItem();
         if (input == net.minecraft.world.item.Items.AIR) return List.of();
         List<ItemStack> outputs = new ArrayList<>();
-        for (RivenHosts.Host host : RivenHosts.examples()) {
-            Item item = ForgeRegistries.ITEMS.getValue(host.itemId());
-            if (!(item instanceof com.xlxyvergil.xlvlib.riven.RivenItem riven)) continue;
-            for (RivenType type : RivenType.values()) {
-                if (!host.supportedTypes().contains(type)) continue;
-                ResourceLocation variant = ResourceLocation.tryParse(host.itemId().getNamespace() + ":riven_" + type.id());
-                ItemStack output = ItemVariantStacks.of(item, variant);
-                if (!output.isEmpty() && riven.profileOf(output) != null) outputs.add(output);
-            }
+        for (var entry : com.xlxyvergil.xlvlib.riven.RivenDisplaySnapshot.snapshot()) {
+            outputs.add(entry.sample());
         }
         List<RivenRevealPageRecipe> recipes = new ArrayList<>();
-        for (List<ItemStack> page : paginate(outputs, pageSize())) {
+        for (List<ItemStack> page : paginate(outputs, 8)) {
             // 每页都新建输入栈：共享同一个 ItemStack 实例的话，任何一处改动会串到所有条目上。
             recipes.add(new RivenRevealPageRecipe(new ItemStack(input), page));
         }
@@ -343,14 +334,9 @@ public final class TeshinJeiRecipes {
      */
     private static List<ItemStack> allVariants() {
         List<ItemStack> variants = new ArrayList<>();
-        for (RegistryObject<Item> host : LibContent.ordered()) {
-            Item item = host.get();
-            ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
-            if (id == null) {
-                continue;
-            }
-            // 第二个参数是「系列」= 变体 JSON 里的 series 原值，即宿主物品的注册名路径。
-            variants.addAll(ItemVariantStacks.build(item, id.getPath()));
+        for (var def : com.xlxyvergil.xlvlib.weapon.WeaponModDefinitions.source().variants().values()) {
+            ItemStack stack = com.xlxyvergil.xlvlib.weapon.api.WeaponModHosts.create(def.id());
+            if (!stack.isEmpty()) addIfNew(variants, stack);
         }
         return variants;
     }

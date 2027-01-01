@@ -27,5 +27,6 @@ public final class HeadshotRuleClientState {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         HeadshotRules.clearSyncedRules();
+        com.xlxyvergil.xlvlib.net.VariantSyncHandler.clearClientSession();
     }
 }

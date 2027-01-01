@@ -182,10 +182,10 @@ public final class WeaponMods {
         candidates.sort(Comparator.comparingInt(Candidate::ordinal));
         ItemStack[] slots = new ItemStack[slotCount()];
         java.util.Arrays.fill(slots, ItemStack.EMPTY);
-        Set<Item> seenItems = new HashSet<>();
+        Set<Object> seenItems = new HashSet<>();
         for (Candidate candidate : candidates) {
-            Item item = candidate.stack().getItem();
-            if (!seenItems.add(item)) {
+            Object key = com.xlxyvergil.xlvlib.weapon.api.WeaponModHosts.conflictKey(candidate.stack());
+            if (!seenItems.add(key)) {
                 // 同本体互斥（按物品身份，不分变体）：重复的原始受管条目跳过，并使武器保持只读，避免写回时删掉原始数据
                 unreadableManaged = true;
                 continue;
@@ -204,7 +204,7 @@ public final class WeaponMods {
         ItemStack[] slots = view.slots();
         List<InstalledWeaponMod> installed = new ArrayList<>();
         for (int i = 0; i < slots.length; i++) {
-            if (slots[i].isEmpty()) {
+            if (slots[i].isEmpty() || !WeaponModCompatibility.acceptsTypeOn(weapon, slots[i])) {
                 continue;
             }
             WeaponModSlotGroup group = WeaponModSlots.groupOfOrdinal(i);
@@ -260,33 +260,23 @@ public final class WeaponMods {
         }
         int count = slotCount();
         ListTag list = new ListTag();
-        Set<Item> seenItems = new HashSet<>();
+        Set<Object> seenItems = new HashSet<>();
         if (view != null) {
             for (int i = 0; i < count && i < view.length; i++) {
                 ItemStack stack = view[i];
-                if (stack == null || stack.isEmpty() || stack.getCount() != 1) {
-                    continue;
-                }
-                if (!(stack.getItem() instanceof WeaponModItem modItem)) {
-                    continue;
-                }
+                if (stack == null || stack.isEmpty()) continue;
+                if (stack.getCount() != 1 || !(stack.getItem() instanceof WeaponModItem modItem)) return false;
                 WeaponModProfile profile = modItem.profileOf(stack);
-                if (profile == null) {
-                    continue;
-                }
+                if (profile == null) return false;
                 WeaponModSlotGroup group = WeaponModSlots.groupOfOrdinal(i);
                 if (group == null) {
                     continue;
                 }
                 int groupIndex = WeaponModSlots.indexInGroup(i);
-                if (!modItem.supportsSlot(profile, group.id(), groupIndex)) {
-                    continue;
-                }
-                if (stack.getItem() instanceof RivenItem riven && RivenItem.dataOf(stack) == null) {
-                    continue;
-                }
-                if (!seenItems.add(stack.getItem())) {
-                    continue;
+                if (!modItem.supportsSlot(profile, group.id(), groupIndex)) return false;
+                if (stack.getItem() instanceof RivenItem riven && RivenItem.dataOf(stack) == null) return false;
+                if (!seenItems.add(com.xlxyvergil.xlvlib.weapon.api.WeaponModHosts.conflictKey(stack))) {
+                    return false;
                 }
                 CompoundTag entry = new CompoundTag();
                 entry.putString(TAG_GROUP, group.id().toString());

@@ -6,7 +6,6 @@ import com.xlxyvergil.xlvlib.recipe.KuvaConversionManager;
 import com.xlxyvergil.xlvlib.riven.RivenCostUtil;
 import com.xlxyvergil.xlvlib.riven.RivenContent;
 import com.xlxyvergil.xlvlib.riven.RivenData;
-import com.xlxyvergil.xlvlib.riven.RivenHosts;
 import com.xlxyvergil.xlvlib.riven.RivenItem;
 import com.xlxyvergil.xlvlib.riven.RivenGenerator;
 import com.xlxyvergil.xlvlib.registry.LibContent;
@@ -252,10 +251,12 @@ public class RivenWorkbenchMenu extends AbstractContainerMenu {
         if (result.isEmpty()) {
             return false;
         }
+        if (!player.getInventory().add(result)) {
+            return false;
+        }
         ItemStack remaining = input.copy();
         remaining.shrink(1);
         this.inputContainer.setItem(INPUT_SLOT, remaining);
-        player.getInventory().add(result);
         return true;
     }
 
@@ -279,11 +280,14 @@ public class RivenWorkbenchMenu extends AbstractContainerMenu {
         if (this.blockEntity.kuvaLong() < (long) cost) {
             return false;
         }
-        if (!RivenGenerator.reroll(input, this.blockEntity.getLevel().random)) {
+        ItemStack result = input.copy();
+        if (!RivenGenerator.reroll(result, this.blockEntity.getLevel().random)) {
             return false;
         }
-        this.blockEntity.consumeKuva(cost);
-        this.inputContainer.setItem(INPUT_SLOT, input);
+        if (!this.blockEntity.consumeKuva(cost)) {
+            return false;
+        }
+        this.inputContainer.setItem(INPUT_SLOT, result);
         return true;
     }
 
@@ -301,6 +305,7 @@ public class RivenWorkbenchMenu extends AbstractContainerMenu {
     /** 切换本地输入格裂罅的第 {@code index} 条词条锁定状态。 */
     public void toggleLock(int index) {
         ItemStack input = this.inputContainer.getItem(INPUT_SLOT);
+        if (com.xlxyvergil.xlvlib.riven.RivenDisplaySnapshot.isDisplay(input)) return;
         RivenData data = RivenData.from(input);
         if (data == null || index < 0 || index >= data.affixes().size()) {
             return;
@@ -324,7 +329,7 @@ public class RivenWorkbenchMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (!(player instanceof ServerPlayer serverPlayer)) {
+        if (!(player instanceof ServerPlayer serverPlayer) || player.containerMenu != this || !stillValid(player)) {
             return false;
         }
         if (id == BUTTON_REVEAL) {

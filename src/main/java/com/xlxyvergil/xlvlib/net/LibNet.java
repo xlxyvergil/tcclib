@@ -31,7 +31,7 @@ import java.util.Optional;
 public final class LibNet {
 
     /** 协议版本；包结构一变就升，两端不一致时 Forge 会在登录阶段直接拒绝连接。 */
-    public static final String PROTOCOL_VERSION = "10";
+    public static final String PROTOCOL_VERSION = "13";
 
     /** 通道路径；完整通道名是 {@code xlvlib:main}。 */
     private static final String CHANNEL_PATH = "main";
@@ -77,14 +77,6 @@ public final class LibNet {
             ItemVariantSyncS2CPacket::decode,
             ItemVariantSyncS2CPacket::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        // 消息 id 3：数据包武器改装槽组定义同步
-        CHANNEL.registerMessage(
-            nextMessageId++,
-            WeaponModSlotSyncS2CPacket.class,
-            WeaponModSlotSyncS2CPacket::encode,
-            WeaponModSlotSyncS2CPacket::decode,
-            WeaponModSlotSyncS2CPacket::handle,
-            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         // 爆头/弱点规则表同步（仅客户端 F3+B 调试叠加层读取）
         CHANNEL.registerMessage(
             nextMessageId++,
@@ -92,14 +84,6 @@ public final class LibNet {
             HeadshotRuleSyncS2CPacket::encode,
             HeadshotRuleSyncS2CPacket::decode,
             HeadshotRuleSyncS2CPacket::handle,
-            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        // 裂罅碎银有效条目同步（供客户端 JEI 显示产物与概率）
-        CHANNEL.registerMessage(
-            nextMessageId++,
-            RiftSilverSyncS2CPacket.class,
-            RiftSilverSyncS2CPacket::encode,
-            RiftSilverSyncS2CPacket::decode,
-            RiftSilverSyncS2CPacket::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         Xlvlib.LOGGER.debug("xlvlib: 网络通道 xlvlib:{} 已注册，协议版本 {}", CHANNEL_PATH, PROTOCOL_VERSION);
     }

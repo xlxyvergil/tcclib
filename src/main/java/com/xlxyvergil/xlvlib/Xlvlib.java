@@ -66,6 +66,7 @@ public class Xlvlib {
         // 第三方模组（如 XLVB）在自己的 common 构造期注册自有槽组；所有模组构造完成后冻结注册表。
         WeaponModSlotDefaults.registerBuiltins();
         modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(WeaponModSlots::freeze));
+        modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(com.xlxyvergil.xlvlib.weapon.WeaponTypes::freeze));
 
         // 0.3.0 公共内容：融合容器 / 未识别裂罅 / 通用裂罅宿主 / 两个工作台方块、方块实体、菜单、
         // 配方类型与序列化器、set_fusion_count 战利品函数。全部注册在 xlvlib: 命名空间。
@@ -123,6 +124,8 @@ public class Xlvlib {
         MinecraftForge.EVENT_BUS.addListener(HeadshotRuleSyncHandler::onDatapackSync);
 
         // 通用普通物品变体定义数据包加载：AddReloadListenerEvent 必须挂 game bus
+        MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(com.xlxyvergil.xlvlib.weapon.WeaponTypes.INSTANCE));
+        MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(com.xlxyvergil.xlvlib.riven.RivenTypeManager.INSTANCE));
         MinecraftForge.EVENT_BUS.addListener(ItemVariantDatapackSource::onAddReloadListener);
         // 槽组不再有数据包重载监听器：旧 data/<ns>/weapon_mod_slots/*.json 不会被读取，/reload 不改变槽组注册表。
 

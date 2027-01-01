@@ -35,27 +35,18 @@ public final class CreativeTabWeaponMods {
 
     /** 返回按固定稀有度规则排序的全部可变体武器改装卡（裂罅宿主不参与）。 */
     public static List<CardEntry> sortedCards(Item[] hosts) {
+        return sortedCards(null, hosts);
+    }
+
+    /** 仅包含定义路径以指定前缀开头的卡牌（如 {@code xlcc/}）；null 表示不筛选。 */
+    public static List<CardEntry> sortedCards(@javax.annotation.Nullable String pathPrefix, Item[] hosts) {
         List<CardEntry> entries = new ArrayList<>();
         if (hosts == null) return List.of();
-        for (Item host : hosts) {
-            if (!(host instanceof WeaponModItem weaponMod) || host instanceof RivenItem) {
-                continue;
-            }
-            ResourceLocation hostKey = ForgeRegistries.ITEMS.getKey(host);
-            if (hostKey == null) continue;
-            for (String variantId : weaponMod.variantIds()) {
-                ItemStack stack = ItemVariantStacks.of(host, new ResourceLocation(hostKey.getNamespace(), variantId));
-                if (stack.isEmpty()) {
-                    warnMissingVariant(hostKey.getNamespace() + ":" + variantId);
-                    continue;
-                }
-                ItemVariantDefinition def = WeaponModItem.definitionOf(stack);
-                if (def == null) {
-                    warnMissingVariant(hostKey.getNamespace() + ":" + variantId);
-                    continue;
-                }
-                entries.add(new CardEntry(LibRarities.order(def.rarityId()), variantId, stack));
-            }
+        for (ItemVariantDefinition def : com.xlxyvergil.xlvlib.weapon.WeaponModDefinitions.source().variants().values()) {
+            if (pathPrefix != null && !def.id().getPath().startsWith(pathPrefix)) continue;
+            ItemStack stack = com.xlxyvergil.xlvlib.weapon.api.WeaponModHosts.create(def.id());
+            if (stack.isEmpty() || !java.util.Arrays.asList(hosts).contains(stack.getItem())) continue;
+            entries.add(new CardEntry(LibRarities.order(def.rarityId()), def.id().toString(), stack));
         }
         entries.sort(Comparator.comparingInt(CardEntry::rarityOrder).thenComparing(CardEntry::variantId));
         return List.copyOf(entries);
@@ -63,7 +54,12 @@ public final class CreativeTabWeaponMods {
 
     /** 将全部武器改装卡按固定稀有度顺序追加到创造页输出。 */
     public static void addSorted(CreativeModeTab.Output output, Item[] hosts) {
-        for (CardEntry entry : sortedCards(hosts)) {
+        addSorted(output, null, hosts);
+    }
+
+    /** 追加定义路径以指定前缀开头的卡牌；null 表示不筛选。 */
+    public static void addSorted(CreativeModeTab.Output output, @javax.annotation.Nullable String pathPrefix, Item[] hosts) {
+        for (CardEntry entry : sortedCards(pathPrefix, hosts)) {
             ItemStack stack = entry.stack();
             if (stack.getCount() != 1) {
                 stack.setCount(1);
