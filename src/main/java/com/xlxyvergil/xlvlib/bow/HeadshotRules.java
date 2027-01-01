@@ -396,10 +396,19 @@ public final class HeadshotRules {
         return NAME_ACCESSORS.get(part.getClass()).read(part);
     }
 
+    /** Package-private test hook: the reflected field that supplies the part name, or null. */
+    static Field partNameField(Class<?> type) {
+        return NAME_ACCESSORS.get(type).field();
+    }
+
     /**
      * Reads the part's declared public instance String field {@code name} or {@code partName} from
-     * the most derived class that declares one. Parts without such a field have no extracted name;
-     * only their class simple name is used by the heuristic then.
+     * the most derived class that declares one. Vanilla part classes run with SRG field names on
+     * Forge production servers (the ender dragon part name field is {@code f_31011_} there, not
+     * {@code name}), so when no named field exists the part class falls back to its single public
+     * non-static String instance field (ambiguous classes with several such fields yield no name).
+     * Parts without any such field have no extracted name; only their class simple name is used by
+     * the heuristic then.
      */
     private record NameAccessor(Field field) {
         static NameAccessor find(Class<?> type) {
@@ -416,15 +425,41 @@ public final class HeadshotRules {
                     if ("partName".equals(declared.getName())) candidate = declared;
                 }
                 if (candidate != null) {
-                    try {
-                        candidate.trySetAccessible();
-                    } catch (RuntimeException ignored) {
-                        // Public access through Field#get still works when the declaring class is public.
-                    }
-                    return new NameAccessor(candidate);
+                    return accessor(candidate);
                 }
             }
-            return new NameAccessor(null);
+            Field singleStringField = singleStringField(type);
+            return singleStringField == null ? new NameAccessor(null) : accessor(singleStringField);
+        }
+
+        private static NameAccessor accessor(Field field) {
+            try {
+                field.trySetAccessible();
+            } catch (RuntimeException ignored) {
+                // Public access through Field#get still works when the declaring class is public.
+            }
+            return new NameAccessor(field);
+        }
+
+        /**
+         * Production fallback for vanilla part classes whose field names are SRG-obfuscated
+         * ({@code EnderDragonPart.name} runs as {@code f_31011_}): the first class in the hierarchy
+         * that declares public non-static String instance fields yields its field only when there
+         * is exactly one, otherwise nothing is guessed.
+         */
+        private static Field singleStringField(Class<?> type) {
+            for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+                Field found = null;
+                for (Field declared : current.getDeclaredFields()) {
+                    if (declared.getType() != String.class) continue;
+                    int modifiers = declared.getModifiers();
+                    if (!Modifier.isPublic(modifiers) || Modifier.isStatic(modifiers) || declared.isSynthetic()) continue;
+                    if (found != null) return null;
+                    found = declared;
+                }
+                if (found != null) return found;
+            }
+            return null;
         }
 
         String read(Entity part) {

@@ -1,0 +1,7 @@
+{
+  "entity": "legendary_monsters:shulker_mimic",
+  "parts": {
+    "names": ["head"],
+    "indices": [0]
+  }
+}
