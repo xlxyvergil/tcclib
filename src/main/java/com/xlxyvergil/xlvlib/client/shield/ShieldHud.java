@@ -13,6 +13,10 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
 
 @EventBusSubscriber(modid = Xlvlib.MODID, value = Dist.CLIENT)
 public final class ShieldHud {
+    /** 原版快捷栏宽度，左右边界以屏幕中心对齐。 */
+    private static final int HOTBAR_WIDTH = 182;
+    /** 护盾条贴图宽度。 */
+    private static final int SHIELD_BAR_WIDTH = 82;
     private static final ResourceLocation SHIELD_ICONS = Xlvlib.id("textures/gui/shield_bar.png");
     private static final ResourceLocation SHIELD_FRAME = Xlvlib.id("textures/gui/shield_frame.png");
     private static final ResourceLocation SHIELD_ICONS_GATING = Xlvlib.id("textures/gui/shield_bar_gating.png");
@@ -41,7 +45,8 @@ public final class ShieldHud {
                 || !view.dimension().equals(mc.level.dimension().location().toString())) return;
 
         GuiGraphics graphics = event.getGuiGraphics();
-        int left = graphics.guiWidth() / 2 - 91;
+        int hotbarLeft = (graphics.guiWidth() - HOTBAR_WIDTH) / 2;
+        int left = hotbarLeft;
         int top = Math.min(graphics.guiHeight() - mc.gui.leftHeight, graphics.guiHeight() - 50);
         if (mc.player.getArmorValue() <= 0) top += 4;
         if (top < 4 || graphics.guiWidth() < 182) return;
@@ -49,14 +54,15 @@ public final class ShieldHud {
         boolean gating = view.gate();
         ResourceLocation frame = gating ? SHIELD_FRAME_GATING : SHIELD_FRAME;
         ResourceLocation fill = gating ? SHIELD_ICONS_GATING : SHIELD_ICONS;
-        graphics.blit(frame, left, top, 0, 0.0F, 0.0F, 82, 6, 82, 6);
-        int fillWidth = (int) Math.round(82.0 * Math.max(0.0, Math.min(1.0, view.current() / view.maximum())));
-        if (fillWidth > 0) graphics.blit(fill, left, top, 0, 0.0F, 0.0F, fillWidth, 6, 82, 6);
+        graphics.pose().pushPose();
+        graphics.pose().setIdentity();
+        graphics.blit(frame, left, top, 0, 0.0F, 0.0F, SHIELD_BAR_WIDTH, 6, SHIELD_BAR_WIDTH, 6);
+        int fillWidth = (int) Math.round(SHIELD_BAR_WIDTH * Math.max(0.0, Math.min(1.0, view.current() / view.maximum())));
+        if (fillWidth > 0) graphics.blit(fill, left, top, 0, 0.0F, 0.0F, fillWidth, 6, SHIELD_BAR_WIDTH, 6);
 
         String label = String.format(Locale.ROOT, "%.0f/%.0f", view.current(), view.maximum());
-        graphics.pose().pushPose();
         graphics.pose().scale(0.8F, 0.8F, 1.0F);
-        float textX = (left + (82 - mc.font.width(label)) / 2.0F) / 0.8F;
+        float textX = (left + (SHIELD_BAR_WIDTH - mc.font.width(label)) / 2.0F) / 0.8F;
         float textY = (top + 3.0F) / 0.8F - mc.font.lineHeight / 2.0F;
         graphics.drawString(mc.font, label, textX, textY, 0xFFFFFF, true);
         graphics.pose().popPose();
