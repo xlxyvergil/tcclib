@@ -84,6 +84,9 @@ public class Xlvlib {
         // 通用持有者效果分派（onHurt / onLivingDeath）：不依赖任何枪械模组，始终注册。
         MinecraftForge.EVENT_BUS.register(OwnerEffectHandler.class);
         MinecraftForge.EVENT_BUS.register(com.xlxyvergil.xlvlib.combat.CombatEvents.class);
+        com.xlxyvergil.xlvlib.shield.ShieldApi.installBackend(com.xlxyvergil.xlvlib.shield.ShieldEngine.INSTANCE);
+        com.xlxyvergil.xlvlib.shield.ShieldApi.addListener(com.xlxyvergil.xlvlib.shield.ShieldNet::changed);
+        MinecraftForge.EVENT_BUS.register(com.xlxyvergil.xlvlib.shield.ShieldEvents.class);
         // TaCZ 可选接入：仅在检测到 tacz 时注册枪械事件分派与主手缓存刷新，未安装时核心卡槽/属性和谐运行。
         if (net.minecraftforge.fml.ModList.get().isLoaded("tacz")) {
             MinecraftForge.EVENT_BUS.register(WeaponModEffectHandler.class);

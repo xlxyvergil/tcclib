@@ -31,7 +31,7 @@ import java.util.Optional;
 public final class LibNet {
 
     /** 协议版本；包结构一变就升，两端不一致时 Forge 会在登录阶段直接拒绝连接。 */
-    public static final String PROTOCOL_VERSION = "13";
+    public static final String PROTOCOL_VERSION = "14";
 
     /** 通道路径；完整通道名是 {@code xlvlib:main}。 */
     private static final String CHANNEL_PATH = "main";
@@ -85,6 +85,9 @@ public final class LibNet {
             HeadshotRuleSyncS2CPacket::decode,
             HeadshotRuleSyncS2CPacket::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(nextMessageId++, com.xlxyvergil.xlvlib.shield.ShieldPacket.class,
+            com.xlxyvergil.xlvlib.shield.ShieldPacket::encode, com.xlxyvergil.xlvlib.shield.ShieldPacket::decode,
+            com.xlxyvergil.xlvlib.shield.ShieldPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         Xlvlib.LOGGER.debug("xlvlib: 网络通道 xlvlib:{} 已注册，协议版本 {}", CHANNEL_PATH, PROTOCOL_VERSION);
     }
 }

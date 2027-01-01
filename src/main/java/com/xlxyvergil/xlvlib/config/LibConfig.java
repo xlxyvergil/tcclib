@@ -102,6 +102,7 @@ public final class LibConfig {
                 "gunsmithlib:bullet_damage",
         // 默认排除的属性注册名（按实际命名空间登记）
                 "xlvergilbaubles:imaginary_damage_resistance",
+                "xlvlib:shield_regen_delay", "xlvlib:shield_break_extra_delay",
                 "minecraft:generic.movement_speed", "minecraft:bounciness", "minecraft:burning_time", "minecraft:gravity",
                 "taa:explosion_knockbacknew", "taa:explosion_enabled",
                 "taa:ignitefire", "taa:inaccuracy", "taa:inaccuracy_stand",

@@ -14,7 +14,7 @@ DirectHealthDamage.strike(owner, target, amount);
 
 ## 注册规则
 
-在模组初始化时调用一次；不要在进服、每次装备或每次受伤时重复注册。规则按 ID 字典序执行，重复 ID 会抛异常。无规则时不改变常规结算。
+在模组初始化时调用一次；不要在进服、每次装备或每次受伤时重复注册。规则按 ID 字典序执行，重复 ID 会抛异常。无规则时不会添加规则减伤，但护盾与独立门控仍生效。
 
 ```java
 CombatRegistry.register("example:defense", new CombatRule() {
@@ -24,7 +24,7 @@ CombatRegistry.register("example:defense", new CombatRule() {
 });
 ```
 
-- 普通受击：先依次 `amplify`，再依次 `mitigate`。不要再通过另一个事件重复减伤。Forge 1.20.1 在 LivingHurtEvent NORMAL 计算，LivingDamageEvent NORMAL 检查冷却；NeoForge 1.21.1 在 LivingIncomingDamageEvent NORMAL 依次处理。
-- 外部直接写低生命和 `strike`：只走 `mitigate` 与冷却，`source` 为 null。普通扣血与读档写入有单次标记，不重复结算。不要在减伤函数中再次修改目标生命。
+- 普通受击：Forge 在 `LivingHurtEvent` 中处理（NORMAL 依次 `amplify` 再 `mitigate`，LOWEST 检查旧冷却与独立盾门控并扣盾），事件发生在原版格挡与无敌帧裁剪之后、护甲之前；NeoForge 在 `LivingIncomingDamageEvent` 中按同样优先级处理（原版格挡与帧裁剪之前）。护盾吸收后本次伤害归零，只有无盾且无门控、未被冷却阻挡的伤害才进入原版护甲/吸收。不要再通过另一个事件重复减伤。
+- 外部直接写低生命、同步生命写入和 `strike`：只走 `mitigate` 与旧冷却，`source` 为 null，不扣护盾；在扣血放通处先检查 `ShieldEngine.blocksHealthDamage`，实际护盾大于 0 或门控期间阻止生命下降且不扣盾，无盾无门控才放行。普通扣血与读档写入有单次标记，不重复结算；管理写 `HealthWriteScope.setHealthManaged(entity, value)` 与存档标记写绕过该门控。外部未标记的直接写血无法区分管理行为和伤害。不要在减伤函数中再次修改目标生命。
 - `cooldownTicks`：取各规则最大值，按目标 UUID 共享窗口。无冷却返回 0；取消或完全吸收的普通命中不会启动窗口。
 - `afterDamage`：服务端 `LivingEntity.hurt` 成功返回、生命净下降且目标仍存活时通知，排除标准状态效果 tick。每段独立，不按弹丸或 tick 合并。回调仍须自行校验责任实体、投射物、药水、目标及装备。不要在回调中无条件再次调用 `hurt`。

@@ -18,6 +18,7 @@ public final class DirectHealthDamage {
         float current = target.getHealth();
         boolean mirrored = current != data.get(healthId);
         if (!Float.isFinite(current) || current <= 0.0F) return;
+        if (com.xlxyvergil.xlvlib.shield.ShieldEngine.INSTANCE.blocksHealthDamage(target)) return;
         float reduced = CombatRegistry.cooldown(target, CombatRegistry.mitigate(target, null, amount));
         if (!Float.isFinite(reduced) || reduced <= 0.0F) return;
         float next = Math.max(0.0F, current - reduced);
