@@ -23,8 +23,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 客户端调试叠加层：仅当原版 F3+B 碰撞箱调试开启时，在实体原版白色碰撞箱之外用黄色线框叠加当前
- * 生效的爆头/弱点区域，不与原版碰撞箱绘制互相干扰。
+ * 客户端调试叠加层：仅当原版 F3+B 碰撞箱调试开启时，在实体原版碰撞箱之外用黄色线框叠加原版
+ * 单框画不出来的弱点子区域（通用上部 1/3、{@code local} 头部盒、部分 {@code aabb} 范围盒）。
  *
  * <p>绘制规则来自 {@link HeadshotRules} 的只读调试视图（{@code displayRanges}/{@code hasConfiguredRanges}/
  * {@code isWeakPointPart}）：客户端保存了服务端同步的生效规则表快照时以该快照为准（与服务端判定所用规则
@@ -35,13 +35,13 @@ import net.minecraftforge.fml.common.Mod;
  *       {@code getYRot()} 绕 Y 轴旋转，使局部 +Z 与身体朝向一致（与 {@code HeadshotRules.toLocal}
  *       互逆）。</li>
  *   <li>没有配置范围盒的生物（{@link LivingEntity}）绘制兜底区域：真实碰撞箱小于 1×1×1 块
- *       （最大边长小于 1.0 格）时绘制整个碰撞箱，否则绘制真实碰撞箱上部 1/3。非生物只有在
- *       数据包显式配置了 {@code head_ranges} 时才绘制，物品、弹射物等不会被刷屏。</li>
- *   <li>多方块部件（{@link PartEntity}）仅在 {@link HeadshotRules#isWeakPointPart(PartEntity)}
- *       判定为弱点时绘制该部件自身的碰撞箱；非弱点部件不绘制，也不回退到通用上部 1/3。</li>
- *   <li>多部位实体（{@code entity.isMultipartEntity()}）自身不绘制任何整体碰撞箱范围盒（即使
- *       配置了 {@code head_ranges}），只按各部件的实际碰撞箱绘制弱点部件，与原版 F3+B 为每个
- *       部件单独画框的方式一致。</li>
+ *       （最大边长小于 1.0 格）时整箱弱点，否则绘制真实碰撞箱上部 1/3。非生物只有在数据包显式
+ *       配置了 {@code head_ranges} 时才绘制，物品、弹射物等不会被刷屏。</li>
+ *   <li>整箱都是弱点的实体（小碰撞箱整箱规则，或配置的 {@code head_ranges} 正好是 {@code [0,0,0]..[1,1,1]}）
+ *       不在本叠加层里重复绘制：原版 F3+B 画出的白色实体框已由 {@code ClientHitboxColorMixin} 直接改成黄色。</li>
+ *   <li>多部位部件与多部位实体不在本叠加层里绘制：原版 F3+B 为每个部件画的绿色部件框由
+ *       {@code ClientHitboxColorMixin} 按 {@link HeadshotRules#isWeakPointPart(PartEntity)} 直接改成黄色，
+ *       位置、插值与批次全部沿用原版代码。</li>
  * </ul>
  *
  * <p>触发条件与原版 {@code EntityRenderDispatcher} 渲染碰撞箱一致：F3+B 开启
@@ -49,10 +49,10 @@ import net.minecraftforge.fml.common.Mod;
  * 可见（{@code !entity.isInvisible()}）。颜色固定为黄色 RGBA (1, 1, 0, 1)，只画线框边，不填充面。
  * 本类只在物理客户端加载（{@code value = Dist.CLIENT}），服务端不会加载任何客户端类。</p>
  *
- * <p>黄色线框只是调试显示：每个盒绘制前都经 {@link HeadshotOverlayGeometry#inset(AABB)} 各轴向内收缩
- * （每侧 0.03 格，且不超过该轴尺寸的 1/10），避免与完全重合的原版白色/绿色碰撞箱线框在深度测试里
- * 互相遮挡而看不见；位置按 {@code partialTick} 对实体（含部件）插值平移，与原版 F3+B 的框保持同步。
- * 收缩与插值都不影响服务端的命中判定。</p>
+ * <p>叠加层只负责原版单框画不出的子区域。每个盒绘制前都经 {@link HeadshotOverlayGeometry#inset(AABB)}
+ * 各轴向内收缩（每侧 0.03 格，且不超过该轴尺寸的 1/10），避免与原版碰撞箱的侧面/顶面在深度测试里
+ * 重合而看不见；位置按 {@code partialTick} 对实体插值平移，与原版 F3+B 的框保持同步。收缩与插值都
+ * 不影响服务端的命中判定。</p>
  */
 @Mod.EventBusSubscriber(modid = Xlvlib.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class HeadshotDebugRenderer {
@@ -82,21 +82,9 @@ public final class HeadshotDebugRenderer {
         boolean drawn = false;
         for (Entity entity : level.entitiesForRendering()) {
             if (entity == null || entity.isInvisible()) continue;
-            if (entity instanceof PartEntity<?> part) {
-                if (drawPart(poseStack, consumer, camera, part, partialTick)) drawn = true;
-                continue;
-            }
-            if (entity.isMultipartEntity()) {
-                // 多部位实体跟随实际部位绘制：不画整体碰撞箱的范围盒，只标记弱点部件自身的框。
-                PartEntity<?>[] parts = entity.getParts();
-                if (parts != null) {
-                    for (PartEntity<?> part : parts) {
-                        if (part == null || part.isInvisible()) continue;
-                        if (drawPart(poseStack, consumer, camera, part, partialTick)) drawn = true;
-                    }
-                }
-                continue;
-            }
+            // 部件与多部位实体、以及整箱弱点的实体由原版碰撞箱渲染 + mixin 改色负责，不在这里重复画。
+            if (entity instanceof PartEntity<?> || entity.isMultipartEntity()) continue;
+            if (HeadshotRules.isWholeBoxWeakPoint(entity)) continue;
             if (drawRanges(poseStack, consumer, camera, entity, partialTick)) drawn = true;
         }
         if (drawn) {
@@ -147,30 +135,6 @@ public final class HeadshotDebugRenderer {
             poseStack.popPose();
         }
         return drawn;
-    }
-
-    /** 弱点部件绘制其自身碰撞箱；非弱点部件返回 false 且不绘制任何内容。 */
-    private static boolean drawPart(PoseStack poseStack, VertexConsumer consumer, Vec3 camera, PartEntity<?> part,
-                                    float partialTick) {
-        if (!HeadshotRules.isWeakPointPart(part)) return false;
-        AABB box = part.getBoundingBox();
-        if (box == null) return false;
-        double originX = part.getX();
-        double originY = part.getY();
-        double originZ = part.getZ();
-        AABB relative = box.move(-originX, -originY, -originZ);
-        // 原版 F3+B 用插值后的部件位置画绿色部件框，这里同样插值，让黄框跟它保持同步。
-        double renderX = Mth.lerp(partialTick, part.xOld, originX);
-        double renderY = Mth.lerp(partialTick, part.yOld, originY);
-        double renderZ = Mth.lerp(partialTick, part.zOld, originZ);
-        // 弱点部件盒与原版部件框完全重合，向内收缩后画在它内侧才看得见。
-        AABB visible = HeadshotOverlayGeometry.inset(relative);
-        if (visible == null) return false;
-        poseStack.pushPose();
-        poseStack.translate(renderX - camera.x, renderY - camera.y, renderZ - camera.z);
-        LevelRenderer.renderLineBox(poseStack, consumer, visible, YELLOW_RED, YELLOW_GREEN, YELLOW_BLUE, YELLOW_ALPHA);
-        poseStack.popPose();
-        return true;
     }
 
     /** 把归一化 {@code [0,1]} 比例范围换算到真实碰撞箱（已平移到实体脚底原点）。 */

@@ -6,6 +6,6 @@
   "refmap": "xlvlib.refmap.json",
   "mixins": [ "BowItemMixin", "CrossbowItemMixin", "LivingCrossbowDurationMixin", "LivingEntityActiveEffectsGuardMixin", "QiXiZheBiMixin", "CombatMixins$HealthId", "CombatMixins$Living", "CombatMixins$PlayerDamage", "CombatMixins$Data",
     "StackEffectInstanceMixin", "StackEffectPacketMixin" ],
-  "client": [ "ClientStackEffectMixin" ],
+  "client": [ "ClientStackEffectMixin", "ClientHitboxColorMixin" ],
   "injectors": { "defaultRequire": 1 }
 }
