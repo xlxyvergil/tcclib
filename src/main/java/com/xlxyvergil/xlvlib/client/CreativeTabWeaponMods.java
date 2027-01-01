@@ -52,6 +52,26 @@ public final class CreativeTabWeaponMods {
         return List.copyOf(entries);
     }
 
+    /**
+     * 按同一固定稀有度规则排序任意内容模组声明的变体源；筛选与建栈方式由调用方提供。
+     * 内容模组只需声明变体数据（含 rarity）与宿主建栈方式，不自行编写排序。
+     */
+    public static List<CardEntry> sortedVariants(
+            com.xlxyvergil.xlvlib.variant.plain.ItemVariantDatapackSource source,
+            @javax.annotation.Nullable java.util.function.Predicate<ItemVariantDefinition> filter,
+            java.util.function.Function<ResourceLocation, ItemStack> factory) {
+        List<CardEntry> entries = new ArrayList<>();
+        if (source == null || factory == null) return List.of();
+        for (ItemVariantDefinition def : source.variants().values()) {
+            if (filter != null && !filter.test(def)) continue;
+            ItemStack stack = factory.apply(def.id());
+            if (stack == null || stack.isEmpty()) continue;
+            entries.add(new CardEntry(LibRarities.order(def.rarityId()), def.id().toString(), stack));
+        }
+        entries.sort(Comparator.comparingInt(CardEntry::rarityOrder).thenComparing(CardEntry::variantId));
+        return List.copyOf(entries);
+    }
+
     /** 将全部武器改装卡按固定稀有度顺序追加到创造页输出。 */
     public static void addSorted(CreativeModeTab.Output output, Item[] hosts) {
         addSorted(output, null, hosts);

@@ -2,13 +2,11 @@ package com.xlxyvergil.xlvlib.recipe;
 
 import com.xlxyvergil.xlvlib.recipe.ShopEntryRecipe;
 import com.xlxyvergil.xlvlib.registry.LibContent;
-import com.xlxyvergil.xlvlib.registry.LibRarities;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeManager;
-import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nullable;
@@ -38,27 +36,7 @@ public final class ShopCatalogManager {
     /**
      * 同价时按道具 id 的 path 排序；path 相同（理论上不会）再用配方 id 兜底，保证稳定。
      */
-    private static final Comparator<ShopEntryRecipe> ORDER = (a, b) -> {
-        int byRarity = Integer.compare(LibRarities.orderOf(a.stack()), LibRarities.orderOf(b.stack()));
-        if (byRarity != 0) {
-            return byRarity;
-        }
-        int byPrice = Integer.compare(a.price(), b.price());
-        if (byPrice != 0) {
-            return byPrice;
-        }
-        int byItemId = itemPath(a).compareTo(itemPath(b));
-        if (byItemId != 0) {
-            return byItemId;
-        }
-        return a.getId().compareTo(b.getId());
-    };
-
-    /** 道具 id 去掉 modid 后的部分（注册名的 path）。 */
-    private static String itemPath(ShopEntryRecipe recipe) {
-        ResourceLocation key = ForgeRegistries.ITEMS.getKey(recipe.item());
-        return key == null ? "" : key.getPath();
-    }
+    private static final Comparator<ShopEntryRecipe> ORDER = ShopDisplayRules.entries();
 
     /** 客户端配方表来源；服务端永远是 {@code null}。 */
     private static volatile Supplier<RecipeManager> clientSource = () -> null;

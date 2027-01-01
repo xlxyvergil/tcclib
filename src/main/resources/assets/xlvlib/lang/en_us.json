@@ -235,6 +235,7 @@
   "tooltip.minecraft.rarity.uncommon": "§7Rarity: §bUncommon",
   "tooltip.xlvlib.bound": "After use, requires a Collapse Crystal in inventory to unequip.",
   "tooltip.xlvlib.invalid_variant": "Invalid item: variant data missing",
+  "tooltip.xlvlib.card_data_invalid": "Invalid attribute data; this card's attribute bonuses are disabled.",
   "tooltip.xlvlib.modifier.plus": "+%s %s",
   "tooltip.xlvlib.modifier.take": "-%s %s",
   "tooltip.xlvlib.rarity.rift": "§7Rarity: §dRiven",
