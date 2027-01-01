@@ -8,23 +8,32 @@ import com.xlxyvergil.xlvlib.riven.RivenItem;
 import com.xlxyvergil.xlvlib.util.GunTypeChecker;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.TridentItem;
+import net.minecraftforge.common.ToolAction;
 import net.minecraftforge.common.ToolActions;
 
 import javax.annotation.Nullable;
+import java.util.List;
 
 /**
  * 武器/改装件兼容性判定：武器分类、是否可改装、能否把某改装件装到某武器上。
  */
 public final class WeaponModCompatibility {
+
+    /**
+     * 算近战的采集/劈砍类工具动作：原版工具类与按同一口径实现的模组工具（如 Tetra 模块工具、Tinkers 工具）统一按动作判定。
+     */
+    private static final List<ToolAction> MELEE_DIG_ACTIONS = List.of(
+            ToolActions.SWORD_DIG, ToolActions.AXE_DIG, ToolActions.HOE_DIG,
+            ToolActions.PICKAXE_DIG, ToolActions.SHOVEL_DIG);
 
     private WeaponModCompatibility() {
     }
@@ -65,39 +74,50 @@ public final class WeaponModCompatibility {
     }
 
     /**
-     * 近战武器口径：按下列顺序判定——
+     * 近战武器口径（按下列顺序判定）：
      *
-     * <p>斧（{@link AxeItem}）、镐（{@link PickaxeItem}）、锹（{@link ShovelItem}）、锄（{@link HoeItem}）算近战；
-     * 其它可执行 {@code PICKAXE_DIG} / {@code SHOVEL_DIG} 的物品不算近战；
-     * 占用盔甲槽或可执行 {@code SHIELD_BLOCK} 的不算；三叉戟（{@link TridentItem}）算近战；
-     * 其余要求可执行 {@link ToolActions#SWORD_DIG}，或物品自身主手基础 {@link Attributes#ATTACK_DAMAGE}
-     * 存在 {@code amount > 0} 的修饰符。只看物品基础属性，不读实体加成或已安装改装件写入的动态修饰符。</p>
+     * <p>原版工具类（{@link AxeItem}、{@link PickaxeItem}、{@link ShovelItem}、{@link HoeItem}）与三叉戟
+     * （{@link TridentItem}）算近战；可执行 {@link ToolActions#SWORD_DIG}、{@link ToolActions#AXE_DIG}、
+     * {@link ToolActions#HOE_DIG}、{@link ToolActions#PICKAXE_DIG}、{@link ToolActions#SHOVEL_DIG} 的也算近战
+     * （原版类与模组工具统一口径）；占用盔甲槽（HEAD/CHEST/LEGS/FEET）的不算；其余看物品自身主手基础
+     * {@link Attributes#ATTACK_DAMAGE} 是否存在 {@code amount > 0} 的修饰符。只读物品基础属性，不读实体加成或
+     * 已安装改装件写入的动态修饰符。</p>
      */
     private static boolean isMeleeWeapon(ItemStack stack) {
         if (stack.getItem() instanceof AxeItem || stack.getItem() instanceof PickaxeItem
-                || stack.getItem() instanceof ShovelItem || stack.getItem() instanceof HoeItem) {
+                || stack.getItem() instanceof ShovelItem || stack.getItem() instanceof HoeItem
+                || stack.getItem() instanceof TridentItem) {
             return true;
         }
-        if (stack.canPerformAction(ToolActions.PICKAXE_DIG) || stack.canPerformAction(ToolActions.SHOVEL_DIG)) {
+        for (ToolAction action : MELEE_DIG_ACTIONS) {
+            if (stack.canPerformAction(action)) {
+                return true;
+            }
+        }
+        if (isArmorSlot(stack)) {
             return false;
         }
-        if (LivingEntity.getEquipmentSlotForItem(stack) != EquipmentSlot.MAINHAND
-                || stack.canPerformAction(ToolActions.SHIELD_BLOCK)) {
-            return false;
-        }
-        if (stack.getItem() instanceof TridentItem) {
-            return true;
-        }
-        return stack.canPerformAction(ToolActions.SWORD_DIG)
-                || stack.getItem().getAttributeModifiers(EquipmentSlot.MAINHAND, stack)
+        return stack.getItem().getAttributeModifiers(EquipmentSlot.MAINHAND, stack)
                 .get(Attributes.ATTACK_DAMAGE).stream()
                 .anyMatch(modifier -> modifier.getAmount() > 0);
     }
 
-    /** 是否是可改装的武器：非空、数量 1、最大堆叠 1、且分类为枪械/弓弩/合格近战之一。 */
+    /** 按可装备槽排除盔甲：HEAD / CHEST / LEGS / FEET 不参与近战判定；“也可放副手”的物品不排除。 */
+    private static boolean isArmorSlot(ItemStack stack) {
+        EquipmentSlot slot = stack.getEquipmentSlot();
+        if (slot == null) {
+            Equipable equipable = Equipable.get(stack);
+            if (equipable != null) {
+                slot = equipable.getEquipmentSlot();
+            }
+        }
+        return slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST
+                || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET;
+    }
+
+    /** 是否是可改装的武器：非空、数量 1、且分类为枪械/弓弩/合格近战之一。 */
     public static boolean isModifiable(@Nullable ItemStack stack) {
-        return stack != null && !stack.isEmpty() && stack.getCount() == 1
-                && stack.getMaxStackSize() == 1 && classify(stack) != null;
+        return stack != null && !stack.isEmpty() && stack.getCount() == 1 && classify(stack) != null;
     }
 
     /**
