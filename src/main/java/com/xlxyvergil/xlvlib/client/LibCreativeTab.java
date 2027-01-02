@@ -24,7 +24,7 @@ public final class LibCreativeTab {
 
     /** 工作台 2 + 融合容器 1。 */
     public static final int ENTRY_COUNT = 6;
-    public static final ResourceLocation TAB_ID = new ResourceLocation(Xlvlib.MODID, "main");
+    public static final ResourceLocation TAB_ID = LibCreativeTabs.pageId(Xlvlib.MODID, "main");
     public static final ResourceKey<CreativeModeTab> TAB_KEY =
             ResourceKey.create(Registries.CREATIVE_MODE_TAB, TAB_ID);
 
@@ -33,7 +33,7 @@ public final class LibCreativeTab {
 
     /** 由 {@link Xlvlib} 构造器调用：把本库创造页登记进 Lib 的统一页表。 */
     public static void register() {
-        LibCreativeTabs.register(TAB_ID, LibCreativeTabs.ORDER_LIB,
+        LibCreativeTabs.register(TAB_ID,
                 builder -> builder
                         .title(Component.translatable("itemGroup.xlvlib.main"))
                         .icon(() -> new ItemStack(LibContent.FUSION_VESSEL.get())),
