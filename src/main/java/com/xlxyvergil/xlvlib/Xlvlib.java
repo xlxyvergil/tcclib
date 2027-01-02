@@ -2,6 +2,8 @@ package com.xlxyvergil.xlvlib;
 
 import com.mojang.logging.LogUtils;
 import com.xlxyvergil.xlvlib.attribute.LibAttributes;
+import com.xlxyvergil.xlvlib.client.LibCreativeTab;
+import com.xlxyvergil.xlvlib.client.LibCreativeTabs;
 import com.xlxyvergil.xlvlib.client.fx.FxClientLifecycle;
 import com.xlxyvergil.xlvlib.combo.ComboStorage;
 import com.xlxyvergil.xlvlib.combat.CombatEvents;
@@ -150,6 +152,10 @@ public class Xlvlib {
 
         // 创造页填充：BuildCreativeModeTabContentsEvent 在 mod 总线上触发（仅客户端）
         modBus.register(TabFillingRegistry.class);
+        // 创造页统一登记：页的注册、页内排序、页间相邻链全部由 Lib 运行期生成。
+        // 下游模组在各自构造期调用 LibCreativeTabs.register(...) 即可。
+        modBus.register(LibCreativeTabs.class);
+        LibCreativeTab.register();
 
         // 客户端 FX 生命周期接线（仅客户端）：资源重载、退出与断开世界时清理共享 FX 运行时。
         // 专用服不进入该分支，FMLEnvironment 判断在构造器内求值，客户端类不会被专用服加载。
