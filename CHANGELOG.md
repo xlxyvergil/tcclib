@@ -13,6 +13,26 @@
 自 0.2.0 起重新以 jarJar 内嵌 Fused Critical Core（1.0.4）与 SimpleBedrockModel（2.6.2）。
 发布文件名为 `xlvlib-<mod_version>-<minecraft_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.5.6-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1。
+
+- 新增统一护盾系统与 HUD：所有活体可通过 `xlvlib:shield_capacity`、恢复倍率、恢复延迟和破盾额外延迟等属性获得护盾，支持受击吸收、破盾门控、延迟恢复、恢复峰值、实体持久化与 `ShieldApi` / `ShieldListener` 公共接口；护盾直接承受 `CombatRule` 处理后的伤害，规则减免对护盾同样生效。NeoForge 护盾在 `LivingDamageEvent.Pre`（金心之前、扣血之前）结算，HUD 与快捷栏左侧对齐并隔离持枪姿态影响。
+- 扩充武器改装框架：重构改装件完整定义 ID 与卡牌数据，新增 `SlotProvider`、跨模组套装定义与逐槽套装查询、套装可选翻译键，改装卡、tooltip 与催化材料支持下游扩展；新增泰辛工作台原生页面与共享改装会话，并修正工作台 tooltip 的物品栈上下文与重复出售行。
+- 统一展示与排序规则：普通道具由 Lib 统一渲染 tooltip 并声明稀有度，商店名称颜色改用稀有度色码，创造页物品栈按宿主分组与稀有度统一排序；新增裂罅类型定义管理与校验，修正近战武器口径与可改装判定。
+- 扩充爆头与弱点规则：支持跨模组多部件 Boss、末影龙与九头蛇颈部及 SRG 部件名回退，新增钢铁守护者弱点规则；更新碰撞箱显示、小碰撞箱判定与 F3+B 弱点部件绘制。
+
+### English
+
+For NeoForge 1.21.1.
+
+- Added a unified shield system and HUD: all living entities can use `xlvlib:shield_capacity`, regeneration multiplier, regeneration delay and break extra delay attributes for shield absorption, break gating, delayed regeneration, peak tracking, entity persistence and the public `ShieldApi` / `ShieldListener` interfaces. Shields take damage after `CombatRule` processing, so combat mitigation also applies to shields. On NeoForge, shields settle in `LivingDamageEvent.Pre` (before golden hearts, before health); the HUD aligns to the left edge of the hotbar and ignores held-item HUD pose transforms.
+- Expanded the weapon modification framework: reworked full definition IDs and mod card data, added `SlotProvider`, cross-mod set definitions with per-slot set queries and optional set translation keys, and made mod cards, tooltips and catalyze materials extensible for addons. Added native Teshin workbench pages and shared modding sessions, and fixed workbench tooltip stack context and duplicate sell lines.
+- Unified display and sorting rules: standard items now use Lib tooltips with rarity declarations, shop name colors follow rarity colors, and creative tab stacks are sorted by host group and rarity. Added riven type definition management and validation, and corrected melee weapon categories and modifiable checks.
+- Expanded headshot and weak-point rules: support for cross-mod multipart bosses, the Ender Dragon, hydra necks and SRG part-name fallback, plus a Steel Guardian weak-point rule. Updated hitbox overlay geometry, small-hitbox detection and F3+B weak-point part rendering.
+
 ## v0.5.5-1.21.1
 
 ### 中文
