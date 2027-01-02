@@ -2,6 +2,8 @@ package com.xlxyvergil.xlvlib.combo.combat;
 
 import com.xlxyvergil.fusedcritcore.event.CritParametersEvent;
 import com.xlxyvergil.xlvlib.combo.ComboApi;
+import com.xlxyvergil.xlvlib.combo.ComboCritBonusApi;
+import com.xlxyvergil.xlvlib.combo.ComboGainBonusApi;
 import com.xlxyvergil.xlvlib.combo.ComboState;
 import com.xlxyvergil.xlvlib.combo.ComboStorage;
 import com.xlxyvergil.xlvlib.combo.ComboSync;
@@ -23,7 +25,7 @@ public final class ComboCombat {
     private ComboCombat() {}
 
     private static void addHitCombo(ServerPlayer player, ComboState state) {
-        double extra = ComboCardValues.read(player.getMainHandItem()).extra();
+        double extra = ComboGainBonusApi.sum(player);
         long whole = (long) Math.min(Integer.MAX_VALUE - 1.0, Math.floor(extra));
         int fraction = extra > whole && player.getRandom().nextDouble() < extra - whole ? 1 : 0;
         ComboApi.addCombo(player, state, (int) Math.min(Integer.MAX_VALUE, 1L + whole + fraction));
@@ -31,7 +33,7 @@ public final class ComboCombat {
 
     @SubscribeEvent
     public static void onCritical(CritParametersEvent event) {
-        // Blood Rush and Gladiator set pieces modify the core's melee roll, not a second vanilla crit roll.
+        // Content-mod providers modify the core's melee roll, never a second vanilla crit roll.
         if (!(event.getAttacker() instanceof ServerPlayer player)
                 || event.getSource().getDirectEntity() != player
                 || !GunTypeChecker.isHoldingMeleeWeapon(player)) return;
@@ -42,20 +44,8 @@ public final class ComboCombat {
         tick(player, state);
         int tier = ComboApi.snapshot(player, state).multiplier();
         if (tier == 0) return;
-        ComboCardValues.Values values = ComboCardValues.read(player.getMainHandItem());
-        double bonus = CritMath.critChanceBonus(values.crit(), tier) + com.xlxyvergil.xlvlib.combo.ComboCritBonusApi.sum(player, tier);
+        double bonus = ComboCritBonusApi.sum(player, tier);
         if (bonus > 0) event.setCritChance(event.getCritChance() + bonus);
-    }
-
-    /** 暴击事件内的纯计算：每层连击倍率的贡献 × 当前倍率，异常输入返回 0。 */
-    static final class CritMath {
-        private CritMath() { }
-
-        static double critChanceBonus(double perMultiplier, int tier) {
-            if (tier <= 0 || !Double.isFinite(perMultiplier) || perMultiplier <= 0.0) return 0.0;
-            double bonus = perMultiplier * tier;
-            return Double.isFinite(bonus) ? bonus : 0.0;
-        }
     }
 
     public static void tick(ServerPlayer player, ComboState state) {
