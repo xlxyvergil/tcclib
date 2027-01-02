@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * XLVLib 暴击判定的通用扩展点：内容模组注册 provider，按玩家当前状态返回额外加算暴击率。
- * 回调只在近战直接命中且连击倍率 &gt; 0 的暴击事件内被调用，与 Blood Rush 加算合并。
+ * 回调只在近战直接命中且连击倍率 &gt; 0 的暴击事件内被调用，所有已注册 provider 的结果加算合并。
  */
 public final class ComboCritBonusApi {
     @FunctionalInterface
