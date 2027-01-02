@@ -19,6 +19,8 @@ public final class ModdingTooltips {
 
     /** 卡极性行语言键（{@code §7极性：§f%s}）。 */
     public static final String MOD_POLARITY_KEY = "xlvlib.tooltip.mod_polarity";
+    /** 卡极性标签语言键（{@code §7极性：}，不带极性名；图标 tooltip 行用「标签 + 图标」形式）。 */
+    public static final String MOD_POLARITY_LABEL_KEY = "xlvlib.tooltip.mod_polarity_label";
     /** 基础容量消耗行语言键（{@code §7基础容量消耗：§e%s}）。 */
     public static final String CAPACITY_BASE_KEY = "xlvlib.tooltip.capacity_base";
     /** 元数据缺失/非法的红色诊断行语言键。 */
@@ -30,6 +32,11 @@ public final class ModdingTooltips {
     /** 极性行（未烘焙格式码的 Component）；文本匹配/图标替换可复用同一份构造。 */
     public static Component polarityLine(ModdingPolarity polarity) {
         return Component.translatable(MOD_POLARITY_KEY, Component.translatable(polarity.translationKey()));
+    }
+
+    /** 极性标签（未烘焙格式码的 {@code §7极性：}，不含极性名）；图标 tooltip 行的左侧文案。 */
+    public static Component polarityLabel() {
+        return Component.translatable(MOD_POLARITY_LABEL_KEY);
     }
 
     /**

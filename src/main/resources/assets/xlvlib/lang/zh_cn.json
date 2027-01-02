@@ -231,6 +231,7 @@
   "xlvlib.tooltip.click_set": "§7点击设置/更换（消耗 Forma ×1）",
   "xlvlib.tooltip.fusion_level": "§7等级: §e%d§7/§e%d",
   "xlvlib.tooltip.mod_polarity": "§7极性：§f%s",
+  "xlvlib.tooltip.mod_polarity_label": "§7极性：",
   "xlvlib.tooltip.mod_slot": "§7槽位：§f%s",
   "xlvlib.tooltip.modding_invalid": "§c元数据缺失或非法",
   "xlvlib.tooltip.polarity_empty": "§7极性：§8未设置",

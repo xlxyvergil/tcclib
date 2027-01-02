@@ -2,6 +2,7 @@ package com.xlxyvergil.xlvlib.client;
 
 import com.mojang.datafixers.util.Either;
 import com.xlxyvergil.xlvlib.Xlvlib;
+import com.xlxyvergil.xlvlib.client.modding.ModdingTooltips;
 import com.xlxyvergil.xlvlib.client.modding.PolarityTooltipComponent;
 import com.xlxyvergil.xlvlib.modding.ModCardItem;
 import com.xlxyvergil.xlvlib.modding.ModdingCapacity;
@@ -49,7 +50,7 @@ import java.util.List;
  *   <li>融合等级行：仅 当前变体 JSON 配置了 maxLevel &gt; 0 且语言键存在时显示；
  *       未配置 maxLevel 的变体没有等级系统，不显示等级行。</li>
  *   <li>改装元数据行（仅 经 {@link ModdingMetadataResolver} 判定）：
- *       合法元数据在等级行之后追加极性行（图标 + 极性名）与当前等级的基础容量消耗行
+ *       合法元数据在等级行之后追加极性行（极性标签 + 极性图标，不重复显示极性名）与当前等级的基础容量消耗行
  *       （{@code ModdingCapacity.baseCost(meta, level + 1)}，0 级按容量第 1 档；空槽/无匹配前的原价）；
  *       元数据缺失/非法的 带元数据的卡显示红色诊断行；无元数据卡完全豁免、不加任何行；</li>
  *   <li>稀有度整行：取 {@link LibRarities#lines}（数据包定义的 rarity，退回物品当前稀有度反查）；</li>
@@ -62,7 +63,8 @@ import java.util.List;
  *   <li>以上各类行一起插在物品名之后（index 1），顺序 等级 → 极性 → 基础容量消耗（或缺失诊断）→ 稀有度 → 槽位 → 限定 → 出售价；
  *       各宿主自己的效果行由 {@code appendVariantTooltip} 生成，排在这些行之后；</li>
  *   <li>渲染阶段：tooltip 限宽 160，并把底部夹到屏幕底部预留 64px 之上；{@code GatherComponents} 同时把极性文本行
- *       至多替换一次为带真实图标的 {@link PolarityTooltipComponent}（找不到该行/无有效图标时保留纯文字回退）。</li>
+ *       至多替换一次为「§7极性：+ 10×10 极性图标」的 {@link PolarityTooltipComponent}
+ *       （找不到该行/无有效图标/缺标签语言键时保留纯文字回退「极性：极性名」）。</li>
  * </ol>
  *
  * <p>{@code value = Dist.CLIENT}：专用服务器上 FML 的自动订阅扫描会跳过本类，不会加载客户端类。</p>
@@ -73,8 +75,8 @@ public final class ModdingItemTooltipHandler {
     /** 融合等级行语言键（沿用旧键名，不新增）。 */
     private static final String LEVEL_KEY = "xlvlib.tooltip.fusion_level";
 
-    /** 卡极性行语言键（{@code §7极性：§f%s}）。 */
-    private static final String MOD_POLARITY_KEY = "xlvlib.tooltip.mod_polarity";
+    /** 卡极性行语言键（{@code §7极性：§f%s}）；纯文字回退与文本匹配用。 */
+    private static final String MOD_POLARITY_KEY = ModdingTooltips.MOD_POLARITY_KEY;
     /** 基础容量消耗行语言键（{@code §7基础容量消耗：§e%s}）。 */
     private static final String CAPACITY_BASE_KEY = "xlvlib.tooltip.capacity_base";
     /** 卡元数据缺失/非法的红色诊断行语言键。 */
@@ -111,7 +113,7 @@ public final class ModdingItemTooltipHandler {
         }
 
         // ①b 极性 + 当前显示等级的基础容量消耗（缺失/非法只给红色诊断；无元数据豁免）
-        com.xlxyvergil.xlvlib.client.modding.ModdingTooltips.appendModdingLines(stack, data.level(), lines);
+        ModdingTooltips.appendModdingLines(stack, data.level(), lines);
 
         // ② 稀有度整行：缺键时库返回空列表（不会多出空行）
         ResourceLocation rarityId = rarityIdOf(stack);
@@ -217,9 +219,10 @@ public final class ModdingItemTooltipHandler {
     }
 
     /**
-     * 在 {@code GatherComponents} 的可修改元素表里，把 onTooltip 加入的那一条极性文本行替换为带真实 10×10 图标的
-     * {@link PolarityTooltipComponent}。只替换第一次命中的 left 文本；不改动/不新增其它元素；找不到（例如非物品
-     * 事件路径、文本被别的模组改写、语言键缺失）时什么都不做，保留纯文字回退。{@code none} 极性没有对应贴图，同样保留文字。
+     * 在 {@code GatherComponents} 的可修改元素表里，把 onTooltip 加入的那一条极性文本行替换为
+     * 「极性标签 + 真实 10×10 极性图标」的 {@link PolarityTooltipComponent}（极性名由图标取代）。
+     * 只替换第一次命中的 left 文本；不改动/不新增其它元素；找不到（例如非物品事件路径、文本被别的模组改写、
+     * 标签或极性语言键缺失）时什么都不做，保留纯文字回退「极性：极性名」。{@code none} 极性没有对应贴图，同样保留文字。
      */
     private static void replacePolarityLine(RenderTooltipEvent.GatherComponents event, ItemStack stack) {
         ModdingMetadataResolver.Resolution resolution = ModdingMetadataResolver.resolve(stack);
@@ -235,10 +238,11 @@ public final class ModdingItemTooltipHandler {
             return; // 卡极性 none：无图标贴图，保留文字行
         }
         Language language = Language.getInstance();
-        if (!language.has(MOD_POLARITY_KEY) || !language.has(polarity.translationKey())) {
+        if (!language.has(MOD_POLARITY_KEY) || !language.has(ModdingTooltips.MOD_POLARITY_LABEL_KEY)
+                || !language.has(polarity.translationKey())) {
             return;
         }
-        String expected = polarityLine(polarity).getString();
+        String expected = ModdingTooltips.polarityLine(polarity).getString();
         if (expected.isEmpty()) {
             return;
         }
@@ -254,7 +258,7 @@ public final class ModdingItemTooltipHandler {
             }
             try {
                 elements.set(i, Either.<FormattedText, TooltipComponent>right(
-                        new PolarityTooltipComponent(polarity, Component.literal(expected))));
+                        new PolarityTooltipComponent(polarity, ModdingTooltips.polarityLabel())));
             } catch (RuntimeException ignored) {
                 // 只读列表等异常：放弃替换，纯文字行照常显示，绝不影响其它行
             }
