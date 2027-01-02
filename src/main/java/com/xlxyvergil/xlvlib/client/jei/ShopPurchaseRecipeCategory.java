@@ -27,11 +27,11 @@ import java.util.List;
  * 拿它表示价格会直接和商品数量混淆；而且同一页里价格各不相同，画在别处也无法对应。</p>
  *
  * <p>商品走 {@link ShopPurchasePageRecipe#results()}，来自数据包商品表的 {@code Entry#stack()}，
- * 带变体 {@code xlcc_variant}；用 {@code new ItemStack(host)} 的话是紫黑格，玩家也搜不到。</p>
+ * 带变体 {@code xlvlib_variant}；用 {@code new ItemStack(host)} 的话是紫黑格，玩家也搜不到。</p>
  */
 public class ShopPurchaseRecipeCategory implements IRecipeCategory<ShopPurchasePageRecipe> {
 
-    /** JEI 配方类型 id：{@code xlcc:shop_purchase}（JEI 自己的类型不走注册表，不会冲突）。 */
+    /** JEI 配方类型 id：{@code xlvlib:shop_purchase}（JEI 自己的类型不走注册表，不会冲突）。 */
     public static final RecipeType<ShopPurchasePageRecipe> TYPE =
             RecipeType.create(Xlvlib.MODID, "shop_purchase", ShopPurchasePageRecipe.class);
 

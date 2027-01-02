@@ -12,10 +12,10 @@ import net.minecraft.world.item.Rarity;
 import javax.annotation.Nullable;
 
 /**
- * 融合升级规则的唯一实现（XLVLib 0.3.0 自 XLCC 下沉）：NBT 读写、等级上限、EBC、成长公式、
+ * 融合升级规则的唯一实现（XLVLib 通用实现）：NBT 读写、等级上限、EBC、成长公式、
  * level_scale_blacklist、升级消耗、分解产出与出售估值。
  *
- * <p>数值由 {@link EngineSettings.Provider} 提供（XLCC 注册读取自身配置的适配器；无注册时用库默认值）。</p>
+ * <p>数值由 {@link EngineSettings.Provider} 提供（由内容模组注册读取自身配置的适配器；无注册时用库默认值）。</p>
  *
  * <p>1.21.1：自定义 NBT 走 {@link ItemNbtHelper}（{@code minecraft:custom_data} 组件）；稀有度取
  * {@link ItemStack#getRarity()}（物品栈的 {@code minecraft:rarity} 组件）。</p>

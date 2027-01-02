@@ -13,7 +13,7 @@ import java.util.Objects;
  * <p>{@link #stack()} 是引擎从武器 NBT 反序列化出的独立栈（每次读取都是新副本）；
  * 钩子不得依赖其对象身份，也不要修改它。</p>
  *
- * @param group 槽组 id（如 {@code xlvlib:normal} / 扩展注册的 {@code xlcc:special}）
+ * @param group 槽组 id（如 {@code xlvlib:normal} / {@code xlvlib:special}）
  * @param index 组内下标（0 起）
  * @param stack 改装件栈（非 null）
  */

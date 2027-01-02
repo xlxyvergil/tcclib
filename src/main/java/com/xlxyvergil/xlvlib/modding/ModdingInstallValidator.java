@@ -11,18 +11,18 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 
 /**
- * XLCC 注册到 XLVLib {@code WeaponModInstallRules} 的改装容量安装校验器（优先级 {@value #PRIORITY}）。
+ * XLVLib 注册到 {@code WeaponModInstallRules} 的通用改装容量安装校验器（优先级 {@value #PRIORITY}）。
  *
  * <p>只读取 {@link WeaponModInstallContext} 的只读快照并计算，永不修改武器、NBT 或视图；任何异常由
  * XLVLib 统一按拒绝处理。规则：</p>
  * <ol>
- *   <li>只对 XLCC 三个已知槽组的新增/替换生效；第三方数据包加入的未知槽组完全放行（不归 XLCC 管，不破坏其安装）。</li>
- *   <li>只对 {@code xlcc} 命名空间定义的改装件计费；非 XLCC 卡豁免（actual = 0），但仍受所在武器其他槽位已用是否超上限约束。</li>
- *   <li>XLCC 卡元数据缺失/非法：候选 → 拒绝；已有 XLCC 卡（含目标旧卡）→ 拒绝（fail-closed）。</li>
+ *   <li>只对三个已知槽组的新增/替换生效；第三方数据包加入的未知槽组完全放行（不归本校验器管，不破坏其安装）。</li>
+ *   <li>只对声明了改装元数据的改装件计费；无元数据卡豁免（actual = 0），但仍受所在武器其他槽位已用是否超上限约束。</li>
+ *   <li>卡元数据缺失/非法：候选 → 拒绝；已有带元数据的卡（含目标旧卡）→ 拒绝（fail-closed）。</li>
  *   <li>候选卡必须用目标槽组/目标 index 的当前极性结算；其他所有计入槽位 actual 之和（不含目标旧卡）+
  *       候选在目标槽的 actual = finalUsed，仅当 {@code finalUsed <= capacity} 才放行。</li>
- *   <li>上限 = 状态催化 ? 60 : 30；武器 XLCC 状态损坏/只读或 {@code xlvlib_mods} 不可写 → 拒绝。</li>
- *   <li>赋值槽（{@code xlcc:arcane}）新 actual 恒为 0，但仍受其他槽已用是否超上限约束。</li>
+ *   <li>上限 = 状态催化 ? 60 : 30；武器改装状态损坏/只读或 {@code xlvlib_mods} 不可写 → 拒绝。</li>
+ *   <li>赋值槽（{@code xlvlib:arcane}）新 actual 恒为 0，但仍受其他槽已用是否超上限约束。</li>
  *   <li>卸载不经过本校验器；旧超容武器已有卡照常生效，仅拦新增/替换后仍超容的放入。</li>
  * </ol>
  */
@@ -35,10 +35,10 @@ public final class ModdingInstallValidator {
     }
 
     /**
-     * 校验一次放入是否满足 XLCC 容量规则。
+     * 校验一次放入是否满足容量规则。
      *
      * @param context XLVLib 提供的只读安装上下文（{@code currentSlots} 长度 = 当前改装位总数，含目标槽旧卡）
-     * @return {@code true} 仅当本次放入后计入总消耗不超过上限且候选/已有 XLCC 元数据均合法
+     * @return {@code true} 仅当本次放入后计入总消耗不超过上限且候选/已有改装元数据均合法
      */
     public static boolean canInstall(@Nullable WeaponModInstallContext context) {
         if (context == null) {
@@ -69,7 +69,7 @@ public final class ModdingInstallValidator {
         if (candidate == null || candidate.isEmpty()) {
             return false;
         }
-        // 第三方未知槽组：不参与 XLCC 容量规则，完全放行（沿用 XLVLib 原有准入结论）
+        // 第三方未知槽组：不参与容量规则，完全放行（沿用 XLVLib 原有准入结论）
         if (!ModdingSlots.isKnownGroup(targetGroupId)) {
             return true;
         }
@@ -112,9 +112,9 @@ public final class ModdingInstallValidator {
                 long base = ModdingCapacity.baseCost(meta, capacityRank);
                 candidateActual = ModdingCapacity.quote(base, meta.polarity(), slotPolarity, true).actual();
             }
-            // xlcc:arcane：candidateActual 恒为 0，仍受 othersUsed <= capacity 约束
+            // xlvlib:arcane：candidateActual 恒为 0，仍受 othersUsed <= capacity 约束
         }
-        // 非 XLCC 豁免候选：candidateActual = 0，同样受其他槽已用约束（超容武器放零耗卡也拒绝）
+        // 无元数据豁免候选：candidateActual = 0，同样受其他槽已用约束（超容武器放零耗卡也拒绝）
         long finalUsed = ModdingCapacity.saturatedAdd(othersUsed, candidateActual);
         return finalUsed <= summary.capacity();
     }

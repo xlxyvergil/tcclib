@@ -15,7 +15,7 @@ import net.minecraft.world.level.Level;
  * 赤毒转换配方：材料每 {@code time} tick 被消耗 1 个，直接产出 {@code kuva} 点赤毒。
  * 产物不是物品（赤毒是方块实体上的内部整数），{@link #assemble} 与 {@link #getResultItem} 一律返回
  * {@link ItemStack#EMPTY}，计时与扣料由工作台读 {@link #kuva()} / {@link #time()} 自行处理。
- * 数据包位置 data/xlcc/recipe/kuva_conversion/*.json，字段为 ingredient、kuva、time。
+ * 数据包位置 data/xlvlib/recipe/kuva_conversion/*.json，字段为 ingredient、kuva、time。
  *
  * <p>1.21.1 迁移：{@code Recipe<Container>} 不再是合法类型（{@code Recipe} 的类型参数必须实现
  * {@code RecipeInput}），单物品配方统一用 {@code SingleRecipeInput}；{@code RegistryAccess}

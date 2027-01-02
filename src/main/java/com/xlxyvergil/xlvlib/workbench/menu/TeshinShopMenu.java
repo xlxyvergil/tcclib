@@ -254,7 +254,7 @@ public class TeshinShopMenu extends AbstractContainerMenu {
     };
 
     /**
-     * 已安装改装位容器（10 格＝普通 8 + 特殊 1 + 赋能 1，每格单堆叠）：内容是武器 {@code xlcc_mods} 的权威视图实例。
+     * 已安装改装位容器（10 格＝普通 8 + 特殊 1 + 赋能 1，每格单堆叠）：内容是武器 {@code xlvlib_mods} 的权威视图实例。
      * 只在服务端容器 listener / 会话载入 / {@code finish} 里被会话写入。
      */
     private final SimpleContainer installedModsContainer = new SimpleContainer(modSlotCount()) {
@@ -264,7 +264,7 @@ public class TeshinShopMenu extends AbstractContainerMenu {
         }
     };
 
-    /** 改装页状态机：唯一写入口原地改绑定武器根 tag 的 {@code xlcc_mods}。 */
+    /** 改装页状态机：唯一写入口原地改绑定武器根 tag 的 {@code xlvlib_mods}。 */
     private final TeshinModSession modSession;
 
     /** 客户端缓存（ContainerData 只在服务端 get、两侧 set）。 */

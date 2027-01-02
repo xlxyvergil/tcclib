@@ -20,8 +20,8 @@ import java.util.Objects;
 /**
  * 新通用层「变体定义 → 带 NBT 的物品栈」的构造入口。
  *
- * <p>写出的 NBT 与旧栈同键（{@code xlcc_variant} = 完整 id、{@code xlcc_series} = series），
- * 因此旧战利品表与读取工具都能识别新栈。造出的 stack 立刻用
+ * <p>写出的 NBT 键为 {@code xlvlib_variant}（完整 id）与 {@code xlvlib_series}（series）。
+ * 造出的 stack 立刻用
  * {@link ItemVariantNbt#readVariantId(ItemStack)} 回读校验，失败则跳过。</p>
  */
 public final class ItemVariantStacks {

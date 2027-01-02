@@ -149,7 +149,7 @@ public final class LibRarities {
      * 登记原版四档（common / uncommon / rare / epic）的默认整行文本。
      *
      * <p>语言键为 {@code tooltip.minecraft.rarity.<path>}，本库随包自带中英两份。
-     * 内容模组若已有自己的一套键（例如历史遗留的 {@code xlcc.tooltip.rarity.common}），
+     * 内容模组若已有自己的一套键（例如历史遗留的 {@code yourmod.tooltip.rarity.common}），
      * 用 {@link #bindLine(ResourceLocation, String)} 覆盖即可。幂等。</p>
      */
     public static synchronized void registerVanillaDefaults() {
@@ -222,7 +222,7 @@ public final class LibRarities {
     }
 
     /**
-     * 让内容模组把自己的语言键绑到这个稀有度上（例如复用已有的 {@code xlcc.tooltip.rarity.rift}）。
+     * 让内容模组把自己的语言键绑到这个稀有度上（例如复用已有的 {@code yourmod.tooltip.rarity.rift}）。
      * 键不存在时 {@link #line(ResourceLocation)} 依旧安全回落成空组件。
      *
      * @param id              稀有度 id（未登记会先补一张只有键、没有 Rarity 的登记项，{@link #get(ResourceLocation)} 仍返回 null）

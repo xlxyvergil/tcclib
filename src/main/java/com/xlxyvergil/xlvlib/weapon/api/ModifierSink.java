@@ -9,7 +9,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
  *
  * <p>约束：{@code attribute}/{@code operation}/{@code key} 非空；{@code amount} 必须有限
  * （非有限值由引擎忽略并 warn 一次）；同一改装件内 {@code key} 必须唯一。
- * 引擎会把 {@code key} 拼成逻辑键 {@code xlcc:mod/<slot>/<variantId>/<key>} 并派生确定性 UUID。</p>
+ * 引擎会把 {@code key} 拼成逻辑键 {@code xlvlib:mod/<slot>/<variantId>/<key>} 并派生确定性 UUID。</p>
  */
 @FunctionalInterface
 public interface ModifierSink {

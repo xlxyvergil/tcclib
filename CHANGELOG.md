@@ -13,6 +13,22 @@
 自 0.2.0 起重新以 jarJar 内嵌 Fused Critical Core（1.0.4）与 SimpleBedrockModel（2.6.2）。
 发布文件名为 `xlvlib-<mod_version>-<minecraft_version>.jar`；tag 写成 `v<mod_version>-<minecraft_version>`。
 
+## v0.5.8-1.21.1
+
+### 中文
+
+适用于 NeoForge 1.21.1。
+
+- **存储键与命名迁移（不兼容旧存档）**：改装状态、装配列表、变体/系列、裂罅数据、工作台赤毒、融合容器池与网络通道等旧的第三方内容命名空间标识统一改为 `xlvlib_*` / `xlvlib:*`，不提供旧存档迁移，请备份世界后使用新存档或重新获取相关物品。
+- 清理剩余的旧内容模组命名注释、示例与文档，统一为通用 XLVLib 表述；裂罅开发指南按当前数据包与宿主结构重写。
+
+### English
+
+For NeoForge 1.21.1.
+
+- **Storage key and naming migration (no save compatibility)**: legacy third-party content-namespace identifiers for modding state, installed mods, variant/series, Riven data, workbench Kuva, fusion vessel pool and network channels are now `xlvlib_*` / `xlvlib:*`. Old saves are not migrated; back up worlds and use new saves or reacquire affected items.
+- Removed the remaining legacy content-mod naming from comments, examples and docs in favor of generic XLVLib wording, and rewrote the Riven developer guide for the current datapack and host structure.
+
 ## v0.5.6-1.21.1
 
 ### 中文
@@ -220,7 +236,7 @@ For NeoForge 1.21.1 (21.1.248), aligned with the 1.20.1 line. **Downstream mods 
 
 #### 新增
 
-- **通用普通物品变体层**（`com.xlxyvergil.xlvlib.variant.plain.*`，与 Curios 无关，纯加法）：`ItemVariantDefinition`（不读、不要求 `slot` 字段）、`ItemVariantDatapackSource`（按目录登记的独立数据包加载源，支持任意命名空间，空表为合法结果）、`ItemVariantNbt`（`xlcc_variant`/`xlcc_series`，经 `ItemNbtHelper` 读写 1.21.1 的 `custom_data` 组件）、`ItemVariantStacks`。
+- **通用普通物品变体层**（`com.xlxyvergil.xlvlib.variant.plain.*`，与 Curios 无关，纯加法）：`ItemVariantDefinition`（不读、不要求 `slot` 字段）、`ItemVariantDatapackSource`（按目录登记的独立数据包加载源，支持任意命名空间，空表为合法结果）、`ItemVariantNbt`（`xlvlib_variant`/`xlvlib_series`，经 `ItemNbtHelper` 读写 1.21.1 的 `custom_data` 组件）、`ItemVariantStacks`。
 - **客户端助手**：`client.ItemVariantModelProperties`（谓词名由调用方给出，每物品独立绑定）、`client.ItemVariantSubtypeInterpreter`（JEI 子类型）。
 - **按源同步**：新增 `net.ItemVariantSyncS2CPacket`（NeoForge Payload，`xlvlib:sync_item_variants`），在 `OnDatapackSyncEvent` 登录/重载时按已登记源逐个下发；新源即使为空也发送（空表照实清空客户端本源）。
 - **1.21.1 适配**：`ItemVariantStacks` 造栈时把变体定义的稀有度写入 `DataComponents.RARITY`（1.21.1 的 `Item` 不再有 `getRarity(ItemStack)` 可覆写）；`ItemVariantDatapackSource` 挂 `NeoForge.EVENT_BUS` 的 `AddReloadListenerEvent`；`ItemVariantStacks` 用 `BuiltInRegistries.ITEM`。
@@ -327,7 +343,7 @@ Supported version: NeoForge 1.21.1. Defaults-only change; no API or code surface
 
 #### 破坏性变更
 
-- **变体 id 只接受全限定形式**（`<namespace>:<path>`）。物品的 `xlcc_variant` NBT 改为在读取边界一次性解析成 `ResourceLocation`，解析失败即视为「无变体」；裸 path（如 `zhuhuo_3`）不再支持，也不再有任何「按 path 跨命名空间兜底匹配」的分支。**本版需要新建世界**：旧存档里以裸 path 保存的变体会变成无效变体。`VariantDatapackSource.get(String)` 与 `collectByPath` 随之删除，查询只走 `ResourceLocation` 精确匹配；`VariantStacks.of` 的 id 参数同步收窄为 `ResourceLocation`。
+- **变体 id 只接受全限定形式**（`<namespace>:<path>`）。物品的 `xlvlib_variant` NBT 改为在读取边界一次性解析成 `ResourceLocation`，解析失败即视为「无变体」；裸 path（如 `zhuhuo_3`）不再支持，也不再有任何「按 path 跨命名空间兜底匹配」的分支。**本版需要新建世界**：旧存档里以裸 path 保存的变体会变成无效变体。`VariantDatapackSource.get(String)` 与 `collectByPath` 随之删除，查询只走 `ResourceLocation` 精确匹配；`VariantStacks.of` 的 id 参数同步收窄为 `ResourceLocation`。
 - **Fused Critical Core 不再 jarJar 内嵌**，改为独立必需依赖（`neoforge.mods.toml` 里 `fusedcritical` 为 required）。玩家的 mods 目录需要同时放入 `fused-critical`，缺失会在加载器层面直接报错。
 
 #### 优化
@@ -347,7 +363,7 @@ Supported version: NeoForge 1.21.1.
 
 #### Breaking changes
 
-- **Variant ids are now fully-qualified only** (`<namespace>:<path>`). The item's `xlcc_variant` NBT is parsed into a `ResourceLocation` at the read boundary; a parse failure means "no variant". Bare paths (e.g. `zhuhuo_3`) are no longer supported, and the cross-namespace path fallback is gone. **This release requires a fresh world**: variants saved with a bare path become invalid. `VariantDatapackSource.get(String)` and `collectByPath` were removed; lookups go through exact `ResourceLocation` matching, and `VariantStacks.of` now takes a `ResourceLocation`.
+- **Variant ids are now fully-qualified only** (`<namespace>:<path>`). The item's `xlvlib_variant` NBT is parsed into a `ResourceLocation` at the read boundary; a parse failure means "no variant". Bare paths (e.g. `zhuhuo_3`) are no longer supported, and the cross-namespace path fallback is gone. **This release requires a fresh world**: variants saved with a bare path become invalid. `VariantDatapackSource.get(String)` and `collectByPath` were removed; lookups go through exact `ResourceLocation` matching, and `VariantStacks.of` now takes a `ResourceLocation`.
 - **Fused Critical Core is no longer jarJar-embedded**; it is a standalone required dependency (`fusedcritical` is required in `neoforge.mods.toml`). Players must install `fused-critical` alongside this library, otherwise the loader refuses to start.
 
 #### Improved
@@ -372,7 +388,7 @@ Supported version: NeoForge 1.21.1.
 - 单人游戏里配置同步自激导致的日志刷屏（`ConfigTracker` 的 `Overwriting non-null config`，实测约 65 条/秒，66 秒 4336 条、8 MB 日志）。根因：客户端应用服务端下发的配置时走的 `ConfigTracker.acceptSyncedConfig` 内部会**同步触发**一次 `ModConfigEvent.Reloading`，而本库的重载监听会据此把配置再广播给所有玩家；单人游戏里客户端与内置服务端同处一个 JVM，于是形成「应用 → 重载 → 广播 → 再应用」的无限环。现在 `LibConfig.applySynced` 对同一份正文幂等（不写盘、不重灌 spec），重载监听也会挡掉「自己应用配置时」产生的那一次回响。
 - 同步不再无条件写盘：配置正文与磁盘内容一致时跳过写入，避免无谓唤醒 FML 的 `FileWatcher`（其重载同样会触发广播）。
 - 说明：登录时日志里仍会出现**一条** `Overwriting non-null config` —— 那是 FML 对本库「把服务端配置灌进已加载的 COMMON 配置」这一动作自带的提示，属于预期；不再每 tick 刷屏。
-- 饰品 tooltip 摘掉 Curios 画的槽位属性段标题（`curios.modifiers.<槽位>`，覆盖 `xlcc_slot` / `xlcc_tdk` / `xlcc_3rd` / `xlcc_kb`）：空段时它只是一条光秃秃的标题，有内容时又与内容模组自己的属性行重复，缺槽位 lang 时还会退化成原始 key。段下的原版属性修饰符行保留。
+- 饰品 tooltip 摘掉 Curios 画的槽位属性段标题（`curios.modifiers.<槽位>`，覆盖 `xlvlib_slot` / `xlcc_tdk` / `xlcc_3rd` / `xlcc_kb`）：空段时它只是一条光秃秃的标题，有内容时又与内容模组自己的属性行重复，缺槽位 lang 时还会退化成原始 key。段下的原版属性修饰符行保留。
 
 ### English
 
@@ -383,7 +399,7 @@ Supported version: NeoForge 1.21.1.
 - Log flooding in singleplayer caused by a config-sync feedback loop (`ConfigTracker`'s `Overwriting non-null config`, ~65 lines/s — 4336 lines / 8 MB in 66 seconds). Root cause: applying the server-synced config goes through `ConfigTracker.acceptSyncedConfig`, which **synchronously fires** a `ModConfigEvent.Reloading`; our reload listener reacts to that by broadcasting the config to all players again. In singleplayer the client and the integrated server share one JVM, so "apply → reload → broadcast → apply" never terminates. `LibConfig.applySynced` is now idempotent for the same content (no disk write, no re-applying the spec), and the reload listener ignores the echo raised by our own apply.
 - The sync no longer writes the config file unconditionally: when the text already matches the file it is skipped, so FML's `FileWatcher` (whose reload also triggers a broadcast) is not woken up for nothing.
 - Note: a **single** `Overwriting non-null config` line per login remains — that is FML's own notice for feeding a synced config into an already-loaded COMMON config, so it is expected; it no longer repeats every tick.
-- Curio tooltips no longer show Curios' slot attribute section headers (`curios.modifiers.<slot>` for `xlcc_slot` / `xlcc_tdk` / `xlcc_3rd` / `xlcc_kb`): an empty section rendered a bare header, a filled one duplicated the content mods' own attribute lines, and a missing slot lang degraded it into a raw translation key. The vanilla attribute modifier lines underneath are kept.
+- Curio tooltips no longer show Curios' slot attribute section headers (`curios.modifiers.<slot>` for `xlvlib_slot` / `xlcc_tdk` / `xlcc_3rd` / `xlcc_kb`): an empty section rendered a bare header, a filled one duplicated the content mods' own attribute lines, and a missing slot lang degraded it into a raw translation key. The vanilla attribute modifier lines underneath are kept.
 
 ## v0.1.3-1.21.1
 
@@ -482,7 +498,7 @@ Supported version: NeoForge 1.21.1.
 #### 新增
 
 - 首个版本：把 TACZ Curios 与 XLVerGil Baubles 共用的基础代码抽成独立库。
-- 变体系统：`data/<命名空间>/curio_variants/*.json` 描述每个变体的档位、稀有度、栏位、贴图与属性；`VariantStacks` 负责造栈、`ItemVariantKey` 统一取键，变体标记写进物品数据（1.20.1 写 NBT 的 `xlcc_variant` / `xlcc_series`，1.21.1 写 `minecraft:custom_data` 的同名字段）。
+- 变体系统：`data/<命名空间>/curio_variants/*.json` 描述每个变体的档位、稀有度、栏位、贴图与属性；`VariantStacks` 负责造栈、`ItemVariantKey` 统一取键，变体标记写进物品数据（1.20.1 写 NBT 的 `xlvlib_variant` / `xlvlib_series`，1.21.1 写 `minecraft:custom_data` 的同名字段）。
 - 客户端表现：模型谓词 `xlvlib:variant` 驱动双层贴图（底层图标 + 稀有度边框），`VariantSubtypeInterpreter` 让 JEI 把不同变体识别为不同子类型。
 - 变体定义由客户端与服务端各自读取本地的 jar 内资源，不依赖服务端下发；新增变体只需加数据包条目。
 - 稀有度扩展：新增 `xlvlib:rift` 与 `xlvlib:rift_legacy` 两档。
@@ -502,7 +518,7 @@ Supported version: NeoForge 1.21.1.
 #### Added
 
 - First release: the shared base code of TACZ Curios and XLVerGil Baubles, extracted into a standalone library.
-- Variant system: `data/<namespace>/curio_variants/*.json` describes each variant's tier, rarity, slot, texture and stats. `VariantStacks` builds the item stacks, `ItemVariantKey` is the single source for variant keys, and the variant markers live in the item data (`xlcc_variant` / `xlcc_series` in NBT on 1.20.1, the same fields in `minecraft:custom_data` on 1.21.1).
+- Variant system: `data/<namespace>/curio_variants/*.json` describes each variant's tier, rarity, slot, texture and stats. `VariantStacks` builds the item stacks, `ItemVariantKey` is the single source for variant keys, and the variant markers live in the item data (`xlvlib_variant` / `xlvlib_series` in NBT on 1.20.1, the same fields in `minecraft:custom_data` on 1.21.1).
 - Client side: the `xlvlib:variant` model predicate drives the two-layer texture (base icon plus rarity border), and `VariantSubtypeInterpreter` makes JEI treat each variant as its own item subtype.
 - Variant definitions are read from the mod jar on both sides; nothing is pushed by the server, so adding variants only means adding datapack entries.
 - New rarities: `xlvlib:rift` and `xlvlib:rift_legacy`.

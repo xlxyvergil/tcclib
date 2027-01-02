@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 已揭示的裂罅改装件（Lib 独占宿主 {@code xlvlib:riven}）。
  *
- * <p>类型只由完整类型 ID 表达（{@code xlcc_variant} 写 {@code xlvlib:<提供者>/<类型>}），
+ * <p>类型只由完整类型 ID 表达（{@code xlvlib_variant} 写 {@code xlvlib:<提供者>/<类型>}），
  * 定义来自 {@code data/xlvlib/riven_types/}；实例词条、池、布局、锁位与循环次数走 {@link RivenData}，
  * 实例极性走 {@link RivenPolarity}。槽组固定为普通槽，全局互斥。</p>
  */

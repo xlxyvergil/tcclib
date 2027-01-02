@@ -222,7 +222,7 @@ public final class TeshinJeiRecipes {
      * 示例栈表达这一点即可，伤害条会显示出核心数。</p>
      *
      * <p>容器示例仍然走 {@link FusionUpgradeUtil#sellValue(ItemStack)}：容器不在这批宿主里，
-     * 它的售价只看自身的数据组件（核心数），不经过 {@code xlcc_slot} 标签那一关，客户端判定是可靠的。</p>
+     * 它的售价只看自身的数据组件（核心数），不经过 {@code xlvlib_slot} 标签那一关，客户端判定是可靠的。</p>
      *
      * <p><b>只列 Lv.0 基础栈，不按等级穷举：</b>每个变体只出现一次。售价行不在 JEI 类别里单独绘制，
      * 而是由普通物品 tooltip（{@code ModdingItemTooltipHandler}）按悬停栈自身的等级现算，所以这里
@@ -313,8 +313,8 @@ public final class TeshinJeiRecipes {
      *
      * <p>判据是「{@link WeaponModItem} + 封顶等级 &gt; 0」，而不是
      * {@link FusionUpgradeUtil#isDecomposable}，原因见类注释：JEI 跑在客户端，
-     * {@code xlcc_slot} 标签在客户端是空表，标签那一关必然 false；而本例的候选集本来就只来自
-     * {@link XlccItems#ordered()}，等价于标签内容，去掉标签判定不会放大范围。</p>
+     * {@code xlvlib_slot} 标签在客户端是空表，标签那一关必然 false；而本例的候选集本来就只来自
+     * {@link #allVariants()}，去掉标签判定不会放大范围。</p>
      */
     private static boolean decomposable(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {

@@ -16,8 +16,8 @@ import java.util.Set;
  * 通用普通物品变体的不可变数据描述，对应数据包文件
  * {@code data/<ns>/<directory>/<path>.json}（通用普通物品变体层）。
  *
- * <p><b>变体 id 就是文件路径</b>：{@code data/xlcc/weapon_mods/focus_prime.json} 的 id 是
- * {@code xlcc:focus_prime}，由加载器给出，不从 JSON 读取；{@code namespace} 由 id 反推。</p>
+ * <p><b>变体 id 就是文件路径</b>：{@code data/<namespace>/weapon_mods/<path>.json} 的 id 是
+ * {@code <namespace>:<path>}，由加载器给出，不从 JSON 读取；{@code namespace} 由 id 反推。</p>
  *
  * <p><b>解析语义：必填字段缺失即整条拒绝。</b>{@link #fromJson(ResourceLocation, JsonElement)}
  * 永不抛异常，非法数据返回 {@code null}，由调用方跳过并记日志。判定细则：</p>
@@ -27,7 +27,7 @@ import java.util.Set;
  *       {@code modelPredicateValue}（有限数字）。</li>
  *   <li><b>不读、不要求 {@code slot}</b>：本层物品不占饰品槽；旧数据残留的 {@code slot} 字段
  *       作为未知字段被忽略，不会导致拒绝。</li>
- *   <li><b>{@code slotGroups}</b>：槽位归属的字符串数组（如 {@code ["xlvlib:normal"]} / {@code ["xlcc:special"]}）。
+ *   <li><b>{@code slotGroups}</b>：槽位归属的字符串数组（如 {@code ["xlvlib:normal"]} / {@code ["xlvlib:special"]}）。
  *       通用普通物品可不填；<b>武器改装件必须显式填写</b>，缺省解析为空集合时该改装件不允许进入任何槽位。
  *       一旦提供就必须是非空数组且每项都是合法 {@link ResourceLocation}，否则整条定义拒绝。</li>
  *   <li><b>未知字段一律忽略。</b></li>

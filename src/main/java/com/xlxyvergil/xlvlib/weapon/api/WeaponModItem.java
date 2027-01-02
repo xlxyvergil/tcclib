@@ -42,7 +42,7 @@ public class WeaponModItem extends Item {
     }
 
     /**
-     * 读 {@code xlcc_variant} → {@link ItemVariantDatapackSource#get}；不检查物品类型/白名单。
+     * 读 {@code xlvlib_variant} → {@link ItemVariantDatapackSource#get}；不检查物品类型/白名单。
      *
      * @return 定义不存在或没有合法变体 NBT 时返回 {@code null}
      */

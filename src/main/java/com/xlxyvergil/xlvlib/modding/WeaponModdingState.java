@@ -6,7 +6,7 @@ import javax.annotation.Nullable;
 import java.util.Arrays;
 
 /**
- * 单把武器实例的 XLCC 改装状态（不可变值对象；纯 Java，不依赖 Minecraft / XLVLib 注册表）。
+ * 单把武器实例的改装状态（不可变值对象；纯 Java，不依赖 Minecraft / XLVLib 注册表）。
  *
  * <p>只保存三样事实：状态是否合法、是否已永久催化、三个已知槽组每格当前极性。已用容量永远不存盘，
  * 由 {@link ModdingCapacity} 按实时视图计算。</p>
@@ -16,16 +16,16 @@ import java.util.Arrays;
  *       新武器（无 NBT 键）即合法初始状态：未催化、全部 {@link ModdingPolarity#NONE}。</li>
  *   <li>损坏/未知版本状态：{@code valid=false}，对外呈现默认值（未催化、全空），所有写操作都是无效的
  *       空操作，由 {@link ModdingStateNbt} 与服务器事务拒绝落盘。</li>
- *   <li>三个已知组：{@code xlvlib:normal}、{@code xlcc:special}、{@code xlcc:arcane}；未知组不进入本状态。</li>
+ *   <li>三个已知组：{@code xlvlib:normal}、{@code xlvlib:special}、{@code xlvlib:arcane}；未知组不进入本状态。</li>
  * </ul>
  */
 public final class WeaponModdingState {
 
     /** 普通改装槽组 id（XLVLib 自带数据包定义）。 */
     public static final String GROUP_NORMAL = "xlvlib:normal";
-    /** 特殊功能槽组 id（XLCC 数据包定义）。 */
+    /** 特殊功能槽组 id（XLVLib 内置定义）。 */
     public static final String GROUP_SPECIAL = "xlvlib:special";
-    /** 赋能槽组 id（XLCC 数据包定义）。 */
+    /** 赋能槽组 id（XLVLib 内置定义）。 */
     public static final String GROUP_ARCANE = "xlvlib:arcane";
 
     /** 普通槽组在状态内的下标。 */

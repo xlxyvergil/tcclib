@@ -8,7 +8,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import java.util.List;
 
 /**
- * 泰辛商店的网络载荷注册与发送入口（XLVLib 0.3.0 自 XLCC 下沉）。
+ * 泰辛商店的网络载荷注册与发送入口（XLVLib 通用实现）。
  *
  * <p>1.21.1 的 NeoForge 没有 1.20.1 那种「单通道 + 编号注册」的网络模型：每个包自带
  * {@code CustomPacketPayload.Type} 与 {@code StreamCodec}，由 {@code RegisterPayloadHandlersEvent}

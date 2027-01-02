@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
  *
  * <p>旧版的 {@code MODIFIER_IDS/MODIFIER_NAMES/apply/removeSlotEverywhere/clear/hasAny}
  * 已随旧饰品通道一并删除：词条现在由 {@link RivenItem#collectModifiers} 输出为
- * 原生物品属性修饰符，UUID 由引擎按 {@code xlcc:mod/<slot>/<variantId>/<key>} 派生。</p>
+ * 原生物品属性修饰符，UUID 由引擎按 {@code xlvlib:mod/<slot>/<variantId>/<key>} 派生。</p>
  */
 public final class RivenModifiers {
 

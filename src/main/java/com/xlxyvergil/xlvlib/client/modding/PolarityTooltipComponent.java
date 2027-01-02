@@ -7,7 +7,7 @@ import net.minecraft.world.inventory.tooltip.TooltipComponent;
 /**
  * 物品 tooltip 中的「极性图标 + 极性名」行（纯数据组件；渲染由客户端 {@link ClientPolarityTooltipComponent} 负责）。
  *
- * <p>由 {@code WeaponModTooltipHandler} 在 {@code RenderTooltipEvent.GatherComponents} 中把 XLCC 合法元数据卡的
+ * <p>由 {@code WeaponModTooltipHandler} 在 {@code RenderTooltipEvent.GatherComponents} 中把 合法元数据卡的
  * 极性文本行替换为本组件（至多一次）。{@code text} 是已本地化的完整一行（可含原版 {@code §} 颜色码，
  * 与普通文本行同一份字符串），图标使用亮色 tint、按用户原图原生尺寸整图缩放到 10×10。</p>
  *

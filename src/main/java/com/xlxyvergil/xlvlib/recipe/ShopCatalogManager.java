@@ -20,7 +20,7 @@ import java.util.function.Supplier;
  * 泰辛商店「购买」页的只读商品表。
  *
  * <p>条目本身就是 {@link ShopEntryRecipe}，由原版 {@link RecipeManager} 从
- * {@code data/xlcc/recipe/shop/*.json} 读取，并随原版配方同步到客户端，
+ * {@code data/xlvlib/recipe/shop/*.json} 读取，并随原版配方同步到客户端，
  * 所以界面、服务端结算、JEI 三处读的是同一份数据。</p>
  *
  * <p>排序：<b>稀有度固定顺序（common → uncommon → rare → epic → rift_legacy → rift → 未知）</b>，

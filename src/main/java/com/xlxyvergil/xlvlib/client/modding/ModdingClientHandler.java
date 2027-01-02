@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import javax.annotation.Nullable;
 
 /**
- * {@code xlcc:modding} 的客户端结果处理（仅物理客户端加载，由 {@link ModdingResultS2CPacket} 在 NeoForge 客户端
+ * {@code xlvlib:modding} 的客户端结果处理（仅物理客户端加载，由 {@link ModdingResultS2CPacket} 在 NeoForge 客户端
  * 载荷处理器中经物理端守卫后调用）。
  *
  * <p>催化（{@code ACTION_CATALYZE}）：把结果交给 {@link ModdingPanelModule#onCatalyzeResult}，

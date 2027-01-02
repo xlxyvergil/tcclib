@@ -38,7 +38,7 @@ public final class LibConfig {
     /** 本库唯一的配置规格；由 {@link com.xlxyvergil.xlvlib.Xlvlib} 构造器注册为 COMMON。 */
     public static final ModConfigSpec COMMON_SPEC;
 
-    // ---- 改装材料战利品配置（自 XLCC 迁入，默认值与旧配置一致） ----
+    // ---- 改装材料战利品配置（默认值与其他内容模组一致） ----
     private static final ModConfigSpec.IntValue OROKIN_CATALYST_LOOT_NETHER_MIN;
     private static final ModConfigSpec.IntValue OROKIN_CATALYST_LOOT_NETHER_MAX;
     private static final ModConfigSpec.IntValue OROKIN_CATALYST_LOOT_END_MIN;
@@ -160,7 +160,7 @@ public final class LibConfig {
             .define("show_module_frame", false);
         builder.pop();
 
-        // ---------------------------------------------------------- 改装材料战利品（催化剂 / Forma，自 XLCC 迁入，默认值保持一致）
+        // ---------------------------------------------------------- 改装材料战利品（催化剂 / Forma，默认值保持一致）
         builder.comment("OrokinCatalystLoot：奥罗金催化剂战利品（下界要塞/堡垒遗迹与末地城宝箱；由 XLVLib 注入）。").push("orokin_catalyst_loot");
         OROKIN_CATALYST_LOOT_NETHER_MIN = builder.comment("下界要塞/堡垒遗迹宝箱中每次掉落的奥罗金催化剂最小数量（默认: 1）").defineInRange("netherMin", 1, 1, 64);
         OROKIN_CATALYST_LOOT_NETHER_MAX = builder.comment("下界要塞/堡垒遗迹宝箱中每次掉落的奥罗金催化剂最大数量（默认: 1）").defineInRange("netherMax", 1, 1, 64);

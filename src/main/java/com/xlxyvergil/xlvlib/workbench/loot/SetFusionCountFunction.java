@@ -16,7 +16,7 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import java.util.List;
 
 /**
- * 战利品函数 {@code xlcc:set_fusion_count}：把生成的融合容器（FusionVessel）的内融核心数量
+ * 战利品函数 {@code xlvlib:set_fusion_count}：把生成的融合容器（FusionVessel）的内融核心数量
  * 设为 [min, max] 区间内的随机值，供 {@link LootTableEventHandler} 在战利品池里挂载。
  *
  * <p>1.21.1 的战利品函数改用 {@link MapCodec} 序列化（旧版是 {@code Serializer} 内部类 +

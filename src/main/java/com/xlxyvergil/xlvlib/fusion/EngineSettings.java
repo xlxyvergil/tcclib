@@ -13,7 +13,7 @@ import java.util.List;
  * 未配置或非法的变体没有等级系统。</p>
  *
  * <p>算法在 XLVLib 内，数值由 {@link Provider} 提供：默认实现即 0.3.0 的出厂默认值；
- * 内容模组（XLCC）可在入口用 {@link #setProvider(Provider)} 注册读取自身配置文件的适配器，
+ * 内容模组可在入口用 {@link #setProvider(Provider)} 注册读取自身配置文件的适配器，
  * 原有配置键继续生效。库单独加载时使用默认值。</p>
  */
 public final class EngineSettings {
@@ -48,7 +48,7 @@ public final class EngineSettings {
         }
     }
 
-    /** 0.3.0 出厂默认值（与 XLCC 原配置默认值一致）。 */
+    /** 0.3.0 出厂默认值（与其他内容模组的默认值一致）。 */
     private static final Provider DEFAULTS = new Provider() {
         @Override
         public int ebc(@Nullable Rarity rarity, int defaultEbc) {

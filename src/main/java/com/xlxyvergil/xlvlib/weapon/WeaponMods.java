@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 武器 {@code xlvlib_mods} NBT 的编解码与结构校验（0.3.0 起取代旧 {@code xlcc_mods}，不迁移旧数据）。
+ * 武器 {@code xlvlib_mods} NBT 的编解码与结构校验（不迁移旧数据）。
  *
  * <pre>
  * xlvlib_mods: {
@@ -297,7 +297,7 @@ public final class WeaponMods {
                 list.add(entry);
             }
         }
-        // 无损保留旧 xlvlib_mods 中未被当前状态管理的条目（未知组/超出当前 count 的原始条目，含扩展字段）
+        // 无损保留原有 {@code xlvlib_mods} 中未被当前状态管理的条目（未知组/超出当前 count 的原始条目，含扩展字段）
         CompoundTag existingRoot = ItemNbtHelper.getTag(weapon);
         CompoundTag existingMods = existingRoot.contains(KEY, Tag.TAG_COMPOUND) ? existingRoot.getCompound(KEY) : null;
         final CompoundTag merged = mergeTag(existingMods, list);
@@ -334,7 +334,7 @@ public final class WeaponMods {
     }
 
     /**
-     * 纯函数：把当前受管槽位生成的 {@code managedEntries} 与旧 {@code xlvlib_mods} 中所有未受管原始条目合并。
+     * 纯函数：把当前受管槽位生成的 {@code managedEntries} 与原有 {@code xlvlib_mods} 中所有未受管原始条目合并。
      * 旧条目（含未知组、超出当前 count 的溢出条目、未知扩展字段/未知顶层键）深拷贝保留；受管条目只来自新列表，
      * 因此同一原始条目不会同时以受管与保留两份出现（防重复）。返回 null 表示应移除 {@code xlvlib_mods} 键。
      */

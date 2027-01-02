@@ -23,7 +23,7 @@ import javax.annotation.Nullable;
 
 /**
  * 裂罅工作台方块实体：9 个共享的赤毒转换材料输入格（每格独立计时，逐格并行，与原赤毒汲取器一致），
- * 以及整个工作台共享的赤毒数量（内部存储 {@link KuvaStorage}，NBT {@code xlcc_kuva}，{@code long}、无上限、
+ * 以及整个工作台共享的赤毒数量（内部存储 {@link KuvaStorage}，NBT {@code xlvlib_kuva}，{@code long}、无上限、
  * 不能取成物品）。被操作的裂罅在 {@link com.xlxyvergil.xlvlib.workbench.menu.RivenWorkbenchMenu} 的玩家本地容器里，
  * 每个玩家一份，不属于方块实体。
  */
@@ -33,7 +33,7 @@ public class RivenWorkbenchBlockEntity extends BlockEntity {
     public static final int INPUT_COUNT = 9;
 
     /** 赤毒数量的 NBT 键。 */
-    public static final String KUVA_TAG = "xlcc_kuva";
+    public static final String KUVA_TAG = "xlvlib_kuva";
 
     private static final String INPUTS_TAG = "Inputs";
     private static final String PROGRESS_TAG = "Progress";
@@ -208,7 +208,7 @@ public class RivenWorkbenchBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
         this.inputs.load(tag.getCompound(INPUTS_TAG), provider);
-        // 不做旧存档迁移：老存档没有 xlcc_kuva 时按 0 处理，读不到输入格按空。
+        // 不做旧存档迁移：老存档没有 xlvlib_kuva 时按 0 处理，读不到输入格按空。
         this.kuva.setKuvaSilently(tag.getLong(KUVA_TAG));
         CompoundTag progressTag = tag.getCompound(PROGRESS_TAG);
         CompoundTag totalTag = tag.getCompound(TOTAL_TAG);
@@ -248,7 +248,7 @@ public class RivenWorkbenchBlockEntity extends BlockEntity {
     // 能力（仅物品处理器）
     //
     // 1.21.1 的 NeoForge 取消了「方块实体自己覆写 getCapability」的写法：能力改为在
-    // RegisterCapabilitiesEvent 里集中声明（见 XlccBlockEntities#registerCapabilities），
+    // RegisterCapabilitiesEvent 里集中声明（由扩展模组在 {@code RegisterCapabilitiesEvent} 中集中声明），
     // 那里取的就是下面这个方法返回的实例。方块实体因此不再持有 LazyOptional，
     // 也不再需要 reviveCaps / invalidateCaps 覆写。
 

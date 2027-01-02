@@ -22,11 +22,11 @@ import java.util.function.Supplier;
  * 赤毒转换表的只读视图。
  *
  * <p>转换表已经是真正的 {@link KuvaConversionRecipe}，数据由原版 {@link RecipeManager} 从
- * {@code data/xlcc/recipes/kuva_conversion/*.json} 读取并随原版配方同步到客户端，
+ * {@code data/xlvlib/recipes/kuva_conversion/*.json} 读取并随原版配方同步到客户端，
  * 所以这里不再自己监听数据包重载，只负责按物品查找。
  *
  * <p>服务端取 {@link MinecraftServer#getRecipeManager()}；客户端没有服务端实例，由客户端入口
- * （{@code client.XlccClientRecipeSetup} 注册 {@code client.ClientRecipeSource}）提供自己的配方表来源，
+ * （{@code client.LibWorkbenchClient} 的 {@code onClientSetup} 注册配方表来源）提供自己的配方表来源，
  * 避免在公共代码里直接引用客户端类。还没进入世界 / 还没注册来源时 {@code find} 返回 {@code null}（不崩）。
  */
 public final class KuvaConversionManager {

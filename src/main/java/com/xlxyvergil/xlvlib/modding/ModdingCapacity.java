@@ -11,19 +11,19 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * XLCC 改装容量的唯一公式与纯函数汇总（客户端显示与服务端结算共用同一份）。
+ * 改装容量的唯一公式与纯函数汇总（客户端显示与服务端结算共用同一份）。
  *
  * <p>核心公式（{@code L} 为卡牌内部及显示使用的 0-based 等级 0..12；容量成长档位
  * {@code R = L + 1}，即 0 级按第 1 档计）：</p>
  * <pre>
  * base = capacityCost + (R - 1) * capacityPerLevel = capacityCost + L * capacityPerLevel
- * 计入容量的槽组（xlvlib:normal / xlcc:special）且卡为合法 XLCC 元数据：
+ * 计入容量的槽组（xlvlib:normal / xlvlib:special）且卡为合法改装元数据：
  *   槽或卡为 none      : actual = base（NEUTRAL）
  *   两者同极性（均有效）: actual = ceil(base * 0.50) = base - floor(base / 2)（MATCHED）
  *   两者异极性（均有效）: actual = ceil(base * 1.25) = (base * 5 + 3) / 4（MISMATCHED）
- * xlcc:arcane 槽 / 未知槽组 : actual = 0（EXEMPT），不参与匹配增减
- * 非 XLCC 卡（豁免）        : actual = 0（EXEMPT）
- * XLCC 卡元数据缺失/非法     : actual = 0（INVALID，仅供诊断）；校验器 fail-closed
+ * xlvlib:arcane 槽 / 未知槽组 : actual = 0（EXEMPT），不参与匹配增减
+ * 无元数据卡（豁免）        : actual = 0（EXEMPT）
+ * 卡元数据缺失/非法     : actual = 0（INVALID，仅供诊断）；校验器 fail-closed
  * 上限 capacity = catalyzed ? 60 : 30；used = Σ 全部计入槽位 actual（实时计算，永不存盘）
  * </pre>
  *
@@ -51,9 +51,9 @@ public final class ModdingCapacity {
         MISMATCHED,
         /** 槽为空极性或卡为无极性：实付原价。 */
         NEUTRAL,
-        /** 不计入：非 XLCC 豁免卡、赋能槽、未知槽组或空槽；actual 恒为 0。 */
+        /** 不计入：无元数据豁免卡、赋能槽、未知槽组或空槽；actual 恒为 0。 */
         EXEMPT,
-        /** XLCC 卡元数据缺失/非法：actual 记 0 仅供诊断，校验 fail-closed。 */
+        /** 卡元数据缺失/非法：actual 记 0 仅供诊断，校验 fail-closed。 */
         INVALID
     }
 
@@ -66,9 +66,9 @@ public final class ModdingCapacity {
      */
     public record SlotQuote(long base, long actual, MatchKind kind) {
 
-        /** 空槽 / 非 XLCC 豁免卡 / 不计费槽的零报价。 */
+        /** 空槽 / 无元数据豁免卡 / 不计费槽的零报价。 */
         public static final SlotQuote EMPTY = new SlotQuote(0L, 0L, MatchKind.EXEMPT);
-        /** 元数据非法的 XLCC 卡的诊断报价。 */
+        /** 元数据非法的卡的诊断报价。 */
         public static final SlotQuote INVALID = new SlotQuote(0L, 0L, MatchKind.INVALID);
 
         public SlotQuote {
@@ -119,8 +119,8 @@ public final class ModdingCapacity {
      * @param catalyzed     是否已催化
      * @param overCapacity  {@code used > capacity}
      * @param quotes        按全局 ordinal 排列的逐槽报价（长度 = 当前改装位总数；访问器返回副本）
-     * @param hasInvalidMetadata 是否存在元数据缺失/非法的已有 XLCC 卡（已知槽组内）
-     * @param stateValid    武器 XLCC 状态是否合法（损坏态为 false）
+     * @param hasInvalidMetadata 是否存在元数据缺失/非法的已有带元数据的卡（已知槽组内）
+     * @param stateValid    武器改装状态是否合法（损坏态为 false）
      */
     public record Summary(long used, long capacity, boolean catalyzed, boolean overCapacity,
                           SlotQuote[] quotes, boolean hasInvalidMetadata, boolean stateValid) {
@@ -228,7 +228,7 @@ public final class ModdingCapacity {
      * @param base          基础消耗；负数/越界饱和到 0..{@link #MAX_COST}
      * @param cardPolarity  卡极性（{@code null} 视为 none）
      * @param slotPolarity  槽极性（{@code null} 视为 none）
-     * @param participates  该槽是否计入容量（仅 normal / special 为 true；arcane / 未知组 / 非 XLCC 为 false）
+     * @param participates  该槽是否计入容量（仅 normal / special 为 true；arcane / 未知组 / 无元数据豁免为 false）
      * @return base 为夹紧后的基础值；EXEMPT/INVALID 时 actual=0；MATCHED/NEUTRAL/MISMATCHED 时 actual 为实付（均饱和）
      */
     public static SlotQuote quote(long base, @Nullable ModdingPolarity cardPolarity,
@@ -296,7 +296,7 @@ public final class ModdingCapacity {
                 continue;
             }
             if (!resolution.isValid()) {
-                // 非 XLCC 卡：豁免，actual 0，角标不显示
+                // 无元数据豁免卡：actual 0，角标不显示
                 continue;
             }
             ModdingMetadata meta = resolution.metadata();

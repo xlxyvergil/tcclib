@@ -8,12 +8,12 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 
 /**
- * 新通用普通物品变体层的 NBT 助手（与旧 {@code VariantNbt} 独立，旧类不动）。
+ * 通用普通物品变体层的 NBT 助手。
  *
- * <p>两个键平铺在根 tag 上，与旧层同名，因此新旧栈可互认：</p>
+ * <p>两个键平铺在根 tag 上：</p>
  * <pre>
- * xlcc_series  : String  系列 id（可选）
- * xlcc_variant : String  变体 id（完整 {@code <namespace>:<path>}）
+ * xlvlib_series  : String  系列 id（可选）
+ * xlvlib_variant : String  变体 id（完整 {@code <namespace>:<path>}）
  * </pre>
  *
  * <p>1.21.1：自定义 NBT 收在 {@code minecraft:custom_data} 组件里，一律经
@@ -21,8 +21,8 @@ import javax.annotation.Nullable;
  */
 public final class ItemVariantNbt {
 
-    public static final String KEY_VARIANT = "xlcc_variant";
-    public static final String KEY_SERIES = "xlcc_series";
+    public static final String KEY_VARIANT = "xlvlib_variant";
+    public static final String KEY_SERIES = "xlvlib_series";
 
     private ItemVariantNbt() {
     }

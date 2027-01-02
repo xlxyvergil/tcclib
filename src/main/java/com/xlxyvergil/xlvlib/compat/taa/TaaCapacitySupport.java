@@ -11,7 +11,7 @@ import org.slf4j.Logger;
  * <p>只有同时满足下列条件才进入 {@link TaaAmmoCapacity}：</p>
  * <ol>
  *   <li>加载器报告 mod {@code taa} 已加载（{@code ModList.isLoaded("taa")}），且能取到其 mod 容器/版本；</li>
- *   <li>版本数值部分不低于 {@value #MIN_VERSION}（按 major.minor.patch 数值比较；XLCC/XLVB 的 TOML 同样要求
+ *   <li>版本数值部分不低于 {@value #MIN_VERSION}（按 major.minor.patch 数值比较；依赖 TAA 的内容模组 TOML 同样要求
  *       {@code [1.4.10,)}，例如 {@code 1.4.9-1.20.1} 判为不满足，{@code 1.10.0} 判为满足）；</li>
  *   <li>类 {@code com.xlxyvergil.taa.util.AmmoCapacityHelper} 上存在
  *       {@code getEffectiveCapacity(ItemStack, GunData, LivingEntity)} 公开静态方法。</li>

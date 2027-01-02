@@ -38,7 +38,7 @@ import java.util.Locale;
  * 状态面板三组「标签在上、数值在下」，0.6 缩放、各自水平居中于 x=138：
  * 已循环（33/40）、赤毒（48/55）、消耗赤毒（63/70）。</p>
  *
- * <p>本类只允许在物理客户端加载：由 {@code client.XlccClientSetup} 在 {@code RegisterMenuScreensEvent}
+ * <p>本类只允许在物理客户端加载：由 {@code client.LibWorkbenchClient} 在 {@code RegisterMenuScreensEvent}
  * 里注册引用，服务端类不静态引用本类。</p>
  *
  * <p><b>自研绘制层</b>：所有底纹/描边/渐变/缓动经 {@link VanillaGuiPaint} 落到原版

@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
  * runtime 客户端类。
  *
  * <p>自转方向与 BER 注册逐字一致：裂罅 -1.0F、泰辛 +1.0F
- * （见 {@code XlccClientSetup.onRegisterRenderers}）。</p>
+ * （见 {@code LibWorkbenchClient.onRegisterRenderers}）。</p>
  */
 public final class LibFxTickers {
 

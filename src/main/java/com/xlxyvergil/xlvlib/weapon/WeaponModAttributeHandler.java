@@ -22,11 +22,11 @@ import java.util.UUID;
 
 /**
  * 属性改装件的原生 Forge 物品属性输出：在主手 {@code ItemAttributeModifierEvent} 中把武器
- * {@code xlcc_mods} 里各安装项的修饰符追加到物品上（仅 {@code addModifier}，不改默认属性、
+ * {@code xlvlib_mods} 里各安装项的修饰符追加到物品上（仅 {@code addModifier}，不改默认属性、
  * 不写实体属性、不读世界、无共享可变缓存）。
  *
- * <p>UUID 由逻辑键 {@code xlcc:mod/<slot>/<variantId>/<key>} 派生（确定性 v3），与数值无关；
- * 修饰符名 {@code xlcc.mod.<slot>.<variantId>.<key>}。</p>
+ * <p>UUID 由逻辑键 {@code xlvlib:mod/<slot>/<variantId>/<key>} 派生（确定性 v3），与数值无关；
+ * 修饰符名 {@code xlvlib.mod.<slot>.<variantId>.<key>}。</p>
  */
 public final class WeaponModAttributeHandler {
 

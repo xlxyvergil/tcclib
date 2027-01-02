@@ -51,7 +51,7 @@ public final class LibNet {
             HeadshotRuleSyncS2CPacket.TYPE,
             HeadshotRuleSyncS2CPacket.STREAM_CODEC,
             HeadshotRuleSyncS2CPacket::handle);
-        // 0.3.0：工作台商店载荷（原 XLCC WorkbenchNet 下沉）
+        // 0.3.0：工作台商店载荷（原 WorkbenchNet 下沉）
         registrar.playToClient(ShieldPacket.TYPE,
             ShieldPacket.CODEC, ShieldPacket::handle);
         WorkbenchNet.register(registrar);

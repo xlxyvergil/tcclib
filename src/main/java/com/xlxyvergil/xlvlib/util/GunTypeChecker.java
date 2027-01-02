@@ -41,7 +41,7 @@ public class GunTypeChecker {
     /**
      * 枪械类型 → 语言键。
      * <p>键归本库所有（{@code gun_type.xlvlib.*}）：枪型分类是库定义的枚举，翻译随枚举走，
-     * 内容模组不再各自复制一份。此前沿用旧内容模组的 {@code gun_type.xlcc.*}，在只有库 + 新内容模组
+     * 内容模组不再各自复制一份。此前沿用旧内容模组的键，在只有库 + 新内容模组
      * 的组合下会显示成原始键名（缺翻译），故收敛到本库。</p>
      */
     private static final Map<String, String> GUN_TYPE_LANG_KEYS = Map.of(

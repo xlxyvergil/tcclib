@@ -10,8 +10,8 @@ import net.neoforged.bus.api.SubscribeEvent;
  * 主手装备变化时刷新 TACZ 缓存（旧版改装件基类 onEquip/onUnequip 里的
  * {@code TaczCache.refreshHands} 统一迁到这里）。
  *
- * <p>只要换入或换出的主手栈带 {@code xlcc_mods} 键（O(1) 检查）就刷新；不区分客户端/服务端。
- * 由 {@code XlccEvents.register} 显式注册到 game bus。</p>
+ * <p>只要换入或换出的主手栈带 {@code xlvlib_mods} 键（O(1) 检查）就刷新；不区分客户端/服务端。
+ * 在 {@code Xlvlib} 构造器中显式注册到 game bus。</p>
  */
 public final class EquipmentRefreshHandler {
 

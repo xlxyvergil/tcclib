@@ -18,7 +18,7 @@ import javax.annotation.Nullable;
 import java.util.Objects;
 
 /**
- * 泰辛商店「购买」页的一条商品：数据包 {@code data/xlcc/recipe/shop/*.json}。
+ * 泰辛商店「购买」页的一条商品：数据包 {@code data/xlvlib/recipe/shop/*.json}。
  *
  * <p>它复用原版 {@code RecipeManager}：配方会随原版配方同步下发到客户端，
  * 所以服务端结算与客户端界面读的是同一份数据，不存在「显示能买、点下去被拒」。

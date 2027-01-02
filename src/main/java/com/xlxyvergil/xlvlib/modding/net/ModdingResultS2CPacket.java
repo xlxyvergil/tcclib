@@ -50,7 +50,7 @@ public record ModdingResultS2CPacket(TeshinActionContext context, int action, in
         OK,
         /** 发送者/菜单/containerId/stillValid 校验失败。 */
         INVALID_CONTEXT,
-        /** 武器 XLCC 状态损坏或不可写等非法状态。 */
+        /** 武器改装状态损坏或不可写等非法状态。 */
         INVALID_STATE,
         /** 该武器已经催化过（不再扣料）。 */
         ALREADY_CATALYZED,

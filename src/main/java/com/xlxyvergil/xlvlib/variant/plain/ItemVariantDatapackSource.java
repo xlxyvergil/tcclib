@@ -24,8 +24,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * 通用普通物品变体定义的数据包加载器（新通用层，与旧 {@code VariantDatapackSource} 完全隔离）。
  *
  * <p>扫描 {@code data/<任意 namespace>/<directory>/*.json}，构建变体 id → 定义的索引。
- * <b>命名空间无关</b>：文件路径即变体 id，如 {@code data/xlcc/weapon_mods/focus_prime.json}
- * → {@code xlcc:focus_prime}。</p>
+ * <b>命名空间无关</b>：文件路径即变体 id，如 {@code data/<namespace>/weapon_mods/<path>.json}
+ * → {@code <namespace>:<path>}。</p>
  *
  * <p><b>1.21.1 注册方式：</b>调用方在 mod 构造阶段 {@link #register(ItemVariantDatapackSource)}；
  * {@link Xlvlib} 构造器已把 {@link #onAddReloadListener(AddReloadListenerEvent)} 挂到

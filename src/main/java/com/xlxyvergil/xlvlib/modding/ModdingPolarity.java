@@ -19,7 +19,7 @@ public enum ModdingPolarity {
     UNAIRU(5, "unairu"),
     UMBRA(6, "umbra");
 
-    /** 翻译键前缀：完整键为 {@code xlcc.polarity.<id>}。 */
+    /** 翻译键前缀：完整键为 {@code xlvlib.polarity.<id>}。 */
     public static final String TRANSLATION_KEY_PREFIX = "xlvlib.polarity.";
 
     /** 六种可选有效极性的数量（不含 {@link #NONE}）。 */
@@ -47,7 +47,7 @@ public enum ModdingPolarity {
         return this.id;
     }
 
-    /** 翻译键 {@code xlcc.polarity.<id>}。 */
+    /** 翻译键 {@code xlvlib.polarity.<id>}。 */
     public String translationKey() {
         return this.translationKey;
     }
