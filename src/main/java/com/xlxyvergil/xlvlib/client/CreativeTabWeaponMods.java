@@ -39,6 +39,29 @@ public final class CreativeTabWeaponMods {
 
     public record CardEntry(int rarityOrder, String variantId, ItemStack stack) { }
 
+    /**
+     * 收集指定路径前缀与宿主范围内的全部改装卡栈（不排序；顺序统一由 {@link LibCreativeTabs} 接管）。
+     * 内容模组只声明要展示什么，排序规则完全由 Lib 决定。
+     */
+    public static List<ItemStack> cardStacks(@javax.annotation.Nullable String pathPrefix, Item[] hosts) {
+        List<ItemStack> stacks = new ArrayList<>();
+        if (hosts == null) {
+            return List.of();
+        }
+        List<Item> hostList = java.util.Arrays.asList(hosts);
+        for (ItemVariantDefinition def : com.xlxyvergil.xlvlib.weapon.WeaponModDefinitions.source().variants().values()) {
+            if (pathPrefix != null && !def.id().getPath().startsWith(pathPrefix)) {
+                continue;
+            }
+            ItemStack stack = com.xlxyvergil.xlvlib.weapon.api.WeaponModHosts.create(def.id());
+            if (stack.isEmpty() || !hostList.contains(stack.getItem())) {
+                continue;
+            }
+            stacks.add(stack);
+        }
+        return stacks;
+    }
+
     /** 返回按固定稀有度规则排序的全部可变体武器改装卡（裂罅宿主不参与）。 */
     public static List<CardEntry> sortedCards(Item[] hosts) {
         return sortedCards(null, hosts);

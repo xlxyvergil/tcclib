@@ -2,23 +2,24 @@ package com.xlxyvergil.xlvlib.client;
 
 import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.registry.LibContent;
+import com.xlxyvergil.xlvlib.riven.RivenDisplaySnapshot;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.registries.RegisterEvent;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * XLVLib 自己的创造模式物品栏：公共设施（泰辛工作台、裂罅工作台、融合容器）、公共改装材料、
  * 未揭秘裂罅与同步得到的裂罅展示样品。
+ *
+ * <p>页的注册、页内条目排序与页间位置全部由 {@link LibCreativeTabs} 统一处理：本类只声明
+ * 标题、图标与要展示的条目，不手写 {@code withTabsBefore/withTabsAfter} 或排序代码。</p>
  */
-@EventBusSubscriber(modid = Xlvlib.MODID, bus = EventBusSubscriber.Bus.MOD)
 public final class LibCreativeTab {
 
     /** 工作台 2 + 融合容器 1。 */
@@ -30,34 +31,28 @@ public final class LibCreativeTab {
     private LibCreativeTab() {
     }
 
-    private static CreativeModeTab create() {
-        return CreativeModeTab.builder()
-                .title(Component.translatable("itemGroup.xlvlib.main"))
-                .icon(() -> new ItemStack(LibContent.FUSION_VESSEL.get()))
-                // 不声明与其它创造页的相对顺序：原 withTabsBefore(COMBAT)+withTabsAfter(FOOD_AND_DRINKS)
-                // 在独立服务端启动时触发拓扑排序 CyclePresentException，去掉约束后按注册顺序排到最后。
-                .displayItems((parameters, output) -> {
-                    output.accept(LibContent.TESHIN_WORKBENCH_ITEM.get());
-                    output.accept(LibContent.RIVEN_WORKBENCH_ITEM.get());
-                    output.accept(LibContent.FUSION_VESSEL.get());
-                    output.accept(LibContent.RIFT_SILVER.get());
-                    // 改装材料（独立入口，独立 XLVLib / 其他扩展均可获得）
-                    output.accept(LibContent.OROKIN_CATALYST.get());
-                    output.accept(LibContent.FORMA.get());
-                    output.accept(LibContent.RIVEN_UNIDENTIFIED.get());
-                    for (var entry : com.xlxyvergil.xlvlib.riven.RivenDisplaySnapshot.snapshot()) {
-                        output.accept(entry.sample());
-                    }
-                })
-                .build();
+    /** 由 {@link Xlvlib} 构造器调用：把本库创造页登记进 Lib 的统一页表。 */
+    public static void register() {
+        LibCreativeTabs.register(TAB_ID, LibCreativeTabs.ORDER_LIB,
+                builder -> builder
+                        .title(Component.translatable("itemGroup.xlvlib.main"))
+                        .icon(() -> new ItemStack(LibContent.FUSION_VESSEL.get())),
+                LibCreativeTab::entries);
     }
 
-    @SubscribeEvent
-    public static void onRegister(RegisterEvent event) {
-        if (!event.getRegistryKey().equals(Registries.CREATIVE_MODE_TAB)) {
-            return;
+    private static List<ItemStack> entries() {
+        List<ItemStack> stacks = new ArrayList<>();
+        stacks.add(new ItemStack(LibContent.TESHIN_WORKBENCH_ITEM.get()));
+        stacks.add(new ItemStack(LibContent.RIVEN_WORKBENCH_ITEM.get()));
+        stacks.add(new ItemStack(LibContent.FUSION_VESSEL.get()));
+        stacks.add(new ItemStack(LibContent.RIFT_SILVER.get()));
+        // 改装材料（独立入口，独立 XLVLib / 其他扩展均可获得）
+        stacks.add(new ItemStack(LibContent.OROKIN_CATALYST.get()));
+        stacks.add(new ItemStack(LibContent.FORMA.get()));
+        stacks.add(new ItemStack(LibContent.RIVEN_UNIDENTIFIED.get()));
+        for (var entry : RivenDisplaySnapshot.snapshot()) {
+            stacks.add(entry.sample());
         }
-        event.register(Registries.CREATIVE_MODE_TAB, TAB_ID, LibCreativeTab::create);
-        Xlvlib.LOGGER.info("创造模式物品栏已注册: {} ({} 个条目)", TAB_ID, ENTRY_COUNT);
+        return stacks;
     }
 }

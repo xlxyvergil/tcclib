@@ -2,6 +2,8 @@ package com.xlxyvergil.xlvlib;
 
 import com.mojang.logging.LogUtils;
 import com.xlxyvergil.xlvlib.attribute.LibAttributes;
+import com.xlxyvergil.xlvlib.client.LibCreativeTab;
+import com.xlxyvergil.xlvlib.client.LibCreativeTabs;
 import com.xlxyvergil.xlvlib.client.fx.FxClientLifecycle;
 import com.xlxyvergil.xlvlib.combo.ComboStorage;
 import com.xlxyvergil.xlvlib.combat.CombatEvents;
@@ -146,6 +148,10 @@ public class Xlvlib {
 
         // 创造页填充分配表（BuildCreativeModeTabContentsEvent 在 1.21.1 是 mod 总线事件）
         modEventBus.register(TabFillingRegistry.class);
+        // 创造页统一登记：页的注册、页内排序、页间相邻链全部由 Lib 运行期生成。
+        // 下游模组在各自构造期调用 LibCreativeTabs.register(...) 即可。
+        modEventBus.register(LibCreativeTabs.class);
+        LibCreativeTab.register();
 
         // 稀有度：本类初始化会强制触发 Rarity 枚举扩展取值并登记默认行文本，
         // 放在构造器里做，保证下游注册物品时取到的不是 null。
