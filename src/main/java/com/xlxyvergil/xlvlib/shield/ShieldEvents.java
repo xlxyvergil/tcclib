@@ -6,6 +6,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -30,6 +31,8 @@ public final class ShieldEvents {
         float result = ShieldEngine.INSTANCE.normalHit(entity, event.getSource(), amount);
         if (result != amount) event.setAmount(result);
     }
+    @SubscribeEvent
+    public static void livingTick(LivingEvent.LivingTickEvent event) { ShieldEngine.INSTANCE.onLivingTick(event.getEntity()); }
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) { ShieldEngine.INSTANCE.tick(event.getServer()); ShieldNet.tick(event.getServer()); }
