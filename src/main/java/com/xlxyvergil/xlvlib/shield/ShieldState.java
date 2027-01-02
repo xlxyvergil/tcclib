@@ -4,6 +4,7 @@ package com.xlxyvergil.xlvlib.shield;
 final class ShieldState {
     double current;
     boolean depleted;
+    boolean gateReady;
     boolean hasLastHit;
     long lastHitTick;
     boolean hasLastEmpty;

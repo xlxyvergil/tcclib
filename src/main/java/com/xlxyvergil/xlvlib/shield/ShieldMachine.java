@@ -13,11 +13,16 @@ final class ShieldMachine {
     void clampCapacity(double capacity) {
         state.current = Math.min(ShieldMath.bounded(state.current, ShieldMath.MAX_CAPACITY),
                 ShieldMath.bounded(capacity, ShieldMath.MAX_CAPACITY));
+        if (state.current <= 0.0) state.gateReady = false;
     }
 
     void setCurrent(double value, double capacity) {
-        state.current = Math.min(ShieldMath.bounded(value, ShieldMath.MAX_CAPACITY),
-                ShieldMath.bounded(capacity, ShieldMath.MAX_CAPACITY));
+        double previous = state.current;
+        double maximum = ShieldMath.bounded(capacity, ShieldMath.MAX_CAPACITY);
+        state.current = Math.min(ShieldMath.bounded(value, ShieldMath.MAX_CAPACITY), maximum);
+        if (state.current <= 0.0) state.gateReady = false;
+        else if (maximum > 0.0 && previous < state.current && state.current == maximum)
+            state.gateReady = true;
     }
 
     void add(double value, double capacity) {
@@ -63,10 +68,10 @@ final class ShieldMachine {
     HitResult hit(long now, double amount, double clampCapacity, double gateCapacity,
                   double multiplier, double delay, double extraDelay) {
         if (!Double.isFinite(amount) || amount <= 0.0) return HitResult.PASS;
+        if (gateActive(now)) return HitResult.GATED;
         clampCapacity(clampCapacity);
         state.hasLastHit = true;
         state.lastHitTick = now;
-        if (gateActive(now)) return HitResult.GATED;
         if (state.current <= 0.0) return HitResult.PASS;
         if (amount < state.current) {
             state.current -= amount;
@@ -74,9 +79,8 @@ final class ShieldMachine {
         }
         state.current = 0.0;
         state.depleted = true;
-        boolean gateAllowed = !state.hasLastEmpty
-                || ShieldMath.recoveryComplete(now, state.lastEmptyTick,
-                        ShieldMath.recoveryTicks(gateCapacity, multiplier, delay, extraDelay));
+        boolean gateAllowed = state.gateReady;
+        state.gateReady = false;
         state.hasLastEmpty = true;
         state.lastEmptyTick = now;
         if (gateAllowed) {
@@ -119,6 +123,7 @@ final class ShieldMachine {
         double previous = state.current;
         state.current = Math.min(ShieldMath.bounded(capacity, ShieldMath.MAX_CAPACITY), previous + increment);
         if (state.current <= previous) return false;
+        if (state.current == ShieldMath.bounded(capacity, ShieldMath.MAX_CAPACITY)) state.gateReady = true;
         state.depleted = false;
         return true;
     }

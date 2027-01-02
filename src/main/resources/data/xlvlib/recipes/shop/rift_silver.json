@@ -1,5 +1,6 @@
 {
   "type": "xlvlib:shop_entry",
+  "shop": "xlvlib:buy",
   "item": "xlvlib:rift_silver",
   "currency": "minecraft:netherite_scrap",
   "price": 64

@@ -30,7 +30,7 @@ public final class ShopPurchaseHandler {
 
     public static void buy(ServerPlayer player, List<ShopBuyC2SPacket.Line> lines) {
         if (!(player.containerMenu instanceof TeshinShopMenu menu) || !menu.stillValid(player)
-                || menu.activeTab() != TeshinShopMenu.TAB_BUY) {
+                || !menu.buyTabActive()) {
             return;
         }
         if (lines == null || lines.isEmpty() || lines.size() > ShopBuyC2SPacket.MAX_LINES) {
@@ -44,7 +44,8 @@ public final class ShopPurchaseHandler {
             if (count <= 0 || count > ShopBuyC2SPacket.MAX_COUNT_PER_LINE) {
                 return;
             }
-            if (ShopCatalogManager.byId(line.entryId()) == null) {
+            var candidate = ShopCatalogManager.byId(line.entryId());
+            if (candidate == null || !candidate.shopId().equals(menu.activeShop())) {
                 return;
             }
             long sum = (long) merged.getOrDefault(line.entryId(), 0) + count;
@@ -62,7 +63,7 @@ public final class ShopPurchaseHandler {
         List<ItemStack> results = new ArrayList<>(merged.size());
         for (Map.Entry<ResourceLocation, Integer> line : merged.entrySet()) {
             ShopCatalogManager.Entry entry = ShopCatalogManager.byId(line.getKey());
-            if (entry == null) {
+            if (entry == null || !entry.shopId().equals(menu.activeShop())) {
                 return;
             }
             totals.merge(entry.currency(), (long) entry.price() * line.getValue(), Long::sum);

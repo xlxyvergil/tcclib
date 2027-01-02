@@ -33,6 +33,8 @@ import java.util.function.Supplier;
  */
 public final class ShopCatalogManager {
 
+    public static final ResourceLocation DEFAULT_SHOP = new ResourceLocation("xlvlib", "buy");
+
     /**
      * 同价时按道具 id 的 path 排序；path 相同（理论上不会）再用配方 id 兜底，保证稳定。
      */
@@ -51,12 +53,18 @@ public final class ShopCatalogManager {
 
     /** 全部商品，已按 {@link #ORDER} 排序；还没进世界 / 数据未加载时返回空表。 */
     public static List<Entry> entries() {
+        return entries(null);
+    }
+
+    /** 指定商店的商品，已按 {@link #ORDER} 排序；{@code null} 表示全部商店。 */
+    public static List<Entry> entries(@Nullable ResourceLocation shopId) {
         RecipeManager manager = recipeManager();
         if (manager == null) {
             return List.of();
         }
         List<Entry> entries = new ArrayList<>();
         for (ShopEntryRecipe recipe : sorted(manager)) {
+            if (shopId != null && !recipe.shopId().equals(shopId)) continue;
             entries.add(toEntry(recipe));
         }
         return List.copyOf(entries);
@@ -81,7 +89,7 @@ public final class ShopCatalogManager {
     }
 
     private static Entry toEntry(ShopEntryRecipe recipe) {
-        return new Entry(recipe.getId(), recipe.stack(), recipe.currency(), recipe.price());
+        return new Entry(recipe.getId(), recipe.stack(), recipe.currency(), recipe.price(), recipe.shopId());
     }
 
     @Nullable
@@ -104,6 +112,6 @@ public final class ShopCatalogManager {
      * 一条商品的只读视图：配方 id、出货栈、货币物品与单价。
      * 调用方（购买页、JEI、服务端结算）只依赖这几个值。
      */
-    public record Entry(ResourceLocation id, ItemStack stack, Item currency, int price) {
+    public record Entry(ResourceLocation id, ItemStack stack, Item currency, int price, ResourceLocation shopId) {
     }
 }

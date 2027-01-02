@@ -16,6 +16,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
+import java.util.Objects;
 
 /**
  * 泰辛商店「购买」页的一条商品：数据包 {@code data/xlcc/recipes/shop/*.json}。
@@ -39,14 +40,16 @@ public class ShopEntryRecipe implements Recipe<Container> {
     private final String variantId;
     private final Item currency;
     private final int price;
+    private final ResourceLocation shopId;
 
     public ShopEntryRecipe(ResourceLocation id, Item item, @Nullable String variantId,
-                           Item currency, int price) {
+                           Item currency, int price, ResourceLocation shopId) {
         this.id = id;
         this.item = item;
         this.variantId = variantId;
         this.currency = currency;
         this.price = price;
+        this.shopId = Objects.requireNonNull(shopId, "shopId");
     }
 
     public Item item() {
@@ -64,6 +67,10 @@ public class ShopEntryRecipe implements Recipe<Container> {
 
     public int price() {
         return this.price;
+    }
+
+    public ResourceLocation shopId() {
+        return this.shopId;
     }
 
     /**

@@ -41,7 +41,8 @@ public final class ClientWeaponModPanelModules {
     }
 
     private static List<? extends WeaponModPanelModule> modules(int tab) {
-        return tab >= 64 ? NativePanels.modules(com.xlxyvergil.xlvlib.workbench.menu.TeshinPages.pageId(tab))
+        return com.xlxyvergil.xlvlib.workbench.menu.TeshinPages.isNativeTab(tab)
+                ? NativePanels.modules(com.xlxyvergil.xlvlib.workbench.menu.TeshinPages.pageId(tab))
                 : tab == 3 ? WeaponModPanelModules.registered() : List.of();
     }
 

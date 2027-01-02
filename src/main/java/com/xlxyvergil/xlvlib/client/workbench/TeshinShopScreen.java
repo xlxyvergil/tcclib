@@ -476,7 +476,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     @Override
     protected void init() {
         // 数据包商品表先建好，layout() 要按它的条数算行数上限
-        this.catalog = ShopCatalogManager.entries();
+        this.catalog = this.currentCatalog();
         this.layout();
         super.init();
         this.createWidgets();
@@ -516,8 +516,8 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         this.addRenderableWidget(this.qtyEdit);
 
         // 打开界面时可能已经不是购买页（重开的窗口、缩放后重建控件）：按当前 tab 定初始可见性
-        this.search.setVisible(this.tab == TeshinShopMenu.TAB_BUY);
-        this.buyButton.visible = this.tab == TeshinShopMenu.TAB_BUY;
+        this.search.setVisible(this.isBuyTab());
+        this.buyButton.visible = this.isBuyTab();
 
         // 强化页的目标等级输入框：坐标在 positionUpgradeWidgets 里按 layout() 算出的面板相对值定位。
         // 上限 2 位够 0..99 级用，真正的夹紧在提交时与服务端各做一次。
@@ -942,7 +942,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         this.paint.bind(guiGraphics);
         this.refreshFilterIfNeeded();
         // 每页只有自己的行区参与命中，否则另一页的悬停高亮会画到当前页的坐标上
-        this.hoveredRow = this.tab == TeshinShopMenu.TAB_BUY ? this.rowAt(mouseX, mouseY) : -1;
+        this.hoveredRow = this.isBuyTab() ? this.rowAt(mouseX, mouseY) : -1;
         if (this.tab == TeshinShopMenu.TAB_SELL) {
             this.refreshSellLines();
             this.hoveredSellRow = this.sellRowAt(mouseX, mouseY);
@@ -969,7 +969,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         guiGraphics.pose().translate(0.0D, 0.0D, CONTENT_Z);
         this.renderPanel(guiGraphics);
         this.renderTabs(guiGraphics, mouseX, mouseY);
-        if (this.tab == TeshinShopMenu.TAB_BUY) {
+        if (this.isBuyTab()) {
             this.renderRows(guiGraphics);
             this.renderScrollbar(guiGraphics);
             this.renderCart(guiGraphics);
@@ -996,7 +996,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         //
         // 循环走整个 slots 列表（含第 41 号升级栏位）：屏外的槽 x/y 是 -10000，直接跳过即可，
         // 这样强化页的栏位不需要再单独写一份「画格子」的代码。
-        if (this.tab != TeshinShopMenu.TAB_BUY) {
+        if (!this.isBuyTab()) {
             guiGraphics.flush();
             guiGraphics.pose().pushPose();
             guiGraphics.pose().translate(0.0D, 0.0D, WIDGET_Z);
@@ -1768,7 +1768,11 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     }
 
     /** 切换页签：重排背包槽，并把这一页各自的控件 / 滚动状态摆正。 */
-    private boolean nativeTab() { return tab >= 64; }
+    private boolean nativeTab() { return TeshinPages.isNativeTab(tab); }
+    private boolean isBuyTab() { return isBuyTab(this.tab); }
+    private boolean isBuyTab(int tab) {
+        return tab == TeshinShopMenu.TAB_BUY || TeshinPages.shopId(tab) != null;
+    }
     private boolean panelTab() { return tab == TeshinShopMenu.TAB_MOD || nativeTab(); }
     private boolean hasPanelModules() { return nativeTab() || !ClientWeaponModPanelModules.isEmpty(); }
     private int tabAt(int i) { return i < TAB_LANG_KEYS.length ? i : extraTabs.get(i - TAB_LANG_KEYS.length).button(); }
@@ -1777,7 +1781,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     public void pageChanged(TeshinShopMenu source) {
         if (source != menu) return;
         int tab = menu.activeTab();
-        if (tab >= 64 && NativePanels.modules(menu.context().pageId()).isEmpty()) {
+        if (TeshinPages.isNativeTab(tab) && NativePanels.modules(menu.context().pageId()).isEmpty()) {
             minecraft.player.closeContainer();
             return;
         }
@@ -1795,14 +1799,23 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         this.hoveredSellRow = -1;
         this.applyTabLayout();
         if (this.search != null) {
-            this.search.setVisible(tab == TeshinShopMenu.TAB_BUY);
-            if (tab != TeshinShopMenu.TAB_BUY) {
+            this.search.setVisible(this.isBuyTab());
+            if (!this.isBuyTab()) {
                 // 离开购买页时释放搜索框焦点：否则隐藏后的输入框仍会在改装页吞掉数字键等按键
                 this.search.setFocused(false);
             }
         }
         if (this.buyButton != null) {
-            this.buyButton.visible = tab == TeshinShopMenu.TAB_BUY;
+            this.buyButton.visible = this.isBuyTab();
+        }
+        if (this.isBuyTab()) {
+            this.commitQtyEdit();
+            this.cart.clear();
+            this.quantities.clear();
+            this.cartScroll = 0;
+            this.editingRow = -1;
+            if (this.qtyEdit != null) this.qtyEdit.setVisible(false);
+            this.refreshFilter();
         }
         if (tab == TeshinShopMenu.TAB_SELL) {
             WorkbenchNet.sendShopSell(ShopSellC2SPacket.ACTION_SYNC, 0);
@@ -1823,7 +1836,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         // 不在强化页时两个输入框一律藏掉，否则它们会在别的页继续吃按键
         this.applyUpgradeModeVisibility();
         // 切换与重排都完成后通知槽位面板模块（视图里的 tab 已是新页）
-        if (oldTab >= 64 || hasPanelModules()) {
+        if (TeshinPages.isNativeTab(oldTab) || TeshinPages.isNativeTab(tab) || hasPanelModules()) {
             ClientWeaponModPanelModules.onTabChanged(oldTab, tab, this.buildPanelView());
         }
     }
@@ -3160,7 +3173,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         String query = this.queryText.trim().toLowerCase(Locale.ROOT);
         this.filtered.clear();
         // 商品表来自数据包；每次重建过滤时顺手刷新一次，数据包在进服时已由配方同步下发。
-        this.catalog = ShopCatalogManager.entries();
+        this.catalog = this.currentCatalog();
         for (int i = 0; i < this.catalog.size(); i++) {
             if (query.isEmpty()
                     || this.catalog.get(i).stack().getHoverName().getString().toLowerCase(Locale.ROOT).contains(query)) {
@@ -3168,6 +3181,13 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
             }
         }
         this.scroll = 0;
+    }
+
+    /** 当前购买页对应商店的商品表；非购买页不加载目录。 */
+    private List<ShopCatalogManager.Entry> currentCatalog() {
+        ResourceLocation shop = this.menu.activeShop();
+        return this.menu.buyTabActive() && shop != null
+                ? ShopCatalogManager.entries(shop) : List.of();
     }
 
     /** 按目录下标取一条商品；越界 / 数据未加载时返回 {@code null}。 */

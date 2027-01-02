@@ -15,7 +15,8 @@ import net.minecraftforge.registries.ForgeRegistries;
  * <p>数据包字段：</p>
  * <pre>{@code
  * {
- *   "type": "xlcc:shop_entry",
+ *   "type": "xlvlib:shop_entry",
+ *   "shop": "xlvlib:buy",                  // 必填：所属商店 ID
  *   "item": "xlcc:prophecy_pact",          // 商品物品 id（必填）
  *   "variant": "prophecy_pact",           // 可选：变体 id（不带命名空间，按 xlcc: 解析）
  *   "currency": "minecraft:netherite_scrap", // 货币物品 id（必填）
@@ -36,7 +37,15 @@ public class ShopEntryRecipeSerializer implements RecipeSerializer<ShopEntryReci
         if (price <= 0) {
             throw new IllegalArgumentException("Shop entry " + id + " needs a positive price, was " + price);
         }
-        return new ShopEntryRecipe(id, item, variant, currency, price);
+        String shopRaw = GsonHelper.getAsString(json, "shop", null);
+        if (shopRaw == null) {
+            throw new IllegalArgumentException("Shop entry " + id + " is missing 'shop'");
+        }
+        ResourceLocation shop = ResourceLocation.tryParse(shopRaw);
+        if (shop == null) {
+            throw new IllegalArgumentException("Shop entry " + id + " has invalid shop '" + shopRaw + "'");
+        }
+        return new ShopEntryRecipe(id, item, variant, currency, price, shop);
     }
 
     @Override
@@ -45,10 +54,11 @@ public class ShopEntryRecipeSerializer implements RecipeSerializer<ShopEntryReci
         String variant = buf.readBoolean() ? buf.readUtf() : null;
         Item currency = ForgeRegistries.ITEMS.getValue(buf.readResourceLocation());
         int price = buf.readVarInt();
+        ResourceLocation shop = buf.readResourceLocation();
         if (item == null || item == Items.AIR || currency == null || currency == Items.AIR) {
             throw new IllegalArgumentException("Shop entry " + id + " references an unregistered item");
         }
-        return new ShopEntryRecipe(id, item, variant, currency, price);
+        return new ShopEntryRecipe(id, item, variant, currency, price, shop);
     }
 
     @Override
@@ -61,6 +71,7 @@ public class ShopEntryRecipeSerializer implements RecipeSerializer<ShopEntryReci
         }
         buf.writeResourceLocation(ForgeRegistries.ITEMS.getKey(recipe.currency()));
         buf.writeVarInt(recipe.price());
+        buf.writeResourceLocation(recipe.shopId());
     }
 
     /** 读一个物品 id；缺失或未注册时抛异常（数据包写错就应该在加载日志里显眼）。 */

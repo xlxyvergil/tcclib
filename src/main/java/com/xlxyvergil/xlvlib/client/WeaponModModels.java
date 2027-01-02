@@ -3,6 +3,7 @@ package com.xlxyvergil.xlvlib.client;
 import com.xlxyvergil.xlvlib.riven.RivenData;
 import com.xlxyvergil.xlvlib.riven.RivenDisplaySnapshot;
 import com.xlxyvergil.xlvlib.riven.RivenItem;
+import com.xlxyvergil.xlvlib.modding.ModCardItem;
 import com.xlxyvergil.xlvlib.weapon.WeaponModNbt;
 import com.xlxyvergil.xlvlib.weapon.api.WeaponModHosts;
 import com.xlxyvergil.xlvlib.weapon.api.WeaponModItem;
@@ -35,7 +36,7 @@ public final class WeaponModModels {
     public static void registerModels(ModelEvent.RegisterAdditional event) {
         Set<ResourceLocation> nextHosts = new HashSet<>();
         BuiltInRegistries.ITEM.forEach(item -> {
-            if (item instanceof WeaponModItem) nextHosts.add(BuiltInRegistries.ITEM.getKey(item));
+            if (item instanceof WeaponModItem || item instanceof ModCardItem) nextHosts.add(BuiltInRegistries.ITEM.getKey(item));
         });
         hosts = Set.copyOf(nextHosts);
         Minecraft.getInstance().getResourceManager().listResources("models/item", id -> {
@@ -71,8 +72,15 @@ public final class WeaponModModels {
                     if ((sample || RivenData.from(stack) != null) && id.getNamespace().equals("xlvlib")) {
                         modelId = WeaponModModelPaths.riven(id);
                     }
-                } else if (id != null && WeaponModHosts.matches(stack, WeaponModHosts.header(id))) {
-                    modelId = WeaponModModelPaths.ordinary(id);
+                } else if (id != null && stack.getItem() instanceof WeaponModItem) {
+                    if (WeaponModHosts.matches(stack, WeaponModHosts.header(id))) {
+                        modelId = WeaponModModelPaths.ordinary(id);
+                    }
+                } else if (id != null && stack.getItem() instanceof ModCardItem card) {
+                    var definition = card.modCardDefinition(stack);
+                    if (definition != null && id.equals(definition.id())) {
+                        modelId = WeaponModModelPaths.ordinary(id);
+                    }
                 }
                 if (modelId != null) {
                     var manager = Minecraft.getInstance().getModelManager();
