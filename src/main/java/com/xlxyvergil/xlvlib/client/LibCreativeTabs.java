@@ -27,10 +27,12 @@ import java.util.function.Supplier;
  *       注册所有已登记的页（无需各模组自己写 {@code RegisterEvent} / {@code DeferredRegister}）。</li>
  *   <li><b>页内条目排序</b>：Lib 用 {@link CreativeTabWeaponMods#sortedStacks(java.util.Collection)}
  *       对每个页的条目统一排序（宿主物品注册序 → 稀有度 → 限定分组 → 变体 id → NBT）。</li>
- *   <li><b>页间相邻</b>：Lib 把本次实际登记到的页按 {@code (order, id)} 排成一条链，
- *       第一页锚在原版最后一个页 {@code spawn_eggs} 之后，后续每页
- *       {@code withTabsBefore(前一页)}（并反向 {@code withTabsAfter(后一页)}），因此这些页天然相邻；
- *       跨模组 id 全部在运行期从登记表里取，不需要硬编码。</li>
+ *   <li><b>页间相邻</b>（Malum 方式）：本家族所有页的 id path 一律以 {@link #PATH_PREFIX}
+ *       开头（见 {@link #pageId(String, String)}），落在同一段连续的字典序区间内，其它模组的页
+ *       不可能落在两环之间；Lib 把本次实际登记到的页按「Lib 自己的页 → 模组命名空间字典序 →
+ *       同模组内页名字典序」排成一条链，第一页锚在原版最后一个页 {@code spawn_eggs} 之后，
+ *       后续每页 {@code withTabsBefore(前一页)}（并反向 {@code withTabsAfter(后一页)}），
+ *       因此这些页天然相邻；跨模组 id 全部在运行期从登记表里取，不需要硬编码。</li>
  * </ol>
  *
  * <p><b>装哪些模组就链哪些页</b>：某模组不装时它的页不在登记表里，链自动跳过，不会出现指向
@@ -41,10 +43,14 @@ import java.util.function.Supplier;
  */
 public final class LibCreativeTabs {
 
-    /** Lib 自己的页固定排在最前（排在所有内容模组页之前）。 */
-    public static final int ORDER_LIB = -1000;
+    /**
+     * 本家族创造页 id 的私有 path 前缀。
+     * Forge/NeoForge 同层排序用 {@code ResourceLocation#compareTo}（先 path 再 namespace），
+     * 所有页共用这个前缀就把本家族页圈进一段不会被其它模组页插入的连续区间（同 Malum 的 {@code malum_*}）。
+     */
+    public static final String PATH_PREFIX = "xlfam_";
 
-    private record Entry(ResourceLocation id, int order,
+    private record Entry(ResourceLocation id,
                          Consumer<CreativeModeTab.Builder> decorator,
                          Supplier<List<ItemStack>> entries) { }
 
@@ -53,22 +59,19 @@ public final class LibCreativeTabs {
     private LibCreativeTabs() {
     }
 
-    /** 登记一个创造页（默认顺序值 0，同顺序值按页 id 的 {@code ResourceLocation} 字典序排）。 */
-    public static void register(ResourceLocation id,
-                                Consumer<CreativeModeTab.Builder> decorator,
-                                Supplier<List<ItemStack>> entries) {
-        register(id, 0, decorator, entries);
+    /** 本家族创造页的注册 id：{@code <模组命名空间>:xlfam_<页名>}。 */
+    public static ResourceLocation pageId(String namespace, String pageName) {
+        return ResourceLocation.fromNamespaceAndPath(namespace, PATH_PREFIX + pageName);
     }
 
     /**
      * 登记一个创造页。
      *
      * @param id        页的注册 id（模组自己的命名空间 + 路径）
-     * @param order     链内排序值，越小越靠前；相同则按 id 字典序
      * @param decorator 外观设置（标题/图标等），不得设置 {@code displayItems} 或页间约束
      * @param entries   页内条目供应商；每次重建页时求值一次，返回 null/空视为空页
      */
-    public static void register(ResourceLocation id, int order,
+    public static void register(ResourceLocation id,
                                 Consumer<CreativeModeTab.Builder> decorator,
                                 Supplier<List<ItemStack>> entries) {
         if (id == null || decorator == null || entries == null) {
@@ -82,7 +85,7 @@ public final class LibCreativeTabs {
                     return;
                 }
             }
-            REGISTERED.add(new Entry(id, order, decorator, entries));
+            REGISTERED.add(new Entry(id, decorator, entries));
         }
     }
 
@@ -96,7 +99,12 @@ public final class LibCreativeTabs {
         synchronized (REGISTERED) {
             sorted = new ArrayList<>(REGISTERED);
         }
-        sorted.sort(Comparator.comparingInt(Entry::order).thenComparing(Entry::id));
+        // 链序规则：Lib 自己的页第一 → 其余按模组命名空间字典序 → 同模组内按页名（id path）字典序。
+        sorted.sort(Comparator
+                .comparingInt((Entry entry) -> Xlvlib.MODID.equals(entry.id().getNamespace()) ? 0 : 1)
+                .thenComparing(entry -> entry.id().getNamespace())
+                .thenComparing(entry -> entry.id().getPath())
+                .thenComparing(Entry::id));
         List<String> chain = new ArrayList<>();
         for (int i = 0; i < sorted.size(); i++) {
             Entry entry = sorted.get(i);
