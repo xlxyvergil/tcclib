@@ -7,6 +7,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -30,6 +31,10 @@ public final class ShieldEvents {
         if (entity.level().isClientSide || !(amount > 0.0F) || !Float.isFinite(amount)) return;
         float result = ShieldEngine.INSTANCE.normalHit(entity, event.getSource(), amount);
         if (result != amount) event.setAmount(result);
+    }
+    @SubscribeEvent
+    public static void livingTick(EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof LivingEntity living) ShieldEngine.INSTANCE.onLivingTick(living);
     }
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) { ShieldEngine.INSTANCE.tick(event.getServer()); ShieldNet.tick(event.getServer()); }

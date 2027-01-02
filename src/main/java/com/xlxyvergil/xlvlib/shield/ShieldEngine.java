@@ -29,6 +29,8 @@ public final class ShieldEngine implements ShieldApi.Backend {
     private static final class Entry {
         final ShieldState state;
         final ShieldMachine machine;
+        double observedMaximum = Double.NaN;
+        boolean initializing = true;
         Entry(ShieldState state) { this.state = state; this.machine = new ShieldMachine(state); }
     }
     private ShieldEngine() { }
@@ -47,11 +49,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
     private static double reduction(LivingEntity entity) { return value(entity, LibAttributes.SHIELD_DAMAGE_REDUCTION); }
     private static long now(LivingEntity entity) { return entity.level().getGameTime(); }
     private Entry entry(LivingEntity entity) {
-        return entries.computeIfAbsent(entity, e -> {
-            Entry entry = new Entry(ShieldStorage.load(e, now(e)));
-            entry.machine.clampCapacity(capacity(e));
-            return entry;
-        });
+        return entries.computeIfAbsent(entity, e -> new Entry(ShieldStorage.load(e, now(e))));
     }
     private ShieldSnapshot view(LivingEntity entity, Entry e, double maximum) {
         long time = now(entity);
@@ -73,8 +71,39 @@ public final class ShieldEngine implements ShieldApi.Backend {
         else active.remove(entity);
     }
     private void persist(LivingEntity entity, Entry e) { ShieldStorage.save(entity, e.state, now(entity)); }
-    private void notifyClamped(LivingEntity entity, ShieldSnapshot before, double maximum, ShieldSnapshot after) {
-        if (before.current() != after.current()) notifyChange(entity, ShieldListener.Reason.CAPACITY, before, after);
+    private boolean awaitingEquipment(LivingEntity entity, Entry e, double maximum) {
+        return e.initializing && entity.tickCount < 2 && e.state.current > maximum;
+    }
+    private ShieldSnapshot visibleView(LivingEntity entity, Entry e, double maximum) {
+        ShieldSnapshot snapshot = view(entity, e, maximum);
+        return new ShieldSnapshot(Math.min(snapshot.current(), maximum), maximum, snapshot.depleted(), snapshot.gateActive(), snapshot.regeneration());
+    }
+    private ShieldSnapshot reconcile(LivingEntity entity, Entry e, double maximum) {
+        if (awaitingEquipment(entity, e, maximum)) {
+            e.observedMaximum = maximum;
+            if (e.state.gateEndPending) active.add(entity);
+            return visibleView(entity, e, maximum);
+        }
+        if (notifying) return view(entity, e, Double.isNaN(e.observedMaximum) ? maximum : e.observedMaximum);
+        double oldMaximum = Double.isNaN(e.observedMaximum) ? maximum : e.observedMaximum;
+        ShieldSnapshot before = e.initializing ? visibleView(entity, e, oldMaximum) : view(entity, e, oldMaximum);
+        double oldCurrent = e.state.current;
+        e.machine.clampCapacity(maximum);
+        e.observedMaximum = maximum;
+        e.initializing = false;
+        schedule(entity, e, maximum);
+        ShieldSnapshot after = view(entity, e, maximum);
+        if (oldCurrent != e.state.current) persist(entity, e);
+        notifyChange(entity, ShieldListener.Reason.CAPACITY, before, after);
+        return after;
+    }
+    private void expireGate(LivingEntity entity, Entry e, double maximum, long time) {
+        ShieldSnapshot before = visibleView(entity, e, maximum);
+        if (e.machine.expireGate(time)) {
+            persist(entity, e);
+            ShieldSnapshot gateBefore = new ShieldSnapshot(before.current(), before.maximum(), before.depleted(), true, before.regeneration());
+            notifyChange(entity, ShieldListener.Reason.GATE_END, gateBefore, visibleView(entity, e, maximum));
+        }
     }
     public boolean gateActive(LivingEntity entity) {
         if (entity.level().isClientSide || entity.getServer() == null || !entity.getServer().isSameThread()) return false;
@@ -85,8 +114,8 @@ public final class ShieldEngine implements ShieldApi.Backend {
         if (entity.level().isClientSide || entity.getServer() == null || !entity.getServer().isSameThread()) return false;
         Entry e = entry(entity);
         double maximum = capacity(entity);
-        e.machine.clampCapacity(maximum);
-        return e.machine.gateActive(now(entity)) || e.state.current > 0.0;
+        ShieldSnapshot snapshot = reconcile(entity, e, maximum);
+        return e.machine.gateActive(now(entity)) || snapshot.current() > 0.0;
     }
     /** Called from LivingIncomingDamageEvent after combat normal rules, before vanilla armor. */
     public float normalHit(LivingEntity entity, DamageSource source, float amount) {
@@ -95,8 +124,21 @@ public final class ShieldEngine implements ShieldApi.Backend {
         if (notifying) throw new IllegalStateException("Recursive shield damage");
         Entry e = entry(entity);
         double maximum = capacity(entity);
-        e.machine.clampCapacity(maximum);
+        reconcile(entity, e, maximum);
         long time = now(entity);
+        expireGate(entity, e, maximum, time);
+        if (awaitingEquipment(entity, e, maximum)) {
+            boolean gated = e.machine.gateActive(time);
+            if (!gated && CombatRegistry.cooldown(entity, amount) <= 0.0F) return 0.0F;
+            if (!gated && maximum <= 0.0) return amount;
+            ShieldSnapshot before = visibleView(entity, e, maximum);
+            ShieldMachine.HitResult result = e.machine.hit(time, amount, e.state.current, reduction(entity));
+            if (e.state.gateEndPending) active.add(entity);
+            persist(entity, e);
+            notifyChange(entity, result == ShieldMachine.HitResult.BREAK ? ShieldListener.Reason.BREAK : ShieldListener.Reason.HIT,
+                    before, visibleView(entity, e, maximum));
+            return result == ShieldMachine.HitResult.PASS ? amount : 0.0F;
+        }
         if (e.machine.gateActive(time)) {
             ShieldSnapshot before = view(entity, e, maximum);
             e.machine.hit(time, amount, maximum, reduction(entity));
@@ -106,7 +148,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
             return 0.0F;
         }
         if (CombatRegistry.cooldown(entity, amount) <= 0.0F) return 0.0F;
-        if (e.state.current <= 0.0) return amount;
+        if (maximum <= 0.0) return amount;
         ShieldSnapshot before = view(entity, e, maximum);
         ShieldMachine.HitResult result = e.machine.hit(time, amount, maximum, reduction(entity));
         schedule(entity, e, maximum);
@@ -118,20 +160,14 @@ public final class ShieldEngine implements ShieldApi.Backend {
         check(entity);
         Entry e = entry(entity);
         double maximum = capacity(entity);
-        ShieldSnapshot before = view(entity, e, maximum);
-        e.machine.clampCapacity(maximum);
-        schedule(entity, e, maximum);
-        ShieldSnapshot after = view(entity, e, maximum);
-        if (before.current() != after.current()) persist(entity, e);
-        return after;
+        return reconcile(entity, e, maximum);
     }
     @Override public void setCurrent(LivingEntity entity, double amount) {
         check(entity); if (notifying) throw new IllegalStateException("Recursive shield mutation");
         if (!Double.isFinite(amount)) throw new IllegalArgumentException("Non-finite shield amount");
         Entry e = entry(entity);
         double maximum = capacity(entity);
-        ShieldSnapshot before = view(entity, e, maximum);
-        e.machine.clampCapacity(maximum);
+        ShieldSnapshot before = reconcile(entity, e, maximum);
         e.machine.setCurrent(amount, maximum);
         schedule(entity, e, maximum);
         persist(entity, e);
@@ -142,8 +178,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
         if (!Double.isFinite(amount)) throw new IllegalArgumentException("Non-finite shield amount");
         Entry e = entry(entity);
         double maximum = capacity(entity);
-        ShieldSnapshot before = view(entity, e, maximum);
-        e.machine.clampCapacity(maximum);
+        ShieldSnapshot before = reconcile(entity, e, maximum);
         e.machine.add(amount, maximum);
         schedule(entity, e, maximum);
         persist(entity, e);
@@ -155,9 +190,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
     public void onJoin(LivingEntity entity) {
         check(entity);
         Entry e = entry(entity);
-        double maximum = capacity(entity);
-        e.machine.clampCapacity(maximum);
-        schedule(entity, e, maximum);
+        reconcile(entity, e, capacity(entity));
     }
     public void onLeave(LivingEntity entity, long levelTime) {
         check(entity);
@@ -177,6 +210,18 @@ public final class ShieldEngine implements ShieldApi.Backend {
         entries.clear();
         active.clear();
     }
+    /** Called by the platform's living tick; regeneration remains in the server END tick. */
+    public void onLivingTick(LivingEntity entity) {
+        if (entity instanceof ServerPlayer || entity.level().isClientSide || entity.isRemoved()) return;
+        Entry e = entries.get(entity);
+        if (e == null || active.contains(entity)) return;
+        double maximum = capacity(entity);
+        if (e.initializing || Double.compare(e.observedMaximum, maximum) != 0) {
+            reconcile(entity, e, maximum);
+        } else if (maximum > 0 && e.state.current < maximum && multiplier(entity) > 0) {
+            active.add(entity);
+        }
+    }
     public void tick(MinecraftServer server) {
         if (!server.isSameThread()) throw new IllegalStateException("Shield tick requires the server thread");
         if (server.getPlayerList() != null) {
@@ -184,33 +229,24 @@ public final class ShieldEngine implements ShieldApi.Backend {
                 if (player.getServer() != server || player.isRemoved()) continue;
                 Entry e = entry(player);
                 double maximum = capacity(player);
-                ShieldSnapshot before = view(player, e, maximum);
-                e.machine.clampCapacity(maximum);
-                schedule(player, e, maximum);
-                ShieldSnapshot after = view(player, e, maximum);
-                notifyClamped(player, before, maximum, after);
-                if (before.current() != after.current()) persist(player, e);
-                ShieldNet.updateCapacity(player, after);
+                ShieldNet.updateCapacity(player, reconcile(player, e, maximum));
             }
         }
         for (LivingEntity entity : new ArrayList<>(active)) {
             if (entity.getServer() != server || entity.isRemoved()) { active.remove(entity); continue; }
             Entry e = entry(entity);
             double maximum = capacity(entity);
-            ShieldSnapshot before = view(entity, e, maximum);
-            e.machine.clampCapacity(maximum);
+            reconcile(entity, e, maximum);
             long time = now(entity);
-            ShieldSnapshot afterClamp = view(entity, e, maximum);
-            notifyClamped(entity, before, maximum, afterClamp);
-            before = afterClamp;
-            if (e.machine.expireGate(time)) {
-                ShieldSnapshot gateBefore = new ShieldSnapshot(before.current(), before.maximum(), before.depleted(), true, before.regeneration());
-                notifyChange(entity, ShieldListener.Reason.GATE_END, gateBefore, view(entity, e, maximum));
-                before = view(entity, e, maximum);
+            expireGate(entity, e, maximum, time);
+            if (awaitingEquipment(entity, e, maximum)) {
+                if (!e.state.gateEndPending) active.remove(entity);
+                persist(entity, e);
+                continue;
             }
-            if (e.machine.tick(time, maximum, multiplier(entity), delay(entity), extra(entity))) {
-                notifyChange(entity, ShieldListener.Reason.REGEN, before, view(entity, e, maximum));
-            }
+            ShieldSnapshot before = view(entity, e, maximum);
+            boolean regenerated = e.machine.tick(time, maximum, multiplier(entity), delay(entity), extra(entity));
+            if (regenerated) notifyChange(entity, ShieldListener.Reason.REGEN, before, view(entity, e, maximum));
             schedule(entity, e, maximum);
             persist(entity, e);
         }

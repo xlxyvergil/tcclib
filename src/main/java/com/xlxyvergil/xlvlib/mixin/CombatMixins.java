@@ -72,7 +72,8 @@ public final class CombatMixins {
             if (!living.isAddedToLevel() || living.isRemoved() || living.isDeadOrDying() || living.level().isClientSide
                     || living.getServer() == null || !living.getServer().isSameThread()) return value;
             float current = living.getHealth(), max = living.getMaxHealth();
-            if (!Float.isFinite(current) || !Float.isFinite(next) || !Float.isFinite(max) || current > max || next >= current) return value;
+            if (!Float.isFinite(current) || !Float.isFinite(next) || !Float.isFinite(max) || next >= current) return value;
+            if (current > max) return ShieldEngine.INSTANCE.blocksHealthDamage(living) ? max : value;
             if (ShieldEngine.INSTANCE.blocksHealthDamage(living)) return current;
             if (!CombatRegistry.hasRules()) return value;
             return CombatRegistry.directHealth(living, current, next);
