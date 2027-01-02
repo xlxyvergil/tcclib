@@ -17,19 +17,33 @@ import java.util.function.BiConsumer;
 @EventBusSubscriber(modid = Xlvlib.MODID, bus = EventBusSubscriber.Bus.MOD)
 public final class TeshinPages {
     private TeshinPages() {}
-    public record Tab(ResourceLocation id, String translationKey, int button) {}
+    /** 页签描述：{@code order} 是注册方自己声明的标签栏显示顺序（升序，越小越靠左）。 */
+    public record Tab(ResourceLocation id, String translationKey, int button, int order) {}
     private static final Map<Integer, BiConsumer<ServerPlayer, WorkbenchCoreBlockEntity>> OPEN = new HashMap<>();
     private static volatile List<Tab> tabs = List.of();
     private static boolean frozen;
 
     public static final List<ResourceLocation> BUILTIN = List.of("buy", "sell", "upgrade", "mod").stream()
             .map(path -> ResourceLocation.fromNamespaceAndPath("xlvlib", path)).toList();
+    /** 内置页签的语言键，下标与 {@link #BUILTIN} 一致（button 号 = 下标）。 */
+    private static final List<String> BUILTIN_KEYS = List.of(
+            "xlvlib.shop.tab.buy", "xlvlib.shop.tab.sell", "xlvlib.shop.tab.upgrade", "xlvlib.shop.tab.mod");
+    /**
+     * 内置页签的显示顺序锚点（数值越小越靠左）。本库占用 0、13、24、35，相邻内置页之间留了空位，
+     * 扩展页注册时传入自己的 order 插进这些空位，例如 {@code ORDER_BUY + 1} 紧跟购买页之后、
+     * {@code ORDER_MOD + 1} 紧跟改装页之后；扩展页之间的先后由各自传入的 order 决定。
+     */
+    public static final int ORDER_BUY = 0;
+    public static final int ORDER_SELL = 13;
+    public static final int ORDER_UPGRADE = 24;
+    public static final int ORDER_MOD = 35;
+    private static final int[] BUILTIN_ORDERS = { ORDER_BUY, ORDER_SELL, ORDER_UPGRADE, ORDER_MOD };
     private static final Map<ResourceLocation, NativePage> LOCAL = new HashMap<>();
     private static final Map<Integer, ResourceLocation> SHOPS = new HashMap<>();
     private static final Map<ResourceLocation, Integer> SHOP_BUTTONS = new HashMap<>();
 
     /** Both logical sides during construction. Never invokes a legacy opener. */
-    public static synchronized void registerNative(NativePage page) {
+    public static synchronized void registerNative(NativePage page, int order) {
         if (frozen) throw new IllegalStateException("Teshin pages frozen");
         if (page.slots().isEmpty() || page.slots().size() > 64 || page.id().toString().length() > 64)
             throw new IllegalArgumentException(page.id().toString());
@@ -41,7 +55,7 @@ public final class TeshinPages {
                     || s.translationKey() == null || s.translationKey().isBlank())
                 throw new IllegalArgumentException("Invalid local slot " + s);
         }
-        add(page.id(), page.translationKey(), page.button());
+        add(page.id(), page.translationKey(), page.button(), order);
         LOCAL.put(page.id(), page);
     }
 
@@ -70,33 +84,52 @@ public final class TeshinPages {
     }
 
     /** 注册由 Lib 购买页承载的商店标签；商品由数据包 shop 字段归属到该 ID。 */
-    public static synchronized void registerShop(ResourceLocation id, String key, int button) {
+    public static synchronized void registerShop(ResourceLocation id, String key, int button, int order) {
         Objects.requireNonNull(id);
-        add(id, key, button);
+        add(id, key, button, order);
         SHOPS.put(button, id);
         SHOP_BUTTONS.put(id, button);
     }
 
     /** Four extension positions maximum. The server opener must synchronously open a separate menu. */
-    public static synchronized void register(ResourceLocation id, String key, int button,
+    public static synchronized void register(ResourceLocation id, String key, int button, int order,
             BiConsumer<ServerPlayer, WorkbenchCoreBlockEntity> opener) {
         Objects.requireNonNull(id);
         Objects.requireNonNull(opener);
-        add(id, key, button);
+        add(id, key, button, order);
         OPEN.put(button, opener);
     }
-    private static void add(ResourceLocation id, String key, int button) {
+    private static void add(ResourceLocation id, String key, int button, int order) {
         if (frozen) throw new IllegalStateException("Teshin pages frozen");
         if (button < 64 || button > 127 || key.isBlank() || tabs.size() >= 4 || BUILTIN.contains(id)
                 || tabs.stream().anyMatch(t -> t.id().equals(id) || t.button() == button))
             throw new IllegalArgumentException(id.toString());
         var next = new ArrayList<>(tabs);
-        next.add(new Tab(id, key, button));
-        next.sort(Comparator.comparingInt(Tab::button));
+        next.add(new Tab(id, key, button, order));
+        next.sort(Comparator.comparingInt(Tab::order).thenComparingInt(Tab::button));
         tabs = List.copyOf(next);
     }
     @SubscribeEvent public static synchronized void freeze(FMLLoadCompleteEvent event) { frozen = true; }
     public static List<Tab> tabs() { return tabs; }
+
+    /**
+     * 标签栏从左到右的显示顺序：全部页签（内置 + 扩展）按各自声明的 order 升序排列，
+     * order 相同再按 button 号升序；内置页的 order 为 {@link #ORDER_BUY}、{@link #ORDER_SELL}、
+     * {@link #ORDER_UPGRADE}、{@link #ORDER_MOD}。追加类模组在注册自己的页签时传入 order，
+     * 由模组自己决定位置，库不替它们排位。
+     *
+     * <p>只影响显示位次与标签文字；页签身份（button 号）仍由 {@link #BUILTIN} 下标与注册时传入的
+     * button 决定，服务端选页、按钮点击与数据包商店归属都不受影响。</p>
+     */
+    public static synchronized List<Tab> displayTabs() {
+        List<Tab> ordered = new ArrayList<>();
+        for (int i = 0; i < BUILTIN.size(); i++) {
+            ordered.add(new Tab(BUILTIN.get(i), BUILTIN_KEYS.get(i), i, BUILTIN_ORDERS[i]));
+        }
+        ordered.addAll(tabs);
+        ordered.sort(Comparator.comparingInt(Tab::order).thenComparingInt(Tab::button));
+        return List.copyOf(ordered);
+    }
 
     public static boolean valid(ServerPlayer player, WorkbenchCoreBlockEntity core) {
         if (core == null || core.isRemoved() || core.getLevel() != player.level() || !player.isAlive()
