@@ -51,8 +51,6 @@ public final class LibAttributes {
             () -> new RangedAttribute("attribute.name.xlvlib.shield_regen_delay", 1.0D, 0.0D, 86_400.0D).setSyncable(true));
     public static final RegistryObject<Attribute> SHIELD_BREAK_EXTRA_DELAY = ATTRIBUTES.register("shield_break_extra_delay",
             () -> new RangedAttribute("attribute.name.xlvlib.shield_break_extra_delay", 3.0D, 0.0D, 86_400.0D).setSyncable(true));
-    public static final RegistryObject<Attribute> SHIELD_DAMAGE_REDUCTION = ATTRIBUTES.register("shield_damage_reduction",
-            () -> new RangedAttribute("attribute.name.xlvlib.shield_damage_reduction", 0.0D, 0.0D, 1.0D).setSyncable(true));
 
     private LibAttributes() {}
 
@@ -63,7 +61,7 @@ public final class LibAttributes {
 
     /**
      * 把本库属性注入所有实体类型（不是只注入玩家）。
-     * <p>{@code LifeStealOverhealHandler} 订阅的是通用 {@code LivingHurtEvent}，任何生物当攻击者都会走到，
+     * <p>{@code LifeStealOverhealHandler} 由通用 {@code LivingDamageEvent} 路径调用，任何生物当攻击者都会走到，
      * 缺少属性的生物（狼、僵尸、骷髅…）会在读属性时抛 {@code Can't find attribute}。</p>
      */
     public static void injectIntoEntities(EntityAttributeModificationEvent event) {
@@ -80,7 +78,6 @@ public final class LibAttributes {
             event.add(type, SHIELD_REGEN_MULTIPLIER.get());
             event.add(type, SHIELD_REGEN_DELAY.get());
             event.add(type, SHIELD_BREAK_EXTRA_DELAY.get());
-            event.add(type, SHIELD_DAMAGE_REDUCTION.get());
         });
     }
 }

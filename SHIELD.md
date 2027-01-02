@@ -2,9 +2,9 @@
 
 护盾在服务端判定，使用原版 Minecraft 伤害单位，独立于生命和原版吸收。容量默认为 0（无盾）。不包含过载、毒素绕盾或其他阵营专属规则。
 
-属性：`xlvlib:shield_capacity`（默认 0）、`shield_regen_multiplier`（1）、`shield_regen_delay`（1 秒）、`shield_break_extra_delay`（3 秒）、`shield_damage_reduction`（0，范围 0–1）。属性只在实际受击、恢复、读取时作为实时数值使用，不监听属性 Dirty 事件。恢复速率为每秒 `(15 + 0.05 × 容量) × 恢复倍率`。普通命中刷新恢复等待，真实破盾后额外等待；回盾不结束门控。
+属性：`xlvlib:shield_capacity`（默认 0）、`shield_regen_multiplier`（1）、`shield_regen_delay`（1 秒）、`shield_break_extra_delay`（3 秒）。属性只在实际受击、恢复、读取时作为实时数值使用，不监听属性 Dirty 事件。护盾不再有单独的伤害减免属性：`CombatRule` 的 `amplify` / `mitigate` 会先作用于伤害，护盾直接承受规则处理后的伤害值。恢复速率为每秒 `(15 + 0.05 × 容量) × 恢复倍率`。普通命中刷新恢复等待，真实破盾后额外等待；回盾不结束门控。
 
-护盾通过伤害事件在护甲前承受经过 combat 规则处理的伤害：Forge 使用 `LivingHurtEvent`，NeoForge 使用 `LivingIncomingDamageEvent`，不通过 Mixin 截取 `actuallyHurt` 或扣盾。盾正时吸收整击；破盾时截断本击全部生命溢出，按上次门控后实际恢复峰值触发 7–50 tick 门控。手动设置、容量缩减均不触发破盾。扣血入口（正常写入、同步生命写入及 `DirectHealthDamage`）只做最终放行判断：存在实际护盾或门控无敌时阻止生命下降，否则放行；这些入口不扣盾。前置伤害取消不扣盾；Forge 完全吸收后原版生命伤害流程提前结束、不派发后护甲生命事件，NeoForge 完全吸收后传入后续生命流程的伤害为 0，第三方后置事件无法回滚盾伤。
+护盾通过伤害事件在扣血前承受经过 combat 规则处理的伤害，不通过 Mixin 截取 `actuallyHurt` 或扣盾：Forge 使用 `LivingDamageEvent`（此时原版格挡、无敌帧、护甲、魔法减伤及金心吸收已完成）；NeoForge 使用 `LivingDamageEvent.Pre`（此时原版格挡、无敌帧、护甲、魔法减伤已完成，金心尚未扣除）。盾正时吸收整击；破盾时截断本击全部生命溢出，按上次门控后实际恢复峰值触发 7–50 tick 门控。手动设置、容量缩减均不触发破盾。扣血入口（正常写入、同步生命写入及 `DirectHealthDamage`）只做最终放行判断：存在实际护盾或门控无敌时阻止生命下降，否则放行；这些入口不扣盾。前置伤害取消不扣盾；护盾吸收后本次伤害归零，金心已消耗的资源不会恢复，第三方后置事件无法回滚盾伤。
 
 ```java
 ShieldSnapshot snapshot = ShieldApi.snapshot(entity);

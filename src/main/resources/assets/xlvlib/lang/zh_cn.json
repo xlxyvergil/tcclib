@@ -8,7 +8,6 @@
   "attribute.name.xlvlib.shield_regen_multiplier": "护盾恢复倍率",
   "attribute.name.xlvlib.shield_regen_delay": "护盾恢复延迟",
   "attribute.name.xlvlib.shield_break_extra_delay": "护盾破裂额外延迟",
-  "attribute.name.xlvlib.shield_damage_reduction": "护盾伤害减免",
   "gui.xlvlib.shield.value": "%s / %s",
   "attribute.name.xlvlib.life_steal": "生命偷取",
   "attribute.name.xlvlib.life_steal.desc": "造成伤害时按比例转化为自身治疗",

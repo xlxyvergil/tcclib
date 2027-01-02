@@ -41,14 +41,14 @@ final class ShieldMachine {
     }
 
     /** Call only after pre-hit cancellation and existing cooldown checks have completed. */
-    HitResult hit(long now, double amount, double capacity, double reduction) {
+    HitResult hit(long now, double amount, double capacity) {
         if (!Double.isFinite(amount) || amount <= 0.0) return HitResult.PASS;
         clampCapacity(capacity);
         state.hasLastHit = true;
         state.lastHitTick = now;
         if (gateActive(now)) return HitResult.GATED;
         if (state.current <= 0.0) return HitResult.PASS;
-        double damage = ShieldMath.shieldDamage(amount, reduction);
+        double damage = amount;
         if (damage < state.current) {
             state.current -= damage;
             return HitResult.ABSORBED;

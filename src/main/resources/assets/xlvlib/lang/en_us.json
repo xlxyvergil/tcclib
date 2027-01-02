@@ -8,7 +8,6 @@
   "attribute.name.xlvlib.shield_regen_multiplier": "Shield Regeneration Multiplier",
   "attribute.name.xlvlib.shield_regen_delay": "Shield Regeneration Delay",
   "attribute.name.xlvlib.shield_break_extra_delay": "Shield Break Extra Delay",
-  "attribute.name.xlvlib.shield_damage_reduction": "Shield Damage Reduction",
   "gui.xlvlib.shield.value": "%s / %s",
   "attribute.name.xlvlib.life_steal": "Life Steal",
   "attribute.name.xlvlib.life_steal.desc": "Percentage of damage dealt converted to healing",

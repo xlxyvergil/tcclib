@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -22,14 +21,6 @@ public final class ShieldEvents {
     @SubscribeEvent
     public static void leave(EntityLeaveLevelEvent event) {
         if (!event.getLevel().isClientSide && event.getEntity() instanceof LivingEntity living) ShieldEngine.INSTANCE.onLeave(living, event.getLevel().getGameTime());
-    }
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void hurt(LivingHurtEvent event) {
-        LivingEntity entity = event.getEntity();
-        float amount = event.getAmount();
-        if (entity.level().isClientSide || !(amount > 0.0F) || !Float.isFinite(amount)) return;
-        float result = ShieldEngine.INSTANCE.normalHit(entity, event.getSource(), amount);
-        if (result != amount) event.setAmount(result);
     }
     @SubscribeEvent
     public static void livingTick(LivingEvent.LivingTickEvent event) { ShieldEngine.INSTANCE.onLivingTick(event.getEntity()); }

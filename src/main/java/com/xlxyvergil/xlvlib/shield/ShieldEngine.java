@@ -45,7 +45,6 @@ public final class ShieldEngine implements ShieldApi.Backend {
     private static double multiplier(LivingEntity entity) { return ShieldMath.bounded(value(entity, LibAttributes.SHIELD_REGEN_MULTIPLIER.get()), ShieldMath.MAX_MULTIPLIER); }
     private static double delay(LivingEntity entity) { return value(entity, LibAttributes.SHIELD_REGEN_DELAY.get()); }
     private static double extra(LivingEntity entity) { return value(entity, LibAttributes.SHIELD_BREAK_EXTRA_DELAY.get()); }
-    private static double reduction(LivingEntity entity) { return value(entity, LibAttributes.SHIELD_DAMAGE_REDUCTION.get()); }
     private static long now(LivingEntity entity) { return entity.level().getGameTime(); }
     private Entry entry(LivingEntity entity) {
         return entries.computeIfAbsent(entity, e -> new Entry(ShieldStorage.load(e, now(e))));
@@ -116,7 +115,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
         ShieldSnapshot snapshot = reconcile(entity, e, maximum);
         return e.machine.gateActive(now(entity)) || snapshot.current() > 0.0;
     }
-    /** Called from LivingHurtEvent after combat normal rules, before vanilla armor. */
+    /** Called from LivingDamageEvent after armor, magic, absorption and combat normal rules, before health. */
     public float normalHit(LivingEntity entity, DamageSource source, float amount) {
         if (entity.level().isClientSide || entity.isDeadOrDying() || !Float.isFinite(amount) || amount <= 0.0F) return amount;
         check(entity);
@@ -131,7 +130,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
             if (!gated && CombatRegistry.cooldown(entity, amount) <= 0.0F) return 0.0F;
             if (!gated && maximum <= 0.0) return amount;
             ShieldSnapshot before = visibleView(entity, e, maximum);
-            ShieldMachine.HitResult result = e.machine.hit(time, amount, e.state.current, reduction(entity));
+            ShieldMachine.HitResult result = e.machine.hit(time, amount, e.state.current);
             if (e.state.gateEndPending) active.add(entity);
             persist(entity, e);
             notifyChange(entity, result == ShieldMachine.HitResult.BREAK ? ShieldListener.Reason.BREAK : ShieldListener.Reason.HIT,
@@ -140,7 +139,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
         }
         if (e.machine.gateActive(time)) {
             ShieldSnapshot before = view(entity, e, maximum);
-            e.machine.hit(time, amount, maximum, reduction(entity));
+            e.machine.hit(time, amount, maximum);
             schedule(entity, e, maximum);
             persist(entity, e);
             notifyChange(entity, ShieldListener.Reason.HIT, before, view(entity, e, maximum));
@@ -149,7 +148,7 @@ public final class ShieldEngine implements ShieldApi.Backend {
         if (CombatRegistry.cooldown(entity, amount) <= 0.0F) return 0.0F;
         if (maximum <= 0.0) return amount;
         ShieldSnapshot before = view(entity, e, maximum);
-        ShieldMachine.HitResult result = e.machine.hit(time, amount, maximum, reduction(entity));
+        ShieldMachine.HitResult result = e.machine.hit(time, amount, maximum);
         schedule(entity, e, maximum);
         persist(entity, e);
         notifyChange(entity, result == ShieldMachine.HitResult.BREAK ? ShieldListener.Reason.BREAK : ShieldListener.Reason.HIT, before, view(entity, e, maximum));
