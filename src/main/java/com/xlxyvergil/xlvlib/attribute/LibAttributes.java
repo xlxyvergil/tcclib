@@ -50,8 +50,6 @@ public final class LibAttributes {
             () -> new RangedAttribute("attribute.name.xlvlib.shield_regen_delay", 1.0D, 0.0D, 86_400.0D).setSyncable(true));
     public static final DeferredHolder<Attribute, Attribute> SHIELD_BREAK_EXTRA_DELAY = ATTRIBUTES.register("shield_break_extra_delay",
             () -> new RangedAttribute("attribute.name.xlvlib.shield_break_extra_delay", 3.0D, 0.0D, 86_400.0D).setSyncable(true));
-    public static final DeferredHolder<Attribute, Attribute> SHIELD_DAMAGE_REDUCTION = ATTRIBUTES.register("shield_damage_reduction",
-            () -> new RangedAttribute("attribute.name.xlvlib.shield_damage_reduction", 0.0D, 0.0D, 1.0D).setSyncable(true));
 
     private LibAttributes() {}
 
@@ -84,7 +82,6 @@ public final class LibAttributes {
             event.add(type, SHIELD_REGEN_MULTIPLIER);
             event.add(type, SHIELD_REGEN_DELAY);
             event.add(type, SHIELD_BREAK_EXTRA_DELAY);
-            event.add(type, SHIELD_DAMAGE_REDUCTION);
         });
     }
 }

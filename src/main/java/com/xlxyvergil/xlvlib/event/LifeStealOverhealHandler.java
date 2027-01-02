@@ -1,15 +1,9 @@
 package com.xlxyvergil.xlvlib.event;
 
-import com.xlxyvergil.xlvlib.Xlvlib;
 import com.xlxyvergil.xlvlib.attribute.LibAttributes;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * xlvlib:life_steal / xlvlib:overheal 的结算。
@@ -23,9 +17,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
  *
  * <p>虚数伤害经抗性结算后再结算吸血/溢疗的专用入口已迁出本库，
  * 本类只保留通用伤害入口。
- * 优先级固定 LOWEST：任何需要按最终伤害结算的模组都要在此之后。
+ * 普通伤害在格挡、无敌帧、护甲和魔法减伤、combat 规则与本库护盾之后，原版吸收之前结算。
  */
-@EventBusSubscriber(modid = Xlvlib.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class LifeStealOverhealHandler {
 
     private LifeStealOverhealHandler() {
@@ -35,18 +28,15 @@ public final class LifeStealOverhealHandler {
      * 所有伤害入口：近战/生物攻击取 {@code directEntity}；
      * 弹体、投掷物、法术等直接来源不是生物的，退回到 {@code getEntity()}（射手 / 施法者）。
      */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onLivingHurt(LivingIncomingDamageEvent event) {
-        LivingEntity target = event.getEntity();
-        if (target.level().isClientSide) {
+    public static void onNormalDamage(LivingEntity target, DamageSource source, float amount) {
+        if (target.level().isClientSide || !Float.isFinite(amount) || amount <= 0.0F) {
             return;
         }
-        DamageSource source = event.getSource();
         LivingEntity attacker = resolveAttacker(source);
         if (attacker == null || attacker == target) {
             return;
         }
-        apply(attacker, target, event.getAmount());
+        apply(attacker, target, amount);
     }
 
     /** 近战/生物攻击取直接来源；弹体、投掷物、法术等退回伤害归属实体（射手 / 施法者）。 */

@@ -6,7 +6,6 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -22,15 +21,6 @@ public final class ShieldEvents {
     @SubscribeEvent
     public static void leave(EntityLeaveLevelEvent event) {
         if (!event.getLevel().isClientSide && event.getEntity() instanceof LivingEntity living) ShieldEngine.INSTANCE.onLeave(living, event.getLevel().getGameTime());
-    }
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void hurt(LivingIncomingDamageEvent event) {
-        if (event.isCanceled()) return;
-        LivingEntity entity = event.getEntity();
-        float amount = event.getAmount();
-        if (entity.level().isClientSide || !(amount > 0.0F) || !Float.isFinite(amount)) return;
-        float result = ShieldEngine.INSTANCE.normalHit(entity, event.getSource(), amount);
-        if (result != amount) event.setAmount(result);
     }
     @SubscribeEvent
     public static void livingTick(EntityTickEvent.Post event) {

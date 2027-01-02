@@ -10,9 +10,6 @@ public final class ShieldMath {
         if (!Double.isFinite(value) || value <= 0.0) return 0.0;
         return Math.min(value, max);
     }
-    public static double shieldDamage(double amount, double reduction) {
-        return bounded(amount, Double.MAX_VALUE) * (1.0 - bounded(reduction, 1.0));
-    }
     public static double regenPerTick(double capacity, double multiplier) {
         capacity = bounded(capacity, MAX_CAPACITY);
         if (capacity == 0.0) return 0.0;
