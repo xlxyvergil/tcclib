@@ -21,6 +21,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 /** Server-thread shield state. Attributes are live values read when damage, tick or API access needs them. */
 public final class ShieldEngine implements ShieldApi.Backend {
     public static final ShieldEngine INSTANCE = new ShieldEngine();
+    private static final int MAX_NOTIFY_ROUNDS = 4;
     private final Map<LivingEntity, Entry> entries = new WeakHashMap<>();
     private final Set<LivingEntity> active = Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<ShieldListener> listeners = new CopyOnWriteArrayList<>();
@@ -59,11 +60,29 @@ public final class ShieldEngine implements ShieldApi.Backend {
         else phase = ShieldSnapshot.RegenPhase.REGENERATING;
         return new ShieldSnapshot(e.state.current, maximum, e.state.depleted, e.machine.gateActive(time), phase);
     }
+    private ShieldSnapshot currentView(LivingEntity entity, Entry e) {
+        double maximum = capacity(entity);
+        if (awaitingEquipment(entity, e, maximum)) return visibleView(entity, e, maximum);
+        return view(entity, e, Double.isNaN(e.observedMaximum) ? maximum : e.observedMaximum);
+    }
     private void notifyChange(LivingEntity entity, ShieldListener.Reason reason, ShieldSnapshot before, ShieldSnapshot after) {
         if (before.equals(after) || notifying) return;
         notifying = true;
-        try { for (ShieldListener listener : listeners) listener.onShieldChanged(entity, reason, before, after); }
-        finally { notifying = false; }
+        try {
+            ShieldListener.Reason currentReason = reason;
+            ShieldSnapshot currentBefore = before;
+            ShieldSnapshot currentAfter = after;
+            for (int round = 0; round < MAX_NOTIFY_ROUNDS; round++) {
+                for (ShieldListener listener : listeners) listener.onShieldChanged(entity, currentReason, currentBefore, currentAfter);
+                Entry e = entries.get(entity);
+                if (e == null) break;
+                ShieldSnapshot finalView = currentView(entity, e);
+                if (finalView.equals(currentAfter)) break;
+                currentBefore = currentAfter;
+                currentAfter = finalView;
+                currentReason = ShieldListener.Reason.GATE_SET;
+            }
+        } finally { notifying = false; }
     }
     private void schedule(LivingEntity entity, Entry e, double maximum) {
         if (e.state.gateEndPending || (maximum > 0 && e.state.current < maximum && multiplier(entity) > 0)) active.add(entity);
@@ -104,6 +123,11 @@ public final class ShieldEngine implements ShieldApi.Backend {
             notifyChange(entity, ShieldListener.Reason.GATE_END, gateBefore, visibleView(entity, e, maximum));
         }
     }
+    private static ShieldListener.Reason reason(ShieldMachine.HitResult result) {
+        if (result == ShieldMachine.HitResult.BREAK) return ShieldListener.Reason.BREAK;
+        if (result == ShieldMachine.HitResult.BREAK_NO_GATE) return ShieldListener.Reason.BREAK_NO_GATE;
+        return ShieldListener.Reason.HIT;
+    }
     public boolean gateActive(LivingEntity entity) {
         if (entity.level().isClientSide || entity.getServer() == null || !entity.getServer().isSameThread()) return false;
         return entry(entity).machine.gateActive(now(entity));
@@ -126,21 +150,25 @@ public final class ShieldEngine implements ShieldApi.Backend {
         reconcile(entity, e, maximum);
         long time = now(entity);
         expireGate(entity, e, maximum, time);
+        double regenMultiplier = multiplier(entity);
+        double regenDelay = delay(entity);
+        double breakExtra = extra(entity);
         if (awaitingEquipment(entity, e, maximum)) {
             boolean gated = e.machine.gateActive(time);
             if (!gated && CombatRegistry.cooldown(entity, amount) <= 0.0F) return 0.0F;
             if (!gated && maximum <= 0.0) return amount;
             ShieldSnapshot before = visibleView(entity, e, maximum);
-            ShieldMachine.HitResult result = e.machine.hit(time, amount, e.state.current);
+            double shieldBefore = e.state.current;
+            ShieldMachine.HitResult result = e.machine.hit(time, amount, e.state.current, maximum,
+                    regenMultiplier, regenDelay, breakExtra);
             if (e.state.gateEndPending) active.add(entity);
             persist(entity, e);
-            notifyChange(entity, result == ShieldMachine.HitResult.BREAK ? ShieldListener.Reason.BREAK : ShieldListener.Reason.HIT,
-                    before, visibleView(entity, e, maximum));
-            return result == ShieldMachine.HitResult.PASS ? amount : 0.0F;
+            notifyChange(entity, reason(result), before, visibleView(entity, e, maximum));
+            return ShieldMachine.remainingDamage(result, amount, shieldBefore);
         }
         if (e.machine.gateActive(time)) {
             ShieldSnapshot before = view(entity, e, maximum);
-            e.machine.hit(time, amount, maximum);
+            e.machine.hit(time, amount, maximum, maximum, regenMultiplier, regenDelay, breakExtra);
             schedule(entity, e, maximum);
             persist(entity, e);
             notifyChange(entity, ShieldListener.Reason.HIT, before, view(entity, e, maximum));
@@ -149,11 +177,12 @@ public final class ShieldEngine implements ShieldApi.Backend {
         if (CombatRegistry.cooldown(entity, amount) <= 0.0F) return 0.0F;
         if (maximum <= 0.0) return amount;
         ShieldSnapshot before = view(entity, e, maximum);
-        ShieldMachine.HitResult result = e.machine.hit(time, amount, maximum);
+        double shieldBefore = e.state.current;
+        ShieldMachine.HitResult result = e.machine.hit(time, amount, maximum, maximum, regenMultiplier, regenDelay, breakExtra);
         schedule(entity, e, maximum);
         persist(entity, e);
-        notifyChange(entity, result == ShieldMachine.HitResult.BREAK ? ShieldListener.Reason.BREAK : ShieldListener.Reason.HIT, before, view(entity, e, maximum));
-        return result == ShieldMachine.HitResult.PASS ? amount : 0.0F;
+        notifyChange(entity, reason(result), before, view(entity, e, maximum));
+        return ShieldMachine.remainingDamage(result, amount, shieldBefore);
     }
     @Override public ShieldSnapshot snapshot(LivingEntity entity) {
         check(entity);
@@ -182,6 +211,18 @@ public final class ShieldEngine implements ShieldApi.Backend {
         schedule(entity, e, maximum);
         persist(entity, e);
         notifyChange(entity, ShieldListener.Reason.MANUAL, before, view(entity, e, maximum));
+    }
+    @Override public void setGateTicks(LivingEntity entity, int ticks) {
+        check(entity);
+        int clamped = ShieldMath.clampGateTicks(ticks);
+        Entry e = entry(entity);
+        double maximum = capacity(entity);
+        ShieldSnapshot before = reconcile(entity, e, maximum);
+        long time = now(entity);
+        e.machine.setGateTicks(time, clamped);
+        schedule(entity, e, maximum);
+        persist(entity, e);
+        notifyChange(entity, ShieldListener.Reason.GATE_SET, before, currentView(entity, e));
     }
     @Override public void addListener(ShieldListener listener) { listeners.add(listener); }
     @Override public void removeListener(ShieldListener listener) { listeners.remove(listener); }
