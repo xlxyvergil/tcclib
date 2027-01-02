@@ -38,6 +38,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener {
 
+    /** 目录解析策略；默认使用通用物品变体 JSON 格式。 */
+    @FunctionalInterface
+    public interface DefinitionParser {
+        @Nullable
+        ItemVariantDefinition parse(ResourceLocation id, JsonElement element);
+    }
+
     /** 原始 JSON 序列化用（独立于父类私有 Gson）。 */
     private static final Gson GSON = new Gson();
 
@@ -46,6 +53,7 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
 
     /** 本源的目录名（如 {@code weapon_mods}）。 */
     private final String directory;
+    private final DefinitionParser parser;
 
     /** 本源的变体：id → 定义。 */
     private volatile Map<ResourceLocation, ItemVariantDefinition> variantsById = Collections.emptyMap();
@@ -110,8 +118,14 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
      * @param directory 数据包内目录名（如 {@code weapon_mods}），非空且不含 {@code '/'}
      */
     public ItemVariantDatapackSource(String directory) {
+        this(directory, ItemVariantDefinition::fromJson);
+    }
+
+    /** 使用指定定义解析器构造加载器。 */
+    public ItemVariantDatapackSource(String directory, DefinitionParser parser) {
         super(new Gson(), requireValidDirectory(directory));
         this.directory = directory;
+        this.parser = java.util.Objects.requireNonNull(parser, "parser");
     }
 
     private static String requireValidDirectory(String directory) {
@@ -235,9 +249,7 @@ public class ItemVariantDatapackSource extends SimpleJsonResourceReloadListener 
                     Xlvlib.LOGGER.warn("通用物品变体[{}]定义 {} 不是 JSON 对象，已跳过", this.directory, id);
                     continue;
                 }
-                ItemVariantDefinition definition = "weapon_mods".equals(this.directory)
-                        ? com.xlxyvergil.xlvlib.weapon.api.WeaponModDefinitionParser.parse(id, element)
-                        : ItemVariantDefinition.fromJson(id, element);
+                ItemVariantDefinition definition = this.parser.parse(id, element);
                 if (definition == null) {
                     // fromJson 内部已记 warn
                     continue;

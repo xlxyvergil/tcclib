@@ -25,6 +25,8 @@ public final class TeshinPages {
     public static final List<ResourceLocation> BUILTIN = List.of("buy", "sell", "upgrade", "mod").stream()
             .map(path -> ResourceLocation.fromNamespaceAndPath("xlvlib", path)).toList();
     private static final Map<ResourceLocation, NativePage> LOCAL = new HashMap<>();
+    private static final Map<Integer, ResourceLocation> SHOPS = new HashMap<>();
+    private static final Map<ResourceLocation, Integer> SHOP_BUTTONS = new HashMap<>();
 
     /** Both logical sides during construction. Never invokes a legacy opener. */
     public static synchronized void registerNative(NativePage page) {
@@ -49,12 +51,30 @@ public final class TeshinPages {
     }
     public static synchronized int tab(ResourceLocation id) {
         int builtIn = BUILTIN.indexOf(id);
+        if (builtIn >= 0) return builtIn;
         var page = LOCAL.get(id);
-        return page == null ? builtIn : page.button();
+        if (page != null) return page.button();
+        Integer shop = SHOP_BUTTONS.get(id);
+        return shop == null ? -1 : shop;
+    }
+    /** 扩展商店占用的标签按钮号对应的商店 ID；普通扩展页或内置页返回 null。 */
+    public static synchronized ResourceLocation shopId(int tab) { return SHOPS.get(tab); }
+    /** 该标签号是否对应原生改装面板页，而不是商店页或普通扩展页。 */
+    public static synchronized boolean isNativeTab(int tab) {
+        ResourceLocation id = pageId(tab);
+        return id != null && LOCAL.containsKey(id);
     }
     public static ResourceLocation pageId(int tab) {
         if (tab >= 0 && tab < BUILTIN.size()) return BUILTIN.get(tab);
         return tabs.stream().filter(t -> t.button() == tab).map(Tab::id).findFirst().orElse(null);
+    }
+
+    /** 注册由 Lib 购买页承载的商店标签；商品由数据包 shop 字段归属到该 ID。 */
+    public static synchronized void registerShop(ResourceLocation id, String key, int button) {
+        Objects.requireNonNull(id);
+        add(id, key, button);
+        SHOPS.put(button, id);
+        SHOP_BUTTONS.put(id, button);
     }
 
     /** Four extension positions maximum. The server opener must synchronously open a separate menu. */

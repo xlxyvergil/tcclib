@@ -21,6 +21,7 @@ import java.util.Optional;
  * <pre>{@code
  * {
  *   "type": "xlvlib:shop_entry",
+ *   "shop": "xlvlib:buy",                 // 必填：所属商店 ID
  *   "item": "xlvlib:prophecy_pact",          // 商品物品 id（必填）
  *   "variant": "prophecy_pact",           // 可选：变体 id（不带命名空间，按 xlcc: 解析）
  *   "currency": "minecraft:netherite_scrap", // 货币物品 id（必填）
@@ -36,7 +37,8 @@ public class ShopEntryRecipeSerializer implements RecipeSerializer<ShopEntryReci
             BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(ShopEntryRecipe::item),
             Codec.STRING.optionalFieldOf("variant").forGetter(recipe -> Optional.ofNullable(recipe.variantId())),
             BuiltInRegistries.ITEM.byNameCodec().fieldOf("currency").forGetter(ShopEntryRecipe::currency),
-            Codec.INT.fieldOf("price").forGetter(ShopEntryRecipe::price)
+            Codec.INT.fieldOf("price").forGetter(ShopEntryRecipe::price),
+            net.minecraft.resources.ResourceLocation.CODEC.fieldOf("shop").forGetter(ShopEntryRecipe::shopId)
     ).apply(instance, ShopEntryRecipeSerializer::create));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ShopEntryRecipe> STREAM_CODEC =
@@ -45,13 +47,18 @@ public class ShopEntryRecipeSerializer implements RecipeSerializer<ShopEntryReci
                     ByteBufCodecs.STRING_UTF8, recipe -> recipe.variantId() == null ? "" : recipe.variantId(),
                     ByteBufCodecs.registry(Registries.ITEM), ShopEntryRecipe::currency,
                     ByteBufCodecs.VAR_INT, ShopEntryRecipe::price,
+                    net.minecraft.resources.ResourceLocation.STREAM_CODEC, ShopEntryRecipe::shopId,
                     ShopEntryRecipeSerializer::createFromStream);
 
     /**
      * 数据包读完后统一校验：物品与货币不能是空气、单价必须为正。
      * 写错的数据包应该在加载日志里显眼，而不是静默出一个买不到的商品。
      */
-    private static ShopEntryRecipe create(Item item, Optional<String> variant, Item currency, int price) {
+    private static ShopEntryRecipe create(Item item, Optional<String> variant, Item currency, int price,
+                                          net.minecraft.resources.ResourceLocation shop) {
+        if (shop == null) {
+            throw new IllegalArgumentException("Shop entry needs a shop id");
+        }
         if (item == Items.AIR) {
             throw new IllegalArgumentException("Shop entry needs a non-air item");
         }
@@ -61,12 +68,13 @@ public class ShopEntryRecipeSerializer implements RecipeSerializer<ShopEntryReci
         if (price <= 0) {
             throw new IllegalArgumentException("Shop entry needs a positive price, was " + price);
         }
-        return new ShopEntryRecipe(item, variant.orElse(null), currency, price);
+        return new ShopEntryRecipe(item, variant.orElse(null), currency, price, shop);
     }
 
     /** 网络端的空字符串表示「无变体」。 */
-    private static ShopEntryRecipe createFromStream(Item item, String variant, Item currency, int price) {
-        return create(item, variant.isEmpty() ? Optional.empty() : Optional.of(variant), currency, price);
+    private static ShopEntryRecipe createFromStream(Item item, String variant, Item currency, int price,
+                                                    net.minecraft.resources.ResourceLocation shop) {
+        return create(item, variant.isEmpty() ? Optional.empty() : Optional.of(variant), currency, price, shop);
     }
 
     @Override

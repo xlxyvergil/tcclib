@@ -66,18 +66,26 @@ public final class ShieldEngine implements ShieldApi.Backend {
         return view(entity, e, Double.isNaN(e.observedMaximum) ? maximum : e.observedMaximum);
     }
     private void notifyChange(LivingEntity entity, ShieldListener.Reason reason, ShieldSnapshot before, ShieldSnapshot after) {
-        if (before.equals(after) || notifying) return;
+        notifyChange(entity, reason, before, after, false);
+    }
+    private void notifyChange(LivingEntity entity, ShieldListener.Reason reason, ShieldSnapshot before, ShieldSnapshot after, boolean deadlineChanged) {
+        if ((before.equals(after) && !deadlineChanged) || notifying) return;
         notifying = true;
         try {
             ShieldListener.Reason currentReason = reason;
             ShieldSnapshot currentBefore = before;
             ShieldSnapshot currentAfter = after;
             for (int round = 0; round < MAX_NOTIFY_ROUNDS; round++) {
+                Entry previousEntry = entries.get(entity);
+                boolean pending = previousEntry != null && previousEntry.state.gateEndPending;
+                long deadline = pending ? previousEntry.state.gateEndTick : 0L;
                 for (ShieldListener listener : listeners) listener.onShieldChanged(entity, currentReason, currentBefore, currentAfter);
                 Entry e = entries.get(entity);
                 if (e == null) break;
                 ShieldSnapshot finalView = currentView(entity, e);
-                if (finalView.equals(currentAfter)) break;
+                boolean changed = pending != e.state.gateEndPending
+                        || (pending && e.state.gateEndPending && deadline != e.state.gateEndTick);
+                if (finalView.equals(currentAfter) && !changed) break;
                 currentBefore = currentAfter;
                 currentAfter = finalView;
                 currentReason = ShieldListener.Reason.GATE_SET;
@@ -219,10 +227,15 @@ public final class ShieldEngine implements ShieldApi.Backend {
         double maximum = capacity(entity);
         ShieldSnapshot before = reconcile(entity, e, maximum);
         long time = now(entity);
+        boolean pending = e.state.gateEndPending;
+        long deadline = e.state.gateEndTick;
         e.machine.setGateTicks(time, clamped);
+        boolean changed = pending != e.state.gateEndPending
+                || (pending && e.state.gateEndPending && deadline != e.state.gateEndTick);
+        if (!changed) return;
         schedule(entity, e, maximum);
         persist(entity, e);
-        notifyChange(entity, ShieldListener.Reason.GATE_SET, before, currentView(entity, e));
+        notifyChange(entity, ShieldListener.Reason.GATE_SET, before, currentView(entity, e), true);
     }
     @Override public void addListener(ShieldListener listener) { listeners.add(listener); }
     @Override public void removeListener(ShieldListener listener) { listeners.remove(listener); }

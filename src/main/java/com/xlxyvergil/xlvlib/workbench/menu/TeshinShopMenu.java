@@ -1,6 +1,7 @@
 package com.xlxyvergil.xlvlib.workbench.menu;
 
 import com.xlxyvergil.xlvlib.registry.LibContent;
+import com.xlxyvergil.xlvlib.recipe.ShopCatalogManager;
 
 import com.xlxyvergil.xlvlib.workbench.WorkbenchCoreBlockEntity;
 import com.xlxyvergil.xlvlib.weapon.WeaponModSlotGroup;
@@ -126,7 +127,18 @@ public class TeshinShopMenu extends AbstractContainerMenu {
     private ItemStack weaponBaseline = ItemStack.EMPTY;
 
     public int activeTab() { return TeshinPages.tab(clock.page()); }
-    public boolean nativeActive() { return activeTab() >= 64; }
+    /** 是否处于购买界面（原购买页或任意注册的商店标签）。 */
+    public boolean buyTabActive() {
+        int tab = activeTab();
+        return tab == TAB_BUY || TeshinPages.shopId(tab) != null;
+    }
+    /** 当前购买页对应的商店；非购买页返回 null。 */
+    @Nullable
+    public ResourceLocation activeShop() {
+        int tab = activeTab();
+        return tab == TAB_BUY ? ShopCatalogManager.DEFAULT_SHOP : TeshinPages.shopId(tab);
+    }
+    public boolean nativeActive() { return TeshinPages.isNativeTab(activeTab()); }
     public boolean ready() { return !closed && clock.ready(); }
     public TeshinActionContext pending() { return clock.pending(); }
     public TeshinActionContext request() { return clientSide && !closed ? clock.begin() : null; }
@@ -565,7 +577,8 @@ public class TeshinShopMenu extends AbstractContainerMenu {
                                int upgradeX, int upgradeY, ModLayout modLayout,
                                @Nullable int[] modSlotX, @Nullable int[] modSlotY) {
         // 出售页、强化页与改装页都要看见背包；购买页把它们全部留在屏外
-        boolean showInventory = tab == TAB_SELL || tab == TAB_UPGRADE || tab == TAB_MOD || tab >= 64;
+        boolean showInventory = tab == TAB_SELL || tab == TAB_UPGRADE || tab == TAB_MOD
+                || TeshinPages.isNativeTab(tab);
         for (int inv = 0; inv < PLAYER_SLOTS; inv++) {
             int x = -10000;
             int y = -10000;
@@ -664,7 +677,7 @@ public class TeshinShopMenu extends AbstractContainerMenu {
     }
     private boolean visibleSlot(int id) {
         if (id < 0) return id == -999 || id == -1;
-        if (id < 36) return activeTab() != TAB_BUY;
+        if (id < 36) return !buyTabActive();
         if (id == UPGRADE_SLOT) return activeTab() == TAB_UPGRADE;
         return id >= MOD_WEAPON_SLOT && id < weaponEnd && activeTab() == TAB_MOD;
     }

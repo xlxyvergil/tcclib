@@ -2,6 +2,7 @@ package com.xlxyvergil.xlvlib.weapon;
 
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantDatapackSource;
 import com.xlxyvergil.xlvlib.variant.plain.ItemVariantDefinition;
+import com.xlxyvergil.xlvlib.weapon.api.WeaponModDefinitionParser;
 import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nullable;
@@ -28,7 +29,8 @@ public final class WeaponModDefinitions {
         if (source == null) {
             synchronized (WeaponModDefinitions.class) {
                 if (source == null) {
-                    source = ItemVariantDatapackSource.register(new ItemVariantDatapackSource(DIRECTORY));
+                    source = ItemVariantDatapackSource.register(
+                            new ItemVariantDatapackSource(DIRECTORY, WeaponModDefinitionParser::parse));
                 }
             }
         }

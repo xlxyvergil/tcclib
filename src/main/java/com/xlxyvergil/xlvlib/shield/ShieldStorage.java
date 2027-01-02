@@ -13,8 +13,11 @@ final class ShieldStorage {
     }
     static ShieldState decode(CompoundTag tag, long now) {
         ShieldState state = new ShieldState();
-        if (tag == null || tag.getInt("version") != 1) return state;
+        if (tag == null) return state;
+        int version = tag.getInt("version");
+        if (version != 1 && version != 2) return state;
         state.current = ShieldMath.bounded(tag.getDouble("current"), ShieldMath.MAX_CAPACITY);
+        state.gateReady = state.current > 0.0 && version >= 2 && tag.getBoolean("gateReady");
         state.depleted = tag.getBoolean("depleted");
         state.hasLastHit = tag.getBoolean("hasHit");
         state.lastHitTick = now - age(tag.getLong("hitAge"));
@@ -27,7 +30,8 @@ final class ShieldStorage {
     }
     static CompoundTag encode(ShieldState state, long now) {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("version", 1);
+        tag.putInt("version", 2);
+        tag.putBoolean("gateReady", state.gateReady);
         tag.putDouble("current", ShieldMath.bounded(state.current, ShieldMath.MAX_CAPACITY));
         tag.putBoolean("depleted", state.depleted);
         tag.putBoolean("hasHit", state.hasLastHit);
