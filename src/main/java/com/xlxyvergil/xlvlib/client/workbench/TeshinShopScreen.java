@@ -79,8 +79,20 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     private static final int FIXED_PANEL_H = 240;
 
     private static final int PAD = 8;
-    /** tab 条高度：两个等宽 tab 占面板最顶上这一条。 */
+    /** tab 条高度：单行标签模式下的页签高度。 */
     private static final int TAB_H = 18;
+    /** 两行标签模式的页签高度：两行 8px 文字 + 上下留白 + 底部下划线。 */
+    private static final int TAB_H_TWO_LINE = 22;
+    /** 两行标签模式下页签条相对面板顶部的下移量：页签底边仍给内容区留出 2px。 */
+    private static final int TAB_TOP_TWO_LINE = 2;
+    /** 页签标签左右留白（每侧）与页签之间的间隔。 */
+    private static final int TAB_SIDE_PAD = 4;
+    private static final int TAB_GAP = 4;
+    /** 两行模式里单行宽不超过它的短标签（如「出售」）保持单行，避免拆成两个单字。 */
+    private static final int TAB_TWO_LINE_MIN_TEXT_W = 18;
+    /** 两行标签：第一行相对页签顶的偏移与行距（第二行 = 偏移 + 行距）。 */
+    private static final int TAB_TWO_LINE_TEXT_Y = 2;
+    private static final int TAB_TWO_LINE_LINE_STEP = 9;
     /** tab 条相对面板顶部的下移量：让面板的金色顶线/饰角落在 tab 上方，成为干净的 header。 */
     private static final int TAB_TOP = 4;
     /**
@@ -89,6 +101,11 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
      * 不要逐处手改，否则滚动条 / 命中区 / 步进器会各自偏移。
      */
     private static final int HEADER_H = 22 + TAB_H + TAB_TOP;
+    /**
+     * 内容区顶边（面板相对）：页签条下方固定位置，单行/两行标签都不变，
+     * 购买页、出售页、强化页与改装模块视口的高度因此不受标签换行影响。
+     */
+    private static final int CONTENT_TOP = TAB_TOP + TAB_H + 4;
     // 顶部只放搜索框与购买按钮，货币信息挪到面板左下角
     private static final int BASE_ROW_H = 24;
     private static final int MIN_ROW_H = 20;
@@ -195,19 +212,19 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     // ── tab 条与强化页 ──
 
     /**
-     * tab 的标题语言键，顺序即 tab 下标（0 购买 / 1 出售 / 2 强化 / 3 改装）。
+     * 标签栏的显示顺序：由 {@code TeshinPages.displayTabs()} 统一给出
+     * （购买 → 扩展商店 → 出售 → 强化 → 改装 → 扩展页）。
      *
-     * <p>放在数组里而不是在 {@code renderTabs} 里写三元表达式：加第三个页面时那次三元已经不够用，
-     * 而循环上限、标签与命中区都应该由同一份顺序决定。</p>
+     * <p>下标 0..n 只是显示位次；页签身份（button 号）由 {@code tabAt} 取回，切换与命中都按它走。</p>
      */
-    private static final String[] TAB_LANG_KEYS = {
-            "xlvlib.shop.tab.buy", "xlvlib.shop.tab.sell", "xlvlib.shop.tab.upgrade", "xlvlib.shop.tab.mod"
-    };
-    private final java.util.List<com.xlxyvergil.xlvlib.workbench.menu.TeshinPages.Tab> extraTabs =
-            com.xlxyvergil.xlvlib.workbench.menu.TeshinPages.tabs();
-    private final int tabCount = TAB_LANG_KEYS.length + extraTabs.size();
+    private final java.util.List<com.xlxyvergil.xlvlib.workbench.menu.TeshinPages.Tab> displayTabs =
+            com.xlxyvergil.xlvlib.workbench.menu.TeshinPages.displayTabs();
+    private final int tabCount = displayTabs.size();
     private String tabKey(int i) {
-        return i < TAB_LANG_KEYS.length ? TAB_LANG_KEYS[i] : extraTabs.get(i - TAB_LANG_KEYS.length).translationKey();
+        return displayTabs.get(i).translationKey();
+    }
+    private int tabAt(int i) {
+        return displayTabs.get(i).button();
     }
     /** 改装页右上角「< / >」模块翻页按钮：18×17，与主标签同一行，右对齐并预留独立区域。 */
     private static final int MOD_PAGE_BTN_W = 18;
@@ -296,8 +313,16 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     private int cartVisible = 3;
     private int rowH = BASE_ROW_H;
     private int cartRowH = BASE_CART_ROW_H;
+    // ── 标签栏（面板相对坐标） ──
+    /** 当前页签条的下移量与高度：标签需要两行时变高，但不越过 {@link #CONTENT_TOP}。 */
+    private int tabTop = TAB_TOP;
+    private int tabH = TAB_H;
+    /** 每个显示位次页签的左边界与宽度（按文字自适应，宽度不必相等）。 */
+    private final int[] tabX = new int[tabCount];
+    private final int[] tabW = new int[tabCount];
+    /** 每个页签已换行的标签文字（1 行或 2 行）。 */
+    private final String[][] tabLines = new String[tabCount][];
     // 出售页（全部是面板相对坐标，与菜单 Slot.x/y 同一套）
-    private int tabW = 120;
     private int sellVisible = 3;
     private int sellRowH = MIN_CART_ROW_H;
     /** 待售表头 + 行区实际占的高度。 */
@@ -492,7 +517,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         int buyX = this.leftPos + this.panelW - PAD - buyW;
         int searchW = Math.max(60, buyX - 6 - searchX);
         // 顶部一行的内容在 tab 条下面（不再是面板最顶上 4px 处）
-        int headerY = this.topPos + TAB_TOP + TAB_H + 4;
+        int headerY = this.topPos + CONTENT_TOP;
         this.search = new LayeredEditBox(this.font, searchX, headerY, searchW, 16,
                 Component.translatable("xlvlib.shop.search"), WIDGET_Z);
         this.search.setMaxLength(32);
@@ -607,24 +632,83 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     }
 
     /**
-     * tab 条：宽度按<b>文字自适应</b>，不再平分面板宽度。
+     * 标签栏布局：宽度按标签文字自适应；文字过多、单行放不下时把较宽的标签均衡拆成两行完整显示。
      *
-     * <p>平分时每个 tab 有一百多像素、文字只占十几像素，视觉上很空；而且后面还要加第三个页面，
-     * 平分会让每个都更窄、中文标题迟早放不下。这里取最宽标题的像素宽 + 左右留白，
-     * 三个 tab 并排也放得下（{@code tabX} 按 {@code tabW + 4} 递推，天然支持更多页）。</p>
+     * <p>先尝试全部单行（文字宽 + 左右留白）。单行总宽超出可用宽度时切到两行模式：页签条加高到
+     * {@link #TAB_H_TWO_LINE} 并整体上移，底边仍让内容区顶边停在 {@link #CONTENT_TOP}，所以购买页、
+     * 出售页、强化页与改装模块视口的高度都不变。两行仍放不下时等量收窄最宽的标签，渲染时再按宽度
+     * 截断保底。右侧为改装页 {@code < / >} 模块翻页按钮预留独立区域，任何语言下都不与箭头重叠。</p>
      */
     private void layoutTabBar() {
-        // 四个 tab 一起取最大值：英文「Upgrade」比「Buy」「Sell」宽得多，只看前两个会把它挤扁
-        int textW = 0;
+        int available = Math.max(12, this.modPagePrevX() - 8 - PAD);
+        String[] labels = new String[tabCount];
+        int[] singleW = new int[tabCount];
+        int totalSingle = Math.max(0, tabCount - 1) * TAB_GAP;
         for (int i = 0; i < tabCount; i++) {
-            textW = Math.max(textW, this.font.width(Component.translatable(tabKey(i))));
+            labels[i] = Component.translatable(tabKey(i)).getString();
+            singleW[i] = this.font.width(labels[i]) + TAB_SIDE_PAD * 2;
+            totalSingle += singleW[i];
         }
-        // 每个标题留左右共 24px 呼吸空间，下限 40；再夹到面板宽度能容纳 4 个页签（含 4px 间隔与左侧 PAD），
-        // 并在右上角为改装页的 < / > 模块翻页按钮预留独立区域，任何语言下都不与箭头重叠。
-        int desired = Math.max(40, textW + 24);
-        int reserveRight = this.modPagePrevX() - 8;
-        int maxW = Math.max(12, (reserveRight - PAD - (tabCount - 1) * 4) / tabCount);
-        this.tabW = Math.min(desired, maxW);
+        boolean twoLine = totalSingle > available;
+        this.tabTop = twoLine ? TAB_TOP_TWO_LINE : TAB_TOP;
+        this.tabH = twoLine ? TAB_H_TWO_LINE : TAB_H;
+        int sum = 0;
+        for (int i = 0; i < tabCount; i++) {
+            if (!twoLine) {
+                this.tabLines[i] = new String[] { labels[i] };
+                this.tabW[i] = singleW[i];
+            } else {
+                this.tabLines[i] = this.wrapTabLabel(labels[i]);
+                int lineW = 0;
+                for (String line : this.tabLines[i]) lineW = Math.max(lineW, this.font.width(line));
+                this.tabW[i] = lineW + TAB_SIDE_PAD * 2;
+            }
+            sum += this.tabW[i];
+        }
+        int gaps = Math.max(0, tabCount - 1) * TAB_GAP;
+        while (tabCount > 0 && sum + gaps > available) {
+            int widest = 0;
+            for (int i = 1; i < tabCount; i++) {
+                if (this.tabW[i] > this.tabW[widest]) widest = i;
+            }
+            if (this.tabW[widest] <= 12) break;
+            this.tabW[widest]--;
+            sum--;
+        }
+        int x = PAD;
+        for (int i = 0; i < tabCount; i++) {
+            this.tabX[i] = x;
+            x += this.tabW[i] + TAB_GAP;
+        }
+    }
+
+    /**
+     * 把一个标签拆成 1~2 行：单行宽不超过 {@link #TAB_TWO_LINE_MIN_TEXT_W} 的短标签保持单行；
+     * 其余找使两行中较宽者最小的切点，宽度相同时取更靠后的切点（首行尽量承载完整词组），
+     * 带空格的标签自然落在空格处（英文按词换行）。
+     */
+    private String[] wrapTabLabel(String label) {
+        if (label.isEmpty() || this.font.width(label) <= TAB_TWO_LINE_MIN_TEXT_W) {
+            return new String[] { label };
+        }
+        int bestW = Integer.MAX_VALUE;
+        int bestCut = -1;
+        for (int i = 1; i < label.length(); i++) {
+            if (Character.isLowSurrogate(label.charAt(i))) continue;
+            String head = label.substring(0, i).stripTrailing();
+            String tail = label.substring(i).stripLeading();
+            if (head.isEmpty() || tail.isEmpty()) continue;
+            int w = Math.max(this.font.width(head), this.font.width(tail));
+            if (w <= bestW) {
+                bestW = w;
+                bestCut = i;
+            }
+        }
+        if (bestCut < 0) return new String[] { label };
+        return new String[] {
+                label.substring(0, bestCut).stripTrailing(),
+                label.substring(bestCut).stripLeading()
+        };
     }
 
     /**
@@ -725,7 +809,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         // tab 条上方不需要再加一行「强化」标题：页签本身就是标题，重复一遍白占一行高度。
         // 从上到下流式排布：栏位 → 控件行 → 说明两行 → 按钮，全部居中在栏位的竖直中轴上。
         // 正常面板高度足够（内容约 87px）；窗口极小背包上顶时按比例压缩间距，避免压到背包格。
-        int top = TAB_TOP + TAB_H + 4;
+        int top = CONTENT_TOP;
         int avail = this.invGridY - GAP - top;
         float k = Mth.clamp(avail / 87f, 0.5f, 1f);
         int g = Math.max(2, Math.round(GAP * k));
@@ -748,7 +832,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
      * 赋能槽与第一行同高、特殊槽与第二行同高。属性栏左对齐、顶部与武器槽同高。</p>
      */
     private void layoutModPage() {
-        int top = TAB_TOP + TAB_H + 4;
+        int top = CONTENT_TOP;
         int contentBottom = this.invGridY - GAP;
         int cy = (top + contentBottom) / 2;
 
@@ -840,7 +924,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
     /** 标题行（「待售」/ 合计 / 出售按钮）的顶部。 */
     private int sellTitleY() {
-        return TAB_TOP + TAB_H + 4;
+        return CONTENT_TOP;
     }
 
     /** 待售表头行（名称 | 价值）的顶部。 */
@@ -1314,35 +1398,41 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     /** tab 条：自绘底色/1px 外框 + 选中金色下划线（带扫光）+ 悬停能量蓝辉光（QUAD_IN_OUT 缓动）；文字居中。 */
     private void renderTabs(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         for (int i = 0; i < tabCount; i++) {
-            int x = this.leftPos + this.tabX(i);
-            int y = this.topPos + TAB_TOP;
+            int x = this.leftPos + this.tabX[i];
+            int y = this.topPos + this.tabTop;
+            int w = this.tabW[i];
             boolean selected = this.tab == tabAt(i);
-            boolean hovered = this.inside(mouseX, mouseY, this.tabX(i), TAB_TOP, this.tabW, TAB_H);
+            boolean hovered = this.inside(mouseX, mouseY, this.tabX[i], this.tabTop, w, this.tabH);
             this.tabHoverAnim[i] = approach(this.tabHoverAnim[i], hovered ? 1f : 0f);
             // 悬停辉光（能量蓝）垫在页签后面；选中态本身已高亮，辉光减半避免过曝
-            this.drawGlow(guiGraphics, x, y, this.tabW, TAB_H - 1, COLOR_ENERGY_BLUE,
+            this.drawGlow(guiGraphics, x, y, w, this.tabH - 1, COLOR_ENERGY_BLUE,
                     this.tabHoverAnim[i] * (selected ? 0.5f : 1f));
-            this.paint.rectAndBorder(new GuiRect(x, y, this.tabW, TAB_H - 1),
+            this.paint.rectAndBorder(new GuiRect(x, y, w, this.tabH - 1),
                     selected ? COLOR_ROW_SELECTED : COLOR_ROW, selected ? COLOR_ACCENT_GOLD : COLOR_FRAME);
-            guiGraphics.fill(x, y + TAB_H - 1, x + this.tabW, y + TAB_H, COLOR_ROW_LINE);
+            guiGraphics.fill(x, y + this.tabH - 1, x + w, y + this.tabH, COLOR_ROW_LINE);
             if (selected) {
                 // 选中页签底部一条金色下划线 + 来回扫动的高光
-                guiGraphics.fill(x + 2, y + TAB_H - 2, x + this.tabW - 2, y + TAB_H - 1,
+                guiGraphics.fill(x + 2, y + this.tabH - 2, x + w - 2, y + this.tabH - 1,
                         COLOR_ACCENT_GOLD);
-                this.drawSweepGlint(guiGraphics, x + 2, y + TAB_H - 2, this.tabW - 4,
+                this.drawSweepGlint(guiGraphics, x + 2, y + this.tabH - 2, w - 4,
                         COLOR_ACCENT_GOLD_BRIGHT, 2600L, 24);
             }
-            String label = Component.translatable(tabKey(i)).getString();
-            this.drawCentered(guiGraphics, Component.literal(font.plainSubstrByWidth(label, tabW - 4)),
-                    x + this.tabW / 2, y + (TAB_H - 8) / 2,
-                    selected ? COLOR_TEXT : COLOR_TEXT_DIM, true);
+            int color = selected ? COLOR_TEXT : COLOR_TEXT_DIM;
+            int maxTextW = Math.max(4, w - 4);
+            String[] lines = this.tabLines[i];
+            if (lines.length <= 1) {
+                String label = lines.length == 0 ? "" : font.plainSubstrByWidth(lines[0], maxTextW);
+                this.drawCentered(guiGraphics, Component.literal(label), x + w / 2,
+                        y + (this.tabH - 8) / 2, color, true);
+            } else {
+                for (int line = 0; line < lines.length; line++) {
+                    String text = font.plainSubstrByWidth(lines[line], maxTextW);
+                    this.drawCentered(guiGraphics, Component.literal(text), x + w / 2,
+                            y + TAB_TWO_LINE_TEXT_Y + line * TAB_TWO_LINE_LINE_STEP, color, true);
+                }
+            }
         }
         this.renderModPageArrows(guiGraphics, mouseX, mouseY);
-    }
-
-    /** 第 {@code index} 个 tab 的左边界（面板相对）。 */
-    private int tabX(int index) {
-        return PAD + index * (this.tabW + 4);
     }
 
     /** 面板在 render() 的分层里自己画，这里留空。 */
@@ -1775,7 +1865,6 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
     }
     private boolean panelTab() { return tab == TeshinShopMenu.TAB_MOD || nativeTab(); }
     private boolean hasPanelModules() { return nativeTab() || !ClientWeaponModPanelModules.isEmpty(); }
-    private int tabAt(int i) { return i < TAB_LANG_KEYS.length ? i : extraTabs.get(i - TAB_LANG_KEYS.length).button(); }
 
     /** Called on the client main thread after the server selected the page. */
     public void pageChanged(TeshinShopMenu source) {
@@ -1843,12 +1932,12 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
 
     /** 命中 tab 条：点哪个切哪个。 */
     private boolean handleTabClick(double mouseX, double mouseY) {
-        double ry = mouseY - this.topPos - TAB_TOP;
-        if (ry < 0.0D || ry >= TAB_H) {
+        double ry = mouseY - this.topPos - this.tabTop;
+        if (ry < 0.0D || ry >= this.tabH) {
             return false;
         }
         for (int i = 0; i < tabCount; i++) {
-            if (this.inside(mouseX, mouseY, this.tabX(i), TAB_TOP, this.tabW, TAB_H)) {
+            if (this.inside(mouseX, mouseY, this.tabX[i], this.tabTop, this.tabW[i], this.tabH)) {
                 int target = tabAt(i);
                 if (target == tab || !menu.ready()) return true;
                 var id = TeshinPages.pageId(target);
