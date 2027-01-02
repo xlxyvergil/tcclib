@@ -231,6 +231,7 @@
   "xlvlib.tooltip.click_set": "§7Click to set/change (costs 1 Forma)",
   "xlvlib.tooltip.fusion_level": "§7Level: §e%d§7/§e%d",
   "xlvlib.tooltip.mod_polarity": "§7Polarity: §f%s",
+  "xlvlib.tooltip.mod_polarity_label": "§7Polarity:",
   "xlvlib.tooltip.mod_slot": "§7Slot: §f%s",
   "xlvlib.tooltip.modding_invalid": "§cMetadata missing or invalid",
   "xlvlib.tooltip.polarity_empty": "§7Polarity: §8Not set",
