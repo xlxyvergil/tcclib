@@ -69,7 +69,7 @@ public final class LibRarities {
     /**
      * 裂隙·传承（<b>青色</b>，旧版词条沿用）。
      *
-     * <p>颜色必须是 {@code AQUA}：旧工程 {@code xlcc_rift_legacy} 用的就是 AQUA，而星辉档
+     * <p>颜色必须是 {@code AQUA}：旧版稀有度使用的就是 AQUA，而星辉档
      * （{@code kikaku_ichijin}）是唯一使用它的物品，改成 LIGHT_PURPLE 会让它和裂罅同色，
      * 玩家分不出「星辉」与「裂罅」两档。</p>
      */
@@ -158,7 +158,7 @@ public final class LibRarities {
      * 登记原版四档（common / uncommon / rare / epic）的默认整行文本。
      *
      * <p>语言键为 {@code tooltip.minecraft.rarity.<path>}，本库随包自带中英两份。
-     * 内容模组若已有自己的一套键（例如历史遗留的 {@code xlcc.tooltip.rarity.common}），
+     * 内容模组若已有自己的一套键（例如历史遗留的 {@code yourmod.tooltip.rarity.common}），
      * 用 {@link #bindLine(ResourceLocation, String)} 覆盖即可。幂等。</p>
      */
     public static synchronized void registerVanillaDefaults() {
@@ -227,7 +227,7 @@ public final class LibRarities {
     }
 
     /**
-     * 让内容模组把自己的语言键绑到这个稀有度上（例如复用已有的 {@code xlcc.tooltip.rarity.rift}）。
+     * 让内容模组把自己的语言键绑到这个稀有度上（例如复用已有的 {@code yourmod.tooltip.rarity.rift}）。
      * 键不存在时 {@link #line(ResourceLocation)} 依旧安全回落成空组件。
      *
      * @param id            稀有度 id（未登记会先补一张只有键、没有 Rarity 的登记项，{@link #get} 仍返回 null）

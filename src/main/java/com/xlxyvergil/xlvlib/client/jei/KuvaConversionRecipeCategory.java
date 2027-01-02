@@ -20,7 +20,7 @@ import javax.annotation.Nullable;
 /**
  * 赤毒转换类别：一页一条转换，左侧输入槽（一个材料）、中间箭头、右侧 {@code +<kuva>} 与 {@code <time>t}。
  *
- * <p>转换没有物品产出，因此不画输出槽。布局常量与旧工程 {@code xlcc.jei.KuvaConversionRecipeCategory}
+ * <p>转换没有物品产出，因此不画输出槽。布局常量与旧工程实现
  * 逐像素一致（宽度 96、高度 44）。</p>
  */
 public class KuvaConversionRecipeCategory implements IRecipeCategory<KuvaConversionRecipe> {

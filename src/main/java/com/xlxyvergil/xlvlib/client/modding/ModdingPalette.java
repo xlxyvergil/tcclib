@@ -3,10 +3,10 @@ package com.xlxyvergil.xlvlib.client.modding;
 import com.xlxyvergil.xlvlib.modding.ModdingPolarity;
 
 /**
- * XLCC 改装界面（HUD / 角标 / 按钮 / 弹层 / 图标 tint）的颜色常量表。
+ * 改装界面（HUD / 角标 / 按钮 / 弹层 / 图标 tint）的颜色常量表。
  *
  * <p>所有颜色均为 ARGB。颜色只在这里集中定义，可整体调色；<b>不修改</b>用户提供的
- * {@code assets/xlcc/textures/gui/polarity/*.png} 白色透明原图——图标颜色完全靠绘制前 tint 得到。</p>
+ * {@code assets/xlvlib/textures/gui/polarity/*.png} 白色透明原图——图标颜色完全靠绘制前 tint 得到。</p>
  *
  * <p>两套极性配色：</p>
  * <ul>
@@ -76,7 +76,7 @@ public final class ModdingPalette {
     /** 悬停底色 alpha（与对应极性 GUI 色或空槽灰合成浅色底）。 */
     public static final int ICON_HOVER_BG_ALPHA = 0x40;
 
-    // ------------------------------------------------------------------ XLCC 自绘槽位（槽组数据缺失时的兜底配色）
+    // ------------------------------------------------------------------ 本模块自绘槽位（槽组数据缺失时的兜底配色）
 
     /** 槽位悬停外缘能量蓝辉光（与 XLVLib 默认槽位悬停一致：能量蓝 alpha 60）。 */
     public static final int SLOT_HOVER_GLOW = 0x3C2E7FA8;

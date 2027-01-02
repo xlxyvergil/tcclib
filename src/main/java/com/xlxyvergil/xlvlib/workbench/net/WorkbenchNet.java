@@ -12,9 +12,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 泰辛商店的网络通道（本工程新建，不新开第二个 channel：全部包都在这条 {@code xlcc:main} 上）。
+ * 泰辛商店的网络通道（本工程新建，不新开第二个 channel：全部包都在这条 {@code xlvlib:main} 上）。
  *
- * <p>{@code Xlcc.java} 是别的切片在维护的入口文件，这里不改它：通道由 {@link NetworkSetup}
+ * <p>{@code Xlvlib.java} 是别的切片在维护的入口文件，这里不改它：通道由 {@link NetworkSetup}
  * 在 {@link net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent} 里初始化（两侧都会触发），
  * 既保证在任何玩家连入之前完成注册，又不需要动 mod 构造器。</p>
  *

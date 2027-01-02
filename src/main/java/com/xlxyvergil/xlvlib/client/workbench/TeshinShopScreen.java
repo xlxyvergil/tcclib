@@ -62,7 +62,7 @@ import javax.annotation.Nullable;
  * 泰辛商店界面：340×240，全部用 fill / renderItem / drawString 画出来，不依赖任何贴图。
  * 列表 + 搜索 + 购物车 + 购买按钮。
  *
- * <p>本类只允许在物理客户端加载：由 {@code client.XlccClientSetup} 在 {@code FMLClientSetupEvent}
+ * <p>本类只允许在物理客户端加载：由 {@code client.LibWorkbenchClient} 在 {@code FMLClientSetupEvent}
  * 里通过 {@code MenuScreens.register} 引用，服务端类不静态引用本类。</p>
  */
 @OnlyIn(Dist.CLIENT)
@@ -1074,7 +1074,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
                         border = COLOR_SLOT_BORDER;
                     }
                     this.paint.rectAndBorder(new GuiRect(ax, ay, 18, 18), fill, border);
-                    // 槽组可选的内部底图：铺在纯色内区之上、物品图标之下，完整源图（旧 XLCC 槽底图为
+                    // 槽组可选的内部底图：铺在纯色内区之上、物品图标之下，完整源图（旧版槽底图为
                     // 256×256）缩放到 18×18 的框内区域。边框/悬停辉光仍由上面的颜色纹理负责。
                     ResourceLocation slotTexture = group == null ? null : group.texture();
                     if (slotTexture != null) {
@@ -2750,7 +2750,7 @@ public class TeshinShopScreen extends AbstractContainerScreen<TeshinShopMenu> {
         guiGraphics.pose().translate(0.0D, 0.0D, TOOLTIP_Z);
         if (hovered.hasItem()) {
             // 已装卡走原版 ItemStack tooltip 管线：保留 GatherComponents、自定义 ClientTooltipComponent 图标与颜色。
-            // 旧实现把物品行烘成纯 Component 再画，改装页内会丢失 XLCC 极性图标等客户端组件。
+            // 旧实现把物品行烘成纯 Component 再画，改装页内会丢失极性图标等客户端组件。
             guiGraphics.renderTooltip(this.font, hovered.getItem(), mouseX, mouseY);
         } else {
             guiGraphics.renderTooltip(this.font, lines, Optional.empty(), mouseX, mouseY);

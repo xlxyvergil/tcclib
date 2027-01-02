@@ -56,7 +56,7 @@ public final class InstalledWeaponMods {
      * 都返回 {@code false} 且不改动武器。不允许通过本方法替换成另一件改装件。</p>
      *
      * @param weapon 携带 {@code xlvlib_mods} 的武器；只在服务端调用
-     * @param group  槽组 id（如 {@code xlcc:special}）
+     * @param group  槽组 id（如 {@code xlvlib:special}）
      * @param index  组内下标（从 0 开始）
      * @param editor 接收当前安装栈的独立副本并返回编辑后的栈；必须非空
      * @return 成功写回返回 {@code true}

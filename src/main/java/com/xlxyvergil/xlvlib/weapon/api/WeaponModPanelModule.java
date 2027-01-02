@@ -14,7 +14,7 @@ import java.util.Set;
  * 库只负责：页签、面板底、属性列、背包/快捷栏与未认领槽位的默认绘制；认领槽位的真实 {@code Slot}
  * 仍由库按模块坐标创建，因此原生物品拖拽、Shift、数字键、容器同步全部复用原版路径。</p>
  *
- * <p><b>唯一序号与尺寸</b>：每个模块必须声明全页唯一的 {@link #order()}（例如 XLCC 为 1、xlvb 为 2）
+ * <p><b>唯一序号与尺寸</b>：每个模块必须声明全页唯一的 {@link #order()}（例如内置通用模块为 1、后续扩展为 2）
  * 与自身的 {@link #size(WeaponModPanelFrame)}。库按序号升序把生效模块从上到下排成一列，
  * 每块区域的大小就是模块声明的宽高；模块的布局坐标均相对自己的区域左上角，库统一加上区域原点，
  * 因此不同模块不靠各自猜坐标来避让，也不会重叠。注册重复序号直接失败。</p>
@@ -34,7 +34,7 @@ import java.util.Set;
  */
 public interface WeaponModPanelModule {
 
-    /** 稳定唯一 id（建议使用自己的命名空间，如 {@code xlcc:modding_panel}）。 */
+    /** 稳定唯一 id（建议使用自己的命名空间，如 {@code xlvlib:modding_panel}）。 */
     ResourceLocation id();
 
     /**

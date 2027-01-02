@@ -85,7 +85,7 @@ public final class TeshinJeiRecipes {
     public static final int SELLABLE_MAX_ROWS = 8;
     public static final int UPGRADEABLE_MAX_ROWS = 8;
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("xlcc-jei");
+    private static final Logger LOGGER = LoggerFactory.getLogger("xlvlib-jei");
 
     /** 行数缓存：{@code -1} = 还没算过。分页与定高必须用同一份结果，所以只算一次。 */
     private static volatile int cachedRows = -1;
@@ -286,7 +286,7 @@ public final class TeshinJeiRecipes {
             recipes.add(new ShopPageRecipe(page));
         }
         // 诊断：确认「物品数 / 行数 / 页大小 / 页数」四项是否与 JEI 配置一致。
-        LOGGER.info("[xlcc/jei] 分页: items={}, maxRows={}, rows()={}, maxRecipeGuiHeight={}, pageSize={}, pages={}",
+        LOGGER.info("[xlvlib/jei] 分页: items={}, maxRows={}, rows()={}, maxRecipeGuiHeight={}, pageSize={}, pages={}",
                 stacks.size(), maxRows, rows(), maxRecipeGuiHeight(), pageSize, recipes.size());
         return List.copyOf(recipes);
     }
@@ -313,7 +313,7 @@ public final class TeshinJeiRecipes {
      * 能不能当内融核心的分解源：可升级改装件。
      *
      * <p>用「{@code WeaponModItem} + 封顶等级 &gt; 0」而不是 {@link FusionUpgradeUtil#isDecomposable}，
-     * 原因见类注释：JEI 跑在客户端，标签判定拿不到数据，而枚举来源已经限定在这批宿主里。</p>
+     * 原因见类注释：JEI 跑在客户端，标签判定拿不到数据，而候选集本来就是数据包里的全部宿主变体。</p>
      */
     private static boolean decomposable(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {

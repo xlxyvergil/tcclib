@@ -29,7 +29,7 @@ import javax.annotation.Nullable;
  */
 public class FusionVesselCombineRecipeCategory implements IRecipeCategory<FusionVesselCombineRecipe> {
 
-    /** JEI 配方类型 id：{@code xlcc:fusion_vessel_combine}。 */
+    /** JEI 配方类型 id：{@code xlvlib:fusion_vessel_combine}。 */
     public static final RecipeType<FusionVesselCombineRecipe> TYPE =
             RecipeType.create(Xlvlib.MODID, "fusion_vessel_combine", FusionVesselCombineRecipe.class);
 

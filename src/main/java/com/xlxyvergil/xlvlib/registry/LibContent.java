@@ -106,7 +106,7 @@ public final class LibContent {
     public static final RegistryObject<Item> RIVEN_UNIDENTIFIED = ITEMS.register("riven_unidentified",
             () -> new LibItem(new Item.Properties().stacksTo(64).rarity(LibRarities.RIFT)));
 
-    /** 基础父卡宿主（默认仅通用型 riven_general；扩展注册的 8 类型定制卡优先级更高）。 */
+    /** 已揭示裂罅宿主（类型来自 {@code riven_types} 数据包定义）。 */
     public static final RegistryObject<Item> RIVEN = ITEMS.register("riven",
             () -> new RivenItem(RivenItem.defaultProperties()));
 

@@ -29,14 +29,14 @@ import java.util.List;
  * 还能在左侧按类型检索。</p>
  *
  * <p>产物走 {@link RivenRevealPageRecipe#outputs()}，由 {@code ItemVariantStacks#of} 造出带
- * {@code xlcc_variant} 的栈；用 {@code new ItemStack(host)} 的话是紫黑格，玩家也搜不到。</p>
+ * {@code xlvlib_variant} 的栈；用 {@code new ItemStack(host)} 的话是紫黑格，玩家也搜不到。</p>
  *
  * <p><b>刻意不画货币</b>：{@code RivenWorkbenchMenu#reveal} 不消耗赤毒（只有 {@code reroll} 收），
  * 所以这里没有任何输入 2 槽或费用文字，避免把循环的成本错安到揭示上。</p>
  */
 public class RivenRevealRecipeCategory implements IRecipeCategory<RivenRevealPageRecipe> {
 
-    /** JEI 配方类型 id：{@code xlcc:riven_reveal}（JEI 自己的类型不走注册表，不会冲突）。 */
+    /** JEI 配方类型 id：{@code xlvlib:riven_reveal}（JEI 自己的类型不走注册表，不会冲突）。 */
     public static final RecipeType<RivenRevealPageRecipe> TYPE =
             RecipeType.create(Xlvlib.MODID, "riven_reveal", RivenRevealPageRecipe.class);
 

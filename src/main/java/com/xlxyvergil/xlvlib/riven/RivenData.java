@@ -23,26 +23,26 @@ import java.util.Set;
  * 裂罅物品的 NBT 数据。
  *
  * <p><b>类型不再单独存 NBT</b>：裂罅已并入变体体系，类型（完整类型 ID）的唯一来源是
- * {@code xlcc_variant} 变体 id —— {@code xlcc:riven_pistol} … {@code xlcc:riven_general}。
+ * {@code xlvlib_variant} 变体 id —— 即 {@code riven_types} 中定义的完整 id（如 {@code xlvlib:<pack>/pistol}）。
  * 这里只保存词条池 / 布局 / 词条 / 循环次数 / 锁定掩码这些「变体之外」的数据。
- * 旧存档没有 {@code xlcc_variant} 时一律视为无效裂罅（{@link #from(ItemStack)} 返回 {@code null}），
+ * 旧存档没有 {@code xlvlib_variant} 时一律视为无效裂罅（{@link #from(ItemStack)} 返回 {@code null}），
  * 不做任何兜底。</p>
  */
 public final class RivenData {
 
-    /** 变体 id 前缀（路径部分），完整 id 形如 {@code xlcc:riven_pistol}。 */
+    /** 变体 id 前缀（路径部分），完整 id 形如 {@code xlvlib:<pack>/pistol}。 */
     public static final String VARIANT_PREFIX = "riven_";
     /** 全部裂罅变体所属的系列 id。 */
     public static final String SERIES_ID = "riven";
 
-    public static final String KEY_POOL = "xlcc_riven_pool";
-    public static final String KEY_LAYOUT = "xlcc_riven_layout";
+    public static final String KEY_POOL = "xlvlib_riven_pool";
+    public static final String KEY_LAYOUT = "xlvlib_riven_layout";
     /** 负面词条下标，-1 表示没有。 */
-    public static final String KEY_NEG = "xlcc_riven_neg";
-    public static final String KEY_AFFIXES = "xlcc_riven_affixes";
-    public static final String KEY_ROLLS = "xlcc_riven_rolls";
-    public static final String KEY_LOCK = "xlcc_riven_lock";
-    public static final String KEY_SEED = "xlcc_riven_seed";
+    public static final String KEY_NEG = "xlvlib_riven_neg";
+    public static final String KEY_AFFIXES = "xlvlib_riven_affixes";
+    public static final String KEY_ROLLS = "xlvlib_riven_rolls";
+    public static final String KEY_LOCK = "xlvlib_riven_lock";
+    public static final String KEY_SEED = "xlvlib_riven_seed";
 
     private final ResourceLocation type;
     private final ResourceLocation poolId;

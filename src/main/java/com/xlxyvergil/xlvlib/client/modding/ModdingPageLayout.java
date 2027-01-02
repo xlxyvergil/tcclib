@@ -1,10 +1,10 @@
 package com.xlxyvergil.xlvlib.client.modding;
 
 /**
- * XLCC 改装页模块盒内的纯几何计算（XLVLib 严格槽位面板模块 API）。
+ * 改装页模块盒内的纯几何计算（XLVLib 严格槽位面板模块 API）。
  *
  * <p>本类<b>不依赖 Minecraft / XLVLib / Forge</b>，只做整数运算，便于离线用同一份代码做纯数值自检。
- * 所有对外坐标都是<b>XLCC 模块盒内相对坐标</b>：原点 = XLVLib 按 {@code order()} 分配给 XLCC 的模块盒左上角，
+ * 所有对外坐标都是<b>本模块盒内相对坐标</b>：原点 = XLVLib 按 {@code order()} 分配给本模块的模块盒左上角，
  * 其面板相对坐标为 {@code (modInventoryX, contentTop)}（见 {@link #boxX()} / {@link #boxY()}）。
  * 这与 {@code WeaponModPanelLayout} 的本地坐标同一套；屏幕坐标 = {@code leftPos/topPos + moduleBox.x()/y() + 本地坐标}。
  * 库再把盒原点加回槽位、武器格与默认托盘：真实 {@code Slot} 的面板坐标 = 盒原点 + 本地坐标。</p>
@@ -12,13 +12,13 @@ package com.xlxyvergil.xlvlib.client.modding;
  * <p>模块盒尺寸（{@code ModdingPanelModule#size}）：宽 = 右侧内容区全宽
  * {@code panelW - PANEL_PAD - modInventoryX}（= {@link #availW()}）；库把整个模块盒以玩家背包网格中轴
  * （{@code modInventoryX + 81}）水平居中，因此盒 x = 中轴 - 盒宽/2；
- * 高 = 模块区域顶部到 XLCC 槽群下沿（= 本地 {@link #clusterBottom()}）。武器格归库固定在全部模块上方，
+ * 高 = 模块区域顶部到本模块槽群下沿（= 本地 {@link #clusterBottom()}）。武器格归库固定在全部模块上方，
  * 库保留 18px 武器格与 8px 间距后，所有模块从面板坐标 {@code contentTop + 26} 开始；盒 y = 模块区域顶部，
  * 后续 order=2 的模块由库排在间隔之后。</p>
  *
- * <p>本类只计算 XLCC 自己认领的 10 个槽位（8 普通 + 1 特殊 + 1 赋能）的视觉位置；视觉下标 0..7 = normal 0..7、
+ * <p>本类只计算本模块认领的 10 个槽位（8 普通 + 1 特殊 + 1 赋能）的视觉位置；视觉下标 0..7 = normal 0..7、
  * 8 = special 0、9 = arcane 0。它不读取总槽位数、也不为其它模组的额外槽组计算坐标（额外未认领槽由库按
- * {@code ModdingPanelModule} 的 {@code defaultTray} 预留空隙竖列放置）。XLCC 三个槽组的注册结构校验
+ * {@code ModdingPanelModule} 的 {@code defaultTray} 预留空隙竖列放置）。三个槽组的注册结构校验
  * 在 {@link ModdingPanelModule#layout} 中完成；本类只负责尺寸兜底与几何：
  * {@code panelW < 300}、{@code panelH < 224} 或剩余宽度不足时 {@link #compute(int, int, int)} 返回 {@code null}，
  * 模块随之返回 {@code null} / 抛出 {@code IllegalStateException}——新库把任何尺寸/布局错误视为硬错误，
@@ -89,7 +89,7 @@ public final class ModdingPageLayout {
     public static final int BUTTON_W = 96;
     public static final int BUTTON_H = 16;
 
-    /** 左侧属性列固定几何（面板相对；由 XLVLib 按 frame.stats* 自己绘制，XLCC 模块不读取）。 */
+    /** 左侧属性列固定几何（面板相对；由 XLVLib 按 frame.stats* 自己绘制，本模块不读取）。 */
     public static final int STATS_X = 8;
     public static final int STATS_GAP = 6;
     public static final int STATS_BOTTOM_PAD = 8;
@@ -209,7 +209,7 @@ public final class ModdingPageLayout {
         this.iconX[ARCANE_ORDINAL] = this.rightX + ICON_DX;
         this.iconY[ARCANE_ORDINAL] = this.clusterTop;
 
-        // HUD 属于 XLCC 模块，居中堆叠在本模块普通 8 槽网格上方：Catalyst 按钮 → 容量文字 → 第一排极性图标/槽位。
+        // HUD 属于本模块，居中堆叠在本模块普通 8 槽网格上方：Catalyst 按钮 → 容量文字 → 第一排极性图标/槽位。
         // 容量文字底边距图标上沿 3px；按钮底边距容量文字顶边 3px。武器格由 XLVLib 在模块外自行管理。
         int gridLeft = this.normalX[0];
         int gridRight = this.normalX[NORMAL_COLUMNS - 1] + SLOT_SIZE;
@@ -296,12 +296,12 @@ public final class ModdingPageLayout {
         return this.invX;
     }
 
-    /** XLCC 模块盒左上角的面板相对 X：库按背包中轴居中后的 {@code moduleBox(MODULE_ID).x()}。 */
+    /** 本模块盒左上角的面板相对 X：库按背包中轴居中后的 {@code moduleBox(MODULE_ID).x()}。 */
     public int boxX() {
         return this.invX;
     }
 
-    /** XLCC 模块盒左上角的面板相对 Y（= contentTop = 26；即库 {@code moduleBox(MODULE_ID).y()}，order=1 排在首位）。 */
+    /** 本模块盒左上角的面板相对 Y（= contentTop = 26；即库 {@code moduleBox(MODULE_ID).y()}，order=1 排在首位）。 */
     public int boxY() {
         return CONTENT_TOP;
     }
@@ -346,7 +346,7 @@ public final class ModdingPageLayout {
         return this.clusterTop;
     }
 
-    /** 槽群底边（盒内本地 Y）= clusterTop + 66；同时也是 XLCC 模块盒的声明高度。 */
+    /** 槽群底边（盒内本地 Y）= clusterTop + 66；同时也是本模块盒的声明高度。 */
     public int clusterBottom() {
         return this.clusterBottom;
     }
@@ -384,7 +384,7 @@ public final class ModdingPageLayout {
         return this.slotY[ordinal];
     }
 
-    /** 10 个 XLCC 视觉槽位的盒内本地 X 副本（视觉下标索引：0..7 普通、8 特殊、9 赋能）。 */
+    /** 10 个视觉槽位的盒内本地 X 副本（视觉下标索引：0..7 普通、8 特殊、9 赋能）。 */
     public int[] slotX() {
         return this.slotX.clone();
     }
@@ -448,7 +448,7 @@ public final class ModdingPageLayout {
     }
 
     /**
-     * 极性格命中：{@code relX/relY} 为相对 XLCC 模块盒左上角的整数像素。
+     * 极性格命中：{@code relX/relY} 为相对本模块盒左上角的整数像素。
      * 命中区 {@code [slotX+1, slotX+17) × [slotY-14, slotY-2)}，覆盖 10×10 图标及周边。
      */
     public boolean isOverIcon(int ordinal, int relX, int relY) {

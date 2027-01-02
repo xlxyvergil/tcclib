@@ -28,9 +28,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * xlcc 自己的 JEI 插件。
+ * XLVLib 自己的 JEI 插件。
  *
- * <p>注册属于 xlcc 的七类展示：赤毒转换、融合容器合并、裂罅揭示、裂罅碎银产出，
+ * <p>注册 XLVLib 的七类展示：赤毒转换、融合容器合并、裂罅揭示、裂罅碎银产出，
  * 以及泰辛工作台的商店购买 / 可出售 / 可强化。
  * 崩坏结晶合成与改装件进化路径不由本模组注册。</p>
  *
@@ -62,8 +62,8 @@ public final class LibJeiPlugin implements IModPlugin {
      * {@link ItemVariantSubtypeInterpreter} 把子类型收敛成变体 id，无变体 NBT 的栈统一返回
      * {@code NONE}（与基础变体共条）。</p>
      *
-     * <p>裂罅比较特殊：{@code xlcc:riven} 没有同名基础变体，8 份定义全是类型变体，
-     * 它的子类型键就是 {@code riven_pistol} 一类的变体 id，解释器照样适用。</p>
+     * <p>裂罅比较特殊：{@code xlvlib:riven} 没有同名基础变体，8 份定义全是类型变体，
+     * 它的子类型键就是 {@code xlvlib:<pack>/<type>} 一类的变体 id，解释器照样适用。</p>
      */
     @Override
     public void registerItemSubtypes(ISubtypeRegistration registration) {
@@ -143,7 +143,7 @@ public final class LibJeiPlugin implements IModPlugin {
     }
 
     /**
-     * 从合成配方里筛出融合容器合并实例（数据包 data/xlcc/recipes/fusion_vessel_combine.json）。
+     * 从合成配方里筛出融合容器合并实例（数据包 data/xlvlib/recipes/fusion_vessel_combine.json）。
      */
     private static List<FusionVesselCombineRecipe> vesselCombines(RecipeManager recipeManager) {
         List<FusionVesselCombineRecipe> recipes = new ArrayList<>();

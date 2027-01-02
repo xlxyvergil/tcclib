@@ -49,10 +49,10 @@ import java.util.List;
  *   <li>融合等级行：仅 当前变体 JSON 配置了 maxLevel &gt; 0 且语言键存在时显示；
  *       未配置 maxLevel 的变体没有等级系统，不显示等级行。使用 {@link FusionData#displayLevel()}/{@link FusionData#displayMaxLevel()}（显示相对等级，
  *       与内部存档/倍率/费用同一口径）；</li>
- *   <li>XLCC 改装元数据行（仅 经 {@link ModdingMetadataResolver} 判定）：
+ *   <li>改装元数据行（仅 经 {@link ModdingMetadataResolver} 判定）：
  *       合法元数据在等级行之后追加极性行（图标 + 极性名）与当前等级的基础容量消耗行
  *       （{@code ModdingCapacity.baseCost(meta, level + 1)}，0 级按容量第 1 档；空槽/无匹配前的原价）；
- *       元数据缺失/非法的 XLCC 卡显示红色诊断行；非 XLCC 卡完全豁免、不加任何行；</li>
+ *       元数据缺失/非法的 带元数据的卡显示红色诊断行；无元数据卡完全豁免、不加任何行；</li>
  *   <li>稀有度整行：取 {@link LibRarities#lines}（数据包定义的 rarity，退回物品当前稀有度反查）；</li>
  *   <li>槽位类型行：调用 XLVLib {@link WeaponModSlotTooltip}，按变体数据包声明与实际槽组定义输出
  *       「槽位：普通改装槽 / 特殊功能槽 / 赋能槽」；</li>
@@ -78,7 +78,7 @@ public final class ModdingItemTooltipHandler {
     private static final String MOD_POLARITY_KEY = "xlvlib.tooltip.mod_polarity";
     /** 基础容量消耗行语言键（{@code §7基础容量消耗：§e%s}）。 */
     private static final String CAPACITY_BASE_KEY = "xlvlib.tooltip.capacity_base";
-    /** XLCC 卡元数据缺失/非法的红色诊断行语言键。 */
+    /** 卡元数据缺失/非法的红色诊断行语言键。 */
     private static final String MODDING_INVALID_KEY = "xlvlib.tooltip.modding_invalid";
     /** 出售价行语言键；与泰辛工作台出售区、JEI 悬停共用同一份文案。 */
     private static final String SELL_VALUE_KEY = "xlvlib.shop.sell.value";
@@ -92,7 +92,7 @@ public final class ModdingItemTooltipHandler {
     private ModdingItemTooltipHandler() {
     }
 
-    /** 物品提示文本：把等级、XLCC 极性/基础容量（或诊断）、稀有度、槽位类型、限定行插到物品名下方（index 1）。 */
+    /** 物品提示文本：把等级、极性/基础容量（或诊断）、稀有度、槽位类型、限定行插到物品名下方（index 1）。 */
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
@@ -111,7 +111,7 @@ public final class ModdingItemTooltipHandler {
                     Math.min(data.displayLevel(), maxLevel), maxLevel).getString()));
         }
 
-        // ①b XLCC 极性 + 当前显示等级的基础容量消耗（缺失/非法只给红色诊断；非 XLCC 豁免）
+        // ①b 极性 + 当前显示等级的基础容量消耗（缺失/非法只给红色诊断；无元数据豁免）
         com.xlxyvergil.xlvlib.client.modding.ModdingTooltips.appendModdingLines(stack, data.level(), lines);
 
         // ② 稀有度整行：缺键时库返回空列表（不会多出空行）
@@ -181,8 +181,8 @@ public final class ModdingItemTooltipHandler {
     }
 
     /**
-     * 等级行之后追加 XLCC 改装元数据行（顺序：极性 → 基础容量消耗；或单行红色诊断）。
-     * 非 XLCC 卡（其他模组 WeaponModItem/空栈/普通物品）与无有效元数据的卡不加任何行。
+     * 等级行之后追加 改装元数据行（顺序：极性 → 基础容量消耗；或单行红色诊断）。
+     * 无元数据卡（其他模组 WeaponModItem/空栈/普通物品）与无有效元数据的卡不加任何行。
      * 全部行先经语言键存在性检查；缺失键不显示原始 key。
      */
     private static void appendModdingLines(ItemStack stack, FusionData data, List<Component> lines) {

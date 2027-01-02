@@ -25,7 +25,7 @@ import javax.annotation.Nullable;
 
 /**
  * 裂罅工作台方块实体：9 个共享的赤毒转换材料输入格（每格独立计时，逐格并行，与原赤毒汲取器一致），
- * 以及整个工作台共享的赤毒数量（内部存储 {@link KuvaStorage}，NBT {@code xlcc_kuva}，{@code long}、无上限、
+ * 以及整个工作台共享的赤毒数量（内部存储 {@link KuvaStorage}，NBT {@code xlvlib_kuva}，{@code long}、无上限、
  * 不能取成物品）。被操作的裂罅在 {@link com.xlxyvergil.xlvlib.workbench.menu.RivenWorkbenchMenu} 的玩家本地容器里，
  * 每个玩家一份，不属于方块实体。
  */
@@ -35,7 +35,7 @@ public class RivenWorkbenchBlockEntity extends BlockEntity {
     public static final int INPUT_COUNT = 9;
 
     /** 赤毒数量的 NBT 键。 */
-    public static final String KUVA_TAG = "xlcc_kuva";
+    public static final String KUVA_TAG = "xlvlib_kuva";
 
     private static final String INPUTS_TAG = "Inputs";
     private static final String PROGRESS_TAG = "Progress";
@@ -215,7 +215,7 @@ public class RivenWorkbenchBlockEntity extends BlockEntity {
     public void load(CompoundTag tag) {
         super.load(tag);
         this.inputs.load(tag.getCompound(INPUTS_TAG));
-        // 不做旧存档迁移：老存档没有 xlcc_kuva 时按 0 处理，读不到输入格按空。
+        // 不做旧存档迁移：老存档没有 xlvlib_kuva 时按 0 处理，读不到输入格按空。
         this.kuva.setKuvaSilently(tag.getLong(KUVA_TAG));
         CompoundTag progressTag = tag.getCompound(PROGRESS_TAG);
         CompoundTag totalTag = tag.getCompound(TOTAL_TAG);

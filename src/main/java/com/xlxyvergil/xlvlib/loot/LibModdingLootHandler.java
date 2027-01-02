@@ -20,11 +20,11 @@ import java.util.Set;
 /**
  * XLVLib 自制改装材料（{@code xlvlib:orokin_catalyst} 与 {@code xlvlib:forma}）的战利品注入。
  *
- * <p>从 XLCC 迁入：出现范围与默认概率/数量保持原样——下界五张箱子表（下界要塞、堡垒遗迹四类）与末地城宝箱，
+ * <p>出现范围与默认概率/数量与其他内容模组保持一致——下界五张箱子表（下界要塞、堡垒遗迹四类）与末地城宝箱，
  * 各为独立低几率池，默认几率 0.05（5%）、每次命中 1 个；远古城市不追加。数据仍读 {@link LibConfig} 的
- * {@code orokin_catalyst_loot.*} / {@code forma_loot.*}（现有默认值与原 XLCC 配置相同）。</p>
+ * {@code orokin_catalyst_loot.*} / {@code forma_loot.*}（默认值与其他内容模组一致）。</p>
  *
- * <p>XLCC 已删除同名池，同装时不会双倍注入；融合容器与未揭秘裂罅仍由内容模组的战利品处理器负责，本类不触碰。
+ * <p>内容模组不再重复注入同名池；融合容器与未揭秘裂罅仍由内容模组的战利品处理器负责，本类不触碰。
  * 池名使用 {@code xlvlib_orokin_catalyst} / {@code xlvlib_forma}（新命名空间，无需兼容旧池名）。</p>
  */
 @Mod.EventBusSubscriber(modid = Xlvlib.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -61,7 +61,7 @@ public final class LibModdingLootHandler {
         return END_CITY_TABLE.equals(id) ? Region.END : null;
     }
 
-    /** 概率/数量是否构成有效掉落配置（与原 XLCC addItemPool 的校验一致）。 */
+    /** 概率/数量是否构成有效掉落配置（与通用 addItemPool 的校验一致）。 */
     public static boolean isValidDropConfig(float chance, int minCount, int maxCount) {
         return chance > 0.0F && minCount > 0 && minCount <= maxCount;
     }

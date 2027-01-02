@@ -18,7 +18,7 @@ import java.util.List;
  * JEI 会长期缓存配方，不能与运行时物品共享引用。</p>
  *
  * @param input   输入：未揭秘的裂罅（数量 1）
- * @param outputs 产物：带 {@code xlcc_variant} 的裂罅栈（每个类型一个）
+ * @param outputs 产物：带 {@code xlvlib_variant} 的裂罅栈（每个类型一个）
  */
 public record RivenRevealPageRecipe(ItemStack input, List<ItemStack> outputs) {
 

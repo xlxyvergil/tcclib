@@ -30,7 +30,7 @@ import java.util.List;
  */
 public class ShopPurchaseRecipeCategory implements IRecipeCategory<ShopPurchasePageRecipe> {
 
-    /** JEI 配方类型 id：{@code xlcc:shop_purchase}（JEI 自己的类型不走注册表，不会冲突）。 */
+    /** JEI 配方类型 id：{@code xlvlib:shop_purchase}（JEI 自己的类型不走注册表，不会冲突）。 */
     public static final RecipeType<ShopPurchasePageRecipe> TYPE =
             RecipeType.create(Xlvlib.MODID, "shop_purchase", ShopPurchasePageRecipe.class);
 

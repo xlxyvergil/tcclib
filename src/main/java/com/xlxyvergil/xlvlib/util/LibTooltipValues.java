@@ -20,7 +20,7 @@ import com.xlxyvergil.xlvlib.Xlvlib;
  *
  * <p>用法（内容模组侧）：</p>
  * <pre>{@code
- * LibTooltipValues.register("accelerationRate", () -> XlccConfig.ACCELERATION_RATE.get());
+ * LibTooltipValues.register("accelerationRate", () -> MyModConfig.ACCELERATION_RATE.get());
  * }</pre>
  */
 public final class LibTooltipValues {

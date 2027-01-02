@@ -17,8 +17,8 @@ import net.minecraftforge.registries.ForgeRegistries;
  * {
  *   "type": "xlvlib:shop_entry",
  *   "shop": "xlvlib:buy",                  // 必填：所属商店 ID
- *   "item": "xlcc:prophecy_pact",          // 商品物品 id（必填）
- *   "variant": "prophecy_pact",           // 可选：变体 id（不带命名空间，按 xlcc: 解析）
+ *   "item": "examplemod:example_item",    // 商品物品 id（必填）
+ *   "variant": "example_variant",          // 可选：变体 id（完整字符串，按原值保存）
  *   "currency": "minecraft:netherite_scrap", // 货币物品 id（必填）
  *   "price": 2                            // 单价（必填，正整数）
  * }

@@ -27,7 +27,7 @@ import javax.annotation.Nullable;
  * （闸门 {@link TaaCapacitySupport#isAvailable()}）；否则或调用发生链接/运行时异常时，本类返回
  * {@code capacityAvailable=false, magCapacity=0} 的禁用态：{@link #isMagazineFull()} 与 {@link #canRegen()}
  * 一律为 false，{@link #of} 仍然正常识别 TaCZ 枪械/供弹方式/弹匣内弹药。绝不会在缺失或不兼容时猜测或手算容量。
- * XLCC/XLVB 的 TOML 硬性要求 TAA {@code [1.4.10,)}，正常安装时走同一条 TAA 权威口径，行为与原先一致。
+ * 依赖 TAA 的内容模组 TOML 硬性要求 TAA {@code [1.4.10,)}，正常安装时走同一条 TAA 权威口径，行为与原先一致。
  * </p>
  *
  * @param hasGun             手持物是否为 TACZ 枪械

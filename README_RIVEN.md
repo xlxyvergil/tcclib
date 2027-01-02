@@ -2,93 +2,67 @@
 
 [简体中文](#简体中文) | [English](#english)
 
-适用于 XLVLib 0.3.1，Minecraft **1.20.1 Forge** / **1.21.1 NeoForge**。普通改装件注册见 [README_ADDON.md](README_ADDON.md)。
-
-> **0.5.0：** 揭示不再按主宿主优先级选择产物，而是按抽中池的 `result` 产出。下文的旧行为仅供历史参考，当前规则见[双语 JSON 参考](README_DATAPACK.md)。 / In 0.5.0, reveal uses the selected pool's `result`, not primary-host priority. The older behavior below is historical; see the [bilingual JSON reference](README_DATAPACK.md) for current rules.
+适用于 XLVLib 0.5.8，Minecraft **1.20.1 Forge** / **1.21.1 NeoForge**。普通改装件注册见 [README_ADDON.md](README_ADDON.md)，通用数据包字段见 [README_DATAPACK.md](README_DATAPACK.md)。
 
 ## 简体中文
 
-### 1. 分工：引擎在库，卡片在内容模组
+### 1. 分工：引擎与宿主在库，类型与词条在内容模组
 
-裂罅的**全部功能**由 XLVLib 提供，库本身不放具体类型的成品卡：
+裂罅的**全部功能**与宿主物品由 XLVLib 提供，内容模组只提供数据：
 
-- 引擎/API：`RivenItem` 基类、`RivenData`（词条/布局/循环次数/锁定掩码）、`RivenGenerator`（揭示与重抽）、`RivenPoolManager`（词条池与类型权重）、`RivenAffixDef`、`RivenCostUtil`（赤毒消耗/锁定上限）、`RivenWorkbenchBlock/Menu/Screen`、`RivenModifiers`/`XlccRivenItem` 使用的属性输出链。
-- 库提供的基础内容：
-  - `xlvlib:riven`：基础父卡宿主，默认只提供通用型 `riven_general`，可安装。
-  - `xlvlib:riven_unidentified`：基础未揭秘裂罅，配套 `assets/xlvlib/models/item/riven.json`、`riven_unidentified.json` 与中性贴图、基础 `data/xlvlib/weapon_mods/riven_general.json`。
-  - `XLV Lib` 创造页只展示工作台与融合容器等公共设施，不展示裂罅卡、未揭秘裂罅或样品；这些由内容模组的创造页负责。
-- XLCC 提供自己的定制内容：
-  - `xlcc:riven`（`XlccRivenItem extends RivenItem`），priority 100，是装了 XLCC 时的主宿主。
-  - 8 个实际类型变体全部来自 JSON：`data/xlcc/weapon_mods/riven_pistol/rifle/shotgun/sniper/smg/mg/rpg/general.json`；变体 id 为 `xlcc:riven_<类型>`。
-  - 8 个对应属性/词条池：`data/xlcc/riven_pools/<类型>.json`。
-  - XLCC 专属模型/贴图/语言与创造页样品：展示 8 条带类型与示例词条的 `xlcc:riven` 样品，并展示未揭秘裂罅。XLCC 不注册自己的未揭秘物品，统一使用 lib 的 `xlvlib:riven_unidentified`。
+- 引擎/API：`RivenItem`、`RivenData`（词条/布局/循环次数/锁定掩码/极性）、`RivenGenerator`（揭示、示例与重抽）、`RivenPoolManager`（词条池与类型权重）、`RivenTypeManager`（裂罅类型定义）、`RivenAffixDef`、`RivenCostUtil`（赤毒消耗与锁定上限）、`RivenWorkbenchBlock/Menu/Screen`、`RivenModifiers` 属性输出链。
+- 库提供的物品与资源：
+  - `xlvlib:riven`：唯一的已揭示裂罅宿主，类型来自数据包里的 `riven_types` 定义。
+  - `xlvlib:riven_unidentified`：唯一的未揭秘裂罅物品（裂罅工作台的揭示输入）。
+  - `xlvlib:riven_workbench` 与对应工作台界面。
+  - `assets/xlvlib/models/item/riven.json`、`riven_unidentified.json` 与基础贴图。
+- `XLV Lib` 创造页展示公共设施、改装材料、未揭秘裂罅，以及由服务端 `RivenDisplaySnapshot` 同步的裂罅展示样品（每个可揭示类型一条，仅展示，不可安装/循环）。
 
-没有 XLCC 时，lib 的基础父卡只支持通用型；装有 XLCC 时主宿主切换为 XLCC，揭示产物为 `xlcc:riven_<类型>`。
+内容模组不再注册自己的裂罅宿主或未揭秘物品：`RivenContent.registerUnidentified` 只接受库自身的登记，`RivenItem` 也不允许子类化。扩展方式是在自己的 jar 内提供下列数据包与资源文件。
 
-### 2. 库 API：宿主与未揭秘登记
+### 2. 数据文件
 
-```java
-// 已揭示裂罅宿主：id、优先级、支持的类型集合
-RivenHosts.register(ResourceLocation.fromNamespaceAndPath("mymod", "riven"), 50);
-// 也支持显式限制主宿主支持的类型，例如只支持通用型：
-// RivenHosts.register(id, priority, Set.of(RivenType.GENERAL));
+所有裂罅类型与词条池的文件路径都落在 `data/xlvlib/` 命名空间下（文件可放在任意模组的 jar 中，由数据包合并）：
 
-// 未揭秘裂罅：同一 id 重复登记会覆盖；可登记多个，工作台接受所有已登记物品
-RivenContent.registerUnidentified(
-        ResourceLocation.fromNamespaceAndPath("mymod", "riven_unidentified"),
-        50, () -> MyCards.MY_RIVEN_UNIDENTIFIED);
+#### 2.1 裂罅类型（纯 JSON）
 
-// 让 JEI/宿主展示链知道自己的裂罅宿主
-LibContent.registerHost(() -> MyCards.MY_RIVEN);
-```
-
-1.20.1 的 `ResourceLocation` 可用 `new ResourceLocation(ns, path)`；1.21.1 用 `fromNamespaceAndPath`。`LibContent.registerHost` 在 Forge 接受 `Supplier<RegistryObject<Item>>` 类型，NeoForge 接受 `Supplier<DeferredHolder<Item, Item>>`；直接传 `() -> MY_RIVEN` 即可。
-
-查询规则：
-
-- `RivenHosts.primary()`：优先级最高且物品已注册的宿主；没有返回 `Items.AIR`。
-- `RivenHosts.primarySupports(type)`：主宿主是否支持该裂罅类型。
-- `RivenContent.unidentifiedItem()`：优先级最高的未揭秘物品（JEI 展示用）；`isUnidentified(stack)` 对所有已登记版本返回 true。
-
-### 3. 其他模组新增自己的 8 类型裂罅内容
-
-#### 3.1 注册宿主物品（唯一必需的 Java 代码）
-
-```java
-public final class MyRivenItem extends RivenItem {
-    public MyRivenItem(Item.Properties properties) {
-        super(properties); // 白名单固定为 RivenItem.RIVEN_VARIANTS：riven_pistol/rifle/shotgun/sniper/smg/mg/rpg/general
-    }
-}
-```
-
-物品属性：`new Item.Properties().stacksTo(1).rarity(LibRarities.RIFT)`。不要为每张卡写独立 Java 类，也不要自己写 NBT/属性算法，引擎已统一处理。
-
-#### 3.2 提供 8 个变体定义（纯 JSON）
-
-在自己的数据包命名空间下建 `data/<modid>/weapon_mods/riven_*.json`。**文件名 path 必须是上述 8 个固定名称，且命名空间必须等于宿主物品命名空间**（宿主是 `mymod:riven`，JSON 就在 `data/mymod/weapon_mods/`）。示例 `data/mymod/weapon_mods/riven_sniper.json`：
+位置：`data/xlvlib/riven_types/<pack>/<type>.json`，完整类型 id 为 `xlvlib:<pack>/<type>`。
 
 ```json
 {
-  "series": "riven",
-  "translationKey": "item.mymod.riven.sniper",
-  "rarity": "xlvlib:rift",
-  "icon": "mymod:item/riven_base",
-  "modelPredicateValue": 4,
-  "slotGroups": ["xlvlib:normal"]
+  "translationKey": "item.example.riven.pistol",
+  "icon": "example:item/border_rift",
+  "weapon_types": {
+    "kinds": ["xlvlib:pistol"],
+    "fire_modes": ["semi", "auto"]
+  }
 }
 ```
 
-8 个文件建议 `series` 都填 `"riven"`，`translationKey` 指向自己的语言键，`rarity` 用 `xlvlib:rift`，`modelPredicateValue` 取不同数值供模型覆盖。**每个裂罅变体必须显式声明 `slotGroups`（默认普通槽填 `["xlvlib:normal"]`）；缺省时不允许进入任何槽，没有回退。** 其余通用字段说明见 [README_ADDON.md](README_ADDON.md)。
+字段说明：
 
-#### 3.3 提供 8 个属性/词条池（纯 JSON）
+| 字段 | 说明 |
+|---|---|
+| `translationKey` | 可选；类型显示名语言键，缺省显示完整 id |
+| `icon` | 可选；合法资源位置（完整 id，带命名空间） |
+| `weapon_types` | 可选；缺省表示不限制武器类型。提供时必须含非空 `kinds`（完整武器类型 id，必须已注册）与可选 `fire_modes`（`auto`/`semi`/`burst`） |
 
-目录 `data/<modid>/riven_pools/`。0.5.0 由 `result.variant` 决定类型，文件名不必与类型相同。狙击型示例：
+校验规则（fail-closed，非法定义整条跳过并记日志）：
+
+- 文件 id 的命名空间必须是 `xlvlib`。
+- JSON 不得包含 `host`、`owner`、`group`、`slotGroup` 字段。
+- `weapon_types.kinds` 必须是完整 id 且能被武器类型系统解析；`fire_modes` 只接受上述三种值。
+
+#### 2.2 词条池（纯 JSON）
+
+位置：`data/xlvlib/riven_pools/<pack>/<pool>.json`，池 id 的命名空间必须是 `xlvlib`。
 
 ```json
 {
-  "result": { "item": "mymod:riven", "variant": "mymod:riven_sniper" },
-  "type_weights": 110,
+  "type_weights": {
+    "xlvlib:example/pistol": 110,
+    "xlvlib:example/rifle": 80
+  },
   "affixes": [
     {
       "id": "gun_damage",
@@ -107,162 +81,124 @@ public final class MyRivenItem extends RivenItem {
       "buff": [0.042, 0.17],
       "debuff": [-0.042, -0.17],
       "chance": 0.35
+    },
+    {
+      "id": "recoil",
+      "attr": "taa:recoil",
+      "compute": "multiply_base",
+      "sign": "negative",
+      "buff": [-0.015, -0.06],
+      "debuff": [0.015, 0.06],
+      "chance": 0.3
     }
   ]
 }
 ```
 
-字段含义：
-
 | 字段 | 说明 |
 |---|---|
-| `type_weights` | 该类型在随机抽取类型时的权重；>0 才可被抽中 |
-| `affixes[].id` | 词条 id，语言键为 `riven.affix.<id>` |
-| `affixes[].attr` | 属性注册名（TAA / Fused Critical / FuseCritical 或自定义属性） |
-| `affixes[].compute` | 计算模式，如 `multiply_base` |
-| `affixes[].sign` | `positive` 或 `negative`，正负条方向 |
-| `affixes[].buff` / `debuff` | `[min,max]` 数值区间 |
-| `affixes[].chance` | 抽取权重/概率 |
+| `type_weights` | 必填非空对象；键为完整裂罅类型 id（必须以 `xlvlib:` 开头），值为正数权重 |
+| `affixes` | 必填非空数组；至少 3 条可用词条，该池才能支持任何类型 |
+| `affixes[].id` | 词条 id；语言键为 `riven.affix.<id>`，同池内必须唯一 |
+| `affixes[].attr` | 属性注册 id；无法解析的词条被跳过 |
+| `affixes[].compute` | 计算模式，如 `multiply_base`；未知值跳过 |
+| `affixes[].sign` | `positive` 或 `negative` |
+| `affixes[].buff` / `debuff` | 必填 `[min,max]` 数值区间，必须与 `sign` 方向一致且端点非零 |
+| `affixes[].chance` | 必填正数抽取权重 |
 
-完整真实池字段参考 XLCC 的 `data/xlcc/riven_pools/*.json`；至少需要 2 条可用词条，生成器才能凑出 2~4 条词条布局。
+注意：
 
-#### 3.4 模型、图标、语言
+- 旧字段 `result` 已移除，出现会被判为非法池（日志 warn 并整条跳过）。
+- 池是否支持某个类型，取决于该类型能在 `RivenTypeManager` 中解析、`type_weights` 里权重大于 0、且可用词条不少于 3 条。
+- 池 id 影响重抽时沿用的池：`RivenData.from` 读取栈内保存的完整 `poolId`。
 
-XLCC 约定每个宿主一个父模型 `assets/xlcc/models/item/riven.json`，用覆盖模型按谓词选择 8 个类型模型 `riven_pistol/.../riven_general.json`；图标 `icon` 指向 `xlcc:item/border_rift` 等资源。其他作者可按同样方式在自己的 `<modid>` 命名空间提供：
+#### 2.3 模型与贴图
 
-- `assets/<modid>/models/item/riven.json` + 8 个类型模型/对应贴图
-- 客户端用 `ItemVariantModelProperties.registerAll(ResourceLocation.fromNamespaceAndPath(modid, "weapon_mod_variant"), MY_RIVEN)` 注册谓词（例见 README_ADDON.md）
-- `assets/<modid>/lang/zh_cn.json` / `en_us.json` 中提供 `item.mymod.riven.sniper` 等 8 个名称和 `riven.affix.<id>` 词条名
+裂罅卡按完整类型 id 自动选择模型，模型 id 为 `xlvlib:item/riven_types/<path>`，对应资源文件：
 
-#### 3.5 初始化顺序
+- `assets/xlvlib/models/item/riven_types/<pack>/<type>.json`（每个裂罅类型一个模型）
+- 贴图可放在自己的命名空间，如 `assets/<modid>/textures/item/...`
 
-在自己模组的 common 入口（构造器或 common setup）：
+### 3. 运行行为
 
-1. 注册物品（`DeferredRegister`）。
-2. `RivenHosts.register(你的宿主 id, 优先级)`；若提供未揭秘卡，再 `RivenContent.registerUnidentified(...)`。
-3. `LibContent.registerHost(() -> MY_RIVEN)`。
-4. 确保列表/创造页/XLCC 或其他作者的物品发放用 `ItemVariantStacks.of(MY_RIVEN.get(), ResourceLocation.fromNamespaceAndPath(modid, "riven_sniper"))` 之类带变体 NBT 的方式生成。
+- **揭示**：`RivenGenerator.generate(random)` 在全部候选（池 id 排序后的「池 × 类型」加权组合）中按权重抽取，创建 `xlvlib:riven`，写入 `xlvlib_variant` = 类型 id、`xlvlib_series` = `riven`、词条数据（`xlvlib_riven_*`）与极性。
+- **展示样品**：`RivenGenerator.sample(candidate)` 生成带 `xlvlib_riven_display` 标记的展示栈；服务端通过 `RivenDisplaySnapshot` 只下发「类型 + 聚合权重 + 样品」，`isDisplay(stack)` 为真时不可安装、不可循环。
+- **安装**：仅已揭示且 `RivenData.from(stack) != null` 的裂罅可安装；还须满足类型定义里的武器类型/开火模式限制，只能装入普通槽，且全局互斥。
+- **重抽 / 赤毒 / 锁定**：由 `RivenGenerator.reroll` 与 `RivenCostUtil` 统一计算，费用与锁定上限来自 `EngineSettings.Provider`；词条写回 `RivenData.write`。
+- **属性输出**：`RivenItem.collectRivenModifiers` 遍历 `RivenData` 词条，经 `RivenAttributes.resolve(attr)` 解析后输出到 `ModifierSink`（确定性 UUID 与修饰符名由引擎生成）。
 
-只要宿主是合法 `RivenItem`，`WeaponModCompatibility.canInstallOn` 会校验已揭示裂罅的 `RivenData.from(stack) != null`、数量 1 与武器类型准入；未揭秘状态不能直接安装，必须先在裂罅工作台揭示。
-
-### 4. 运行行为
-
-- **揭示**：主宿主是 XLCC（100）→ 从 XLCC 池按 `type_weights` 抽类型，给主宿主物品写入对应 `xlcc:riven_<type>` 变体与词条，产出可安装的已揭示裂罅。XLCC 的 8 张卡不是代码硬编码，而是 `weapon_mods/riven_*.json` + `riven_pools/*.json` 数据驱动。
-- **仅装 XLVLib**：主宿主是 `xlvlib:riven`（0），只支持通用型；若存在可用的 `general` 池则产物落为 `xlvlib:riven` 的 `riven_general`。
-- **重抽/赤毒/锁定**：由 `RivenGenerator.reroll` 和 `RivenCostUtil` 统一计算，客户端显示与服务端扣费走同一套 API；词条写回 `RivenData.write`，不依赖具体内容模组。
-- **属性输出**：`RivenModifiers`/物品属性收集读取 `RivenData` 的词条表（`attr`、`value`、`compute`、`beneficial`），所以纯 JSON 新词条只要属性 id 有效即可生效。
-
-### 5. 优先级与共存规则
-
-- `RivenHosts.primary()` 只选最高优先级宿主；XLCC 的 `xlcc:riven` 是 100。其他模组若要追加自己的可选裂罅宿主、又不想抢走 XLCC 主产出，请用较低优先级（如 50）。若明确要让自己的宿主成为揭示默认产物，用 >100。
-- `RivenHosts.register(id, priority)` 两参数重载默认支持全部 8 类型；三参数重载可限制支持的类型。
-- `RivenContent` 支持多个未揭秘物品；工作台接受所有已登记版本，JEI 展示取最高优先级。
-- 同一时刻只会有一个主宿主接收揭示产物；其他宿主仍可以自己的物品形式存在、安装和重抽。
-
-### 6. 当前限制
-
-- `RivenType` 枚举固定为 8 类（`pistol/rifle/shotgun/sniper/smg/mg/rpg/general`），变体 path 与 `RivenData.typeOfVariant` 按这 8 个固定名称解析。纯 JSON 可以定义这 8 类的模型/名称/词条池，不能新增第 9 个类型，除非扩展库并升级版本。
-- 当前 `RivenPoolManager.poolFor(type)` 在多个模组同时提供同类型池时按已加载池集合查找首个支持该类型的池，没有显式的“宿主→池命名空间”绑定；多套裂罅同时安装时建议只启用一套同类型池，或等待库增加按命名空间绑定。`RivenData.from` 会优先读取栈内已存的 `poolId`，已有卡重抽沿用其原池（池存在时）。
-- 其他作者的普通裂罅卡建议直接扩展现有 8 类；要新增玩法类型/新公式，需要提交到 XLVLib 引擎层。
-
-### 7. 排查清单
+### 4. 排查清单
 
 | 现象 | 排查 |
 |---|---|
-| 裂罅卡紫黑块/无模型 | 8 个 `weapon_mods/riven_*.json` 与模型是否齐全、命名空间是否等于宿主物品命名空间、谓词是否注册 |
-| 揭示没产物 | 是否注册了主宿主且该宿主物品已注册；池是否加载且 `type_weights>0`；对应池词条是否 ≥2；主宿主是否支持抽到的类型 |
-| 未揭秘不能安装 | 正常：只有已揭示且 `RivenData.from(stack) != null` 的裂罅可安装；未揭秘必须在裂罅工作台揭示 |
-| 揭示出的是 XLCC 卡而不是自己的卡 | `RivenHosts.primary()` 取最高优先级；XLCC 是 100，自己的宿主需设更高才会接管主产出 |
-| 词条属性无效/显示未知 | `affixes[].attr` 必须是已注册属性 id，且 `compute`、`buff/debuff` 合法；中英文 `riven.affix.<id>` 名称是否补齐 |
-| 纯 JSON 加 `riven_arcane.json` 不生效 | 当前引擎只认 8 个固定类型名称，不支持第 9 个任意变体 |
+| 揭示没有产物 | 是否存在可用的「池 × 类型」候选：类型是否通过校验、池是否非法（含 `result`、权重非正、词条不足 3 条、属性 id 无法解析） |
+| 裂罅卡紫黑块/无模型 | 类型 id 的 path 是否与 `assets/xlvlib/models/item/riven_types/<path>.json` 一一对应 |
+| 揭示出的不是想要的类型 | 揭示按全量候选加权抽取，没有按模组绑定；检查各池 `type_weights` 与可用词条 |
+| 未揭秘不能安装 | 正常：只有已揭示且 `RivenData.from(stack) != null` 的裂罅可安装；未揭秘必须先在裂罅工作台揭示 |
+| 词条显示未知/无效 | `affixes[].attr` 必须是已注册属性 id，且 `compute`、`sign`、`buff`/`debuff` 合法；语言键 `riven.affix.<id>` 是否补齐 |
+| 旧存档裂罅失效 | 不迁移旧存储键；旧 `xlvlib_variant` / `xlvlib_riven_*` 数据缺失时按无效裂罅处理 |
 
 ---
 
 ## English
 
-Applies to XLVLib 0.3.1 for Minecraft **1.20.1 Forge** / **1.21.1 NeoForge**. For ordinary cards see [README_ADDON.md](README_ADDON.md).
+Applies to XLVLib 0.5.8 for Minecraft **1.20.1 Forge** / **1.21.1 NeoForge**. For ordinary cards see [README_ADDON.md](README_ADDON.md); for shared datapack fields see [README_DATAPACK.md](README_DATAPACK.md).
 
-### 1. Ownership: engine in the library, cards in content mods
+### 1. Ownership: engine and host in the library, types and affixes in content mods
 
-XLVLib provides **all Riven functionality** and ships no finished typed cards beyond its basic parent fallback:
+XLVLib provides **all Riven functionality** and the host items; content mods only provide data:
 
-- Engine/API: `RivenItem`, `RivenData` (affixes/layout/rolls/locks), `RivenGenerator` (reveal and reroll), `RivenPoolManager` (pools and type weights), `RivenAffixDef`, `RivenCostUtil` (Kuva costs and lock limits), `RivenWorkbenchBlock/Menu/Screen`, and the `RivenModifiers` attribute output chain.
-- Library-owned baseline content:
-  - `xlvlib:riven`: basic parent host, only the general type `riven_general` is defined; it is installable.
-  - `xlvlib:riven_unidentified`: basic unidentified Riven with `assets/xlvlib/models/item/riven.json`, `riven_unidentified.json`, neutral textures and `data/xlvlib/weapon_mods/riven_general.json`.
-  - The `XLV Lib` creative tab only shows shared facilities (workbenches and fusion vessel); Riven cards, unidentified Rivens and samples belong to content mods and are not shown there.
-- XLCC-owned custom content:
-  - `xlcc:riven` (`XlccRivenItem extends RivenItem`), priority 100, the primary host when XLCC is installed.
-  - All eight real typed variants come purely from JSON under `data/xlcc/weapon_mods/riven_pistol/rifle/shotgun/sniper/smg/mg/rpg/general.json`; variant ids are `xlcc:riven_<type>`.
-  - Eight affix pools under `data/xlcc/riven_pools/<type>.json`.
-  - XLCC-specific models, textures, language keys and creative samples: the tab shows eight typed `xlcc:riven` samples with example affixes plus the unidentified Riven. XLCC does not register its own unidentified item; it uses the library's `xlvlib:riven_unidentified`.
+- Engine/API: `RivenItem`, `RivenData` (affixes/layout/rolls/locks/polarity), `RivenGenerator` (reveal, sample and reroll), `RivenPoolManager` (pools and type weights), `RivenTypeManager` (Riven type definitions), `RivenAffixDef`, `RivenCostUtil` (Kuva costs and lock limits), `RivenWorkbenchBlock/Menu/Screen`, and the `RivenModifiers` attribute output chain.
+- Library-owned items and resources:
+  - `xlvlib:riven`: the only revealed Riven host; its types come from datapack `riven_types`.
+  - `xlvlib:riven_unidentified`: the only unidentified Riven item (reveal input of the Riven Workbench).
+  - `xlvlib:riven_workbench` and its screen.
+  - `assets/xlvlib/models/item/riven.json`, `riven_unidentified.json` and base textures.
+- The `XLV Lib` creative tab shows shared facilities, modding materials, the unidentified Riven, and reveal display samples synchronized from the server's `RivenDisplaySnapshot` (one per revealable type; display only, cannot be installed or rerolled).
 
-Without XLCC, the library parent only supports the general type. With XLCC installed, the primary host becomes XLCC and reveal output is `xlcc:riven_<type>`.
+Content mods no longer register their own Riven host or unidentified item: `RivenContent.registerUnidentified` only accepts the library's own registration, and `RivenItem` must not be subclassed. Extend the system by shipping datapack and resource files in your jar.
 
-### 2. Library API: host and unidentified registration
+### 2. Data files
 
-```java
-// Revealed Riven host: id, priority, supported types
-RivenHosts.register(ResourceLocation.fromNamespaceAndPath("mymod", "riven"), 50);
-// Or restrict supported types explicitly:
-// RivenHosts.register(id, priority, Set.of(RivenType.GENERAL));
+All Riven type and pool files live under the `data/xlvlib/` namespace (files may ship in any mod jar and are merged by the datapack loader):
 
-// Unidentified Riven: re-registering the same id replaces it; multiple registrations are accepted by the workbench
-RivenContent.registerUnidentified(
-        ResourceLocation.fromNamespaceAndPath("mymod", "riven_unidentified"),
-        50, () -> MyCards.MY_RIVEN_UNIDENTIFIED);
+#### 2.1 Riven types (pure JSON)
 
-// Let JEI/host display chains see your Riven host
-LibContent.registerHost(() -> MyCards.MY_RIVEN);
-```
-
-On 1.20.1 `ResourceLocation` may use `new ResourceLocation(ns, path)`; on 1.21.1 use `fromNamespaceAndPath`. `LibContent.registerHost` accepts `Supplier<RegistryObject<Item>>` on Forge and `Supplier<DeferredHolder<Item, Item>>` on NeoForge; `() -> MY_RIVEN` works for both.
-
-Queries:
-
-- `RivenHosts.primary()`: highest-priority host whose item is registered; otherwise `Items.AIR`.
-- `RivenHosts.primarySupports(type)`: whether the primary host supports a Riven type.
-- `RivenContent.unidentifiedItem()`: highest-priority unidentified item for JEI display; `isUnidentified(stack)` returns true for every registered version.
-
-### 3. Adding your own eight typed Riven cards
-
-#### 3.1 Register the host item (the only required Java code)
-
-```java
-public final class MyRivenItem extends RivenItem {
-    public MyRivenItem(Item.Properties properties) {
-        super(properties); // whitelist is fixed to RivenItem.RIVEN_VARIANTS: riven_pistol/rifle/shotgun/sniper/smg/mg/rpg/general
-    }
-}
-```
-
-Use `new Item.Properties().stacksTo(1).rarity(LibRarities.RIFT)`. Do not write one Java class per card and do not reimplement NBT or stat math; the engine handles both.
-
-#### 3.2 Provide eight variant definitions (pure JSON)
-
-Create `data/<modid>/weapon_mods/riven_*.json` in your own namespace. **The file-name path must be one of the eight fixed names and the namespace must equal the host item's namespace** (host `mymod:riven` requires `data/mymod/weapon_mods/`). Example `data/mymod/weapon_mods/riven_sniper.json`:
+Location: `data/xlvlib/riven_types/<pack>/<type>.json`; full type id is `xlvlib:<pack>/<type>`.
 
 ```json
 {
-  "series": "riven",
-  "translationKey": "item.mymod.riven.sniper",
-  "rarity": "xlvlib:rift",
-  "icon": "mymod:item/riven_base",
-  "modelPredicateValue": 4,
-  "slotGroups": ["xlvlib:normal"]
+  "translationKey": "item.example.riven.pistol",
+  "icon": "example:item/border_rift",
+  "weapon_types": {
+    "kinds": ["xlvlib:pistol"],
+    "fire_modes": ["semi", "auto"]
+  }
 }
 ```
 
-Use `"series": "riven"` for all eight, your own `translationKey` entries, `xlvlib:rift` rarity and distinct `modelPredicateValue` numbers for model overrides. **Every Riven variant must explicitly declare `slotGroups` (use `["xlvlib:normal"]` for the ordinary slots); when omitted it can enter no slot and there is no fallback.** See [README_ADDON.md](README_ADDON.md) for general definition fields.
+| Field | Meaning |
+|---|---|
+| `translationKey` | Optional display-name language key; falls back to the full id |
+| `icon` | Optional valid resource location (full namespaced id) |
+| `weapon_types` | Optional; omitted means no weapon restriction. When present it needs a non-empty `kinds` list (complete weapon type ids that must be registered) and optional `fire_modes` (`auto`/`semi`/`burst`) |
 
-#### 3.3 Provide eight affix/attribute pools (pure JSON)
+Validation (fail-closed; invalid definitions are skipped with a warning):
 
-Directory: `data/<modid>/riven_pools/`. In 0.5.0, `result.variant` determines the type; the filename does not have to match. Sniper pool example:
+- The file id namespace must be `xlvlib`.
+- JSON must not contain `host`, `owner`, `group` or `slotGroup`.
+- `weapon_types.kinds` must be complete ids resolved by the weapon type system; `fire_modes` accepts only the three values above.
+
+#### 2.2 Affix pools (pure JSON)
+
+Location: `data/xlvlib/riven_pools/<pack>/<pool>.json`; the pool id namespace must be `xlvlib`.
 
 ```json
 {
-  "result": { "item": "mymod:riven", "variant": "mymod:riven_sniper" },
-  "type_weights": 110,
+  "type_weights": {
+    "xlvlib:example/pistol": 110,
+    "xlvlib:example/rifle": 80
+  },
   "affixes": [
     {
       "id": "gun_damage",
@@ -281,6 +217,15 @@ Directory: `data/<modid>/riven_pools/`. In 0.5.0, `result.variant` determines th
       "buff": [0.042, 0.17],
       "debuff": [-0.042, -0.17],
       "chance": 0.35
+    },
+    {
+      "id": "recoil",
+      "attr": "taa:recoil",
+      "compute": "multiply_base",
+      "sign": "negative",
+      "buff": [-0.015, -0.06],
+      "debuff": [0.015, 0.06],
+      "chance": 0.3
     }
   ]
 }
@@ -288,62 +233,43 @@ Directory: `data/<modid>/riven_pools/`. In 0.5.0, `result.variant` determines th
 
 | Field | Meaning |
 |---|---|
-| `type_weights` | Weight when rolling a Riven type; must be >0 to be selected |
-| `affixes[].id` | Affix id; language key is `riven.affix.<id>` |
-| `affixes[].attr` | Registered attribute id (TAA / Fused Critical / custom) |
-| `affixes[].compute` | Computation mode, e.g. `multiply_base` |
-| `affixes[].sign` | `positive` or `negative` affix direction |
-| `affixes[].buff` / `debuff` | `[min,max]` value bands |
-| `affixes[].chance` | Selection weight/chance |
+| `type_weights` | Required non-empty object; keys are full Riven type ids (must start with `xlvlib:`), values are positive weights |
+| `affixes` | Required non-empty array; at least 3 usable affixes are needed for the pool to support a type |
+| `affixes[].id` | Affix id; language key `riven.affix.<id>`; unique within the pool |
+| `affixes[].attr` | Registered attribute id; unresolvable affixes are skipped |
+| `affixes[].compute` | Computation mode such as `multiply_base`; unknown values are skipped |
+| `affixes[].sign` | `positive` or `negative` |
+| `affixes[].buff` / `debuff` | Required `[min,max]` bands, matching the `sign` direction with non-zero endpoints |
+| `affixes[].chance` | Required positive selection weight |
 
-See XLCC's real `data/xlcc/riven_pools/*.json` for complete pools. At least two usable affixes are required to form a 2–4 affix layout.
+Notes:
 
-#### 3.4 Models, icons and language
+- The old `result` field is removed; a pool containing it is invalid (warned and skipped).
+- A pool supports a type when that type resolves in `RivenTypeManager`, its weight in `type_weights` is greater than 0, and at least 3 usable affixes exist.
+- The pool id matters for rerolls: `RivenData.from` reads the stored full `poolId` from the stack.
 
-XLCC uses one parent model `assets/xlcc/models/item/riven.json` whose overrides select eight typed models `riven_pistol/.../riven_general.json`; `icon` points to a resource such as `xlcc:item/border_rift`. Third-party authors provide the same under their own namespace:
+#### 2.3 Models and textures
 
-- `assets/<modid>/models/item/riven.json` plus eight typed models/textures
-- Client predicate: `ItemVariantModelProperties.registerAll(ResourceLocation.fromNamespaceAndPath(modid, "weapon_mod_variant"), MY_RIVEN)` (see README_ADDON.md)
-- Eight names such as `item.mymod.riven.sniper` and `riven.affix.<id>` entries in `assets/<modid>/lang/en_us.json` and `zh_cn.json`
+Riven cards select models by full type id automatically: model id `xlvlib:item/riven_types/<path>` maps to:
 
-#### 3.5 Initialization order
+- `assets/xlvlib/models/item/riven_types/<pack>/<type>.json` (one model per Riven type)
+- Textures may live in your own namespace, e.g. `assets/<modid>/textures/item/...`
 
-In common init (constructor or common setup):
+### 3. Runtime behavior
 
-1. Register items with your `DeferredRegister`.
-2. `RivenHosts.register(yourHostId, priority)`; optionally `RivenContent.registerUnidentified(...)`.
-3. `LibContent.registerHost(() -> MY_RIVEN)`.
-4. Generate every stack with variant NBT through `ItemVariantStacks.of(MY_RIVEN.get(), ResourceLocation.fromNamespaceAndPath(modid, "riven_sniper"))` (creative tabs, loot, quests).
+- **Reveal**: `RivenGenerator.generate(random)` rolls globally among candidates (pool × type pairs sorted by pool id), creates `xlvlib:riven`, and writes `xlvlib_variant` = type id, `xlvlib_series` = `riven`, affix data (`xlvlib_riven_*`) and polarity.
+- **Display samples**: `RivenGenerator.sample(candidate)` creates a display stack marked with `xlvlib_riven_display`; the server synchronizes only type + aggregate weight + sample through `RivenDisplaySnapshot`. Stacks with `isDisplay(stack)` are neither installable nor rerollable.
+- **Install**: only revealed cards with `RivenData.from(stack) != null` are installable, subject to the type's weapon-kind/fire-mode restrictions; only the normal slot accepts them, globally exclusive.
+- **Reroll / Kuva / locks**: unified in `RivenGenerator.reroll` and `RivenCostUtil`; costs and lock limits come from `EngineSettings.Provider`; affixes are written through `RivenData.write`.
+- **Stat output**: `RivenItem.collectRivenModifiers` iterates `RivenData` affixes, resolves them through `RivenAttributes.resolve(attr)` and emits to `ModifierSink` (deterministic UUIDs and modifier names generated by the engine).
 
-A valid `RivenItem` is checked by `WeaponModCompatibility.canInstallOn`: revealed data `RivenData.from(stack) != null`, count 1 and weapon-type admission. Unidentified cards cannot be installed directly; reveal them at the Riven Workbench first.
-
-### 4. Runtime behavior
-
-- **Reveal**: primary host is XLCC (100) → roll a type from XLCC pools using `type_weights`, write the matching `xlcc:riven_<type>` variant and affixes onto the host item, producing an installable revealed Riven. XLCC's eight cards are data-driven by `weapon_mods/riven_*.json` and `riven_pools/*.json`, not hardcoded per card.
-- **XLVLib only**: primary host is `xlvlib:riven` (0), supporting only the general type; with a usable `general` pool the output is `xlvlib:riven` variant `riven_general`.
-- **Reroll / Kuva / locks**: unified in `RivenGenerator.reroll` and `RivenCostUtil`; client display and server charges use the same API. Affixes are written through `RivenData.write`, independent of any content mod.
-- **Stat output**: `RivenModifiers`/attribute collection reads affixes (`attr`, `value`, `compute`, `beneficial`) from `RivenData`, so new pure-JSON affixes work as long as the attribute id is valid.
-
-### 5. Priority and coexistence
-
-- `RivenHosts.primary()` selects only the highest-priority host. XLCC's `xlcc:riven` is 100. To ship an optional additional Riven host without stealing XLCC's primary output, use a lower priority (e.g. 50). Use >100 only if you intentionally want your host to become the reveal default.
-- The two-argument `RivenHosts.register(id, priority)` supports all eight types; the three-argument overload restricts supported types.
-- `RivenContent` accepts multiple unidentified items; the workbench accepts all registered versions and JEI displays the highest-priority one.
-- Only one primary host receives reveal output at a time; other hosts can still exist as items, be installed and be rerolled.
-
-### 6. Current limitations
-
-- `RivenType` is a fixed enum of eight types (`pistol/rifle/shotgun/sniper/smg/mg/rpg/general`); variant paths and `RivenData.typeOfVariant` resolve these eight fixed names. Pure JSON can define models/names/pools for these eight but cannot add a ninth type without extending the library and bumping its version.
-- When several mods provide pools for the same type, `RivenPoolManager.poolFor(type)` returns the first loaded pool supporting that type; there is no explicit host→pool-namespace binding yet. In mixed Riven setups prefer keeping one set of same-type pools. `RivenData.from` prefers the stored `poolId` on the stack, so rerolling existing cards reuses their original pool when present.
-- For new gameplay types or formulas, contribute to the XLVLib engine rather than a data-only addon.
-
-### 7. Troubleshooting
+### 4. Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| Purple/black Riven card | All eight `weapon_mods/riven_*.json` and models present; definition namespace equals host item namespace; client predicate registered |
-| Reveal produces nothing | Primary host registered and item actually registered; pools loaded with `type_weights>0`; at least two affixes; host supports the rolled type |
+| Reveal produces nothing | Whether any valid pool × type candidate exists: valid type, valid pool (`result` absent, positive weights, at least 3 usable affixes, resolvable attribute ids) |
+| Purple/black Riven card | Whether the type id path matches `assets/xlvlib/models/item/riven_types/<path>.json` |
+| Reveal gives an unexpected type | Reveal rolls globally by weight with no per-mod binding; check `type_weights` and usable affixes across pools |
 | Unidentified card cannot be installed | Expected: only revealed stacks with `RivenData.from(stack) != null` are installable; reveal at the Riven Workbench first |
-| Reveal gives XLCC cards instead of yours | `RivenHosts.primary()` is highest priority; XLCC uses 100, so your host needs a higher value to take over primary output |
-| Affix stat invalid or name raw | `affixes[].attr` must be a registered attribute id, `compute` and bands valid, and `riven.affix.<id>` present in en_us/zh_cn |
-| A pure-JSON `riven_arcane.json` does nothing | The current engine only accepts the eight fixed type names, not arbitrary ninth variants |
+| Affix stat invalid or name raw | `affixes[].attr` must be a registered attribute id, `compute`/`sign`/`buff`/`debuff` valid, and `riven.affix.<id>` present in the language files |
+| Old saved Rivens stop working | Old storage keys are not migrated; stacks missing `xlvlib_variant` / `xlvlib_riven_*` data are treated as invalid |

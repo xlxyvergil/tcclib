@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import javax.annotation.Nullable;
 
 /**
- * {@code xlcc:modding} 的客户端结果处理（仅物理客户端加载，由 {@link ModdingResultS2CPacket} 通过 DistExecutor 调用）。
+ * {@code xlvlib:modding} 的客户端结果处理（仅物理客户端加载，由 {@link ModdingResultS2CPacket} 通过 DistExecutor 调用）。
  *
  * <p>催化（{@code ACTION_CATALYZE}）：把结果交给 {@link ModdingPanelModule#onCatalyzeResult}，
  * 只有与当前 pending 的 requestId/containerId 完全匹配才消费；旧 requestId、已关闭界面或根本未打开泰辛

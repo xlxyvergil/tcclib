@@ -33,7 +33,7 @@ import java.util.List;
  */
 public class ShopSellableRecipeCategory implements IRecipeCategory<ShopPageRecipe> {
 
-    /** JEI 配方类型 id：{@code xlcc:shop_sellable}。 */
+    /** JEI 配方类型 id：{@code xlvlib:shop_sellable}。 */
     public static final RecipeType<ShopPageRecipe> TYPE =
             RecipeType.create(Xlvlib.MODID, "shop_sellable", ShopPageRecipe.class);
 

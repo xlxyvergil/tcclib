@@ -87,7 +87,7 @@ public class Xlvlib {
         // 0.3.0 公共内容：融合容器 / 未识别裂罅 / 通用裂罅宿主 / 两个工作台方块、方块实体、菜单、
         // 配方类型与序列化器、set_fusion_count 战利品函数。全部注册在 xlvlib: 命名空间。
         LibContent.register(modBus);
-        // 库自有应计费卡（xlvlib:riven_general 等）必须携带 xlvlib_modding 元数据，漏字段 fail-closed 而非静默免费
+        // 库自有应计费卡（xlvlib:riven 等）必须携带 xlvlib_modding 元数据，漏字段 fail-closed 而非静默免费
         ModdingMetadataResolver.requireMetadataFor(MODID);
         // 通用卡槽框架：默认容量校验器（30/60、极性匹配、空槽 Forma）+ 卡槽网络 xlvlib:modding（协议 "1"）。
         // 内容模组通过 ModdingRules / ModdingMetadataResolver 声明自己的元数据命名空间与实例极性钩子。

@@ -99,7 +99,7 @@ public class TeshinWorkbenchBlock extends Block implements EntityBlock {
     /**
      * 玩家用正确工具挖掘时才掉方块物品；创造模式不产生掉落物。
      *
-     * <p>池只活在这个方块实体的 NBT 里（{@code xlcc_fusion_pool}），没有第二份存储：
+     * <p>池只活在这个方块实体的 NBT 里（{@code xlvlib_fusion_pool}），没有第二份存储：
      * 不在这里把它写进方块物品，拆掉就等于销毁玩家攒下的内融核心。
      * 写进物品后，原版 {@code BlockItem} 放置时会带着 {@code BlockEntityTag} 调
      * {@code BlockEntity#load}，池随之回到新方块。</p>

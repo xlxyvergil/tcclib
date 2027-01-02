@@ -13,7 +13,7 @@ import net.minecraft.world.level.storage.loot.functions.LootItemFunctionType;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
 /**
- * 战利品函数 {@code xlcc:set_fusion_count}：把生成的融合容器（FusionVessel）的内融核心数量
+ * 战利品函数 {@code xlvlib:set_fusion_count}：把生成的融合容器（FusionVessel）的内融核心数量
  * 设为 [min, max] 区间内的随机值，供 {@link LootTableEventHandler} 在战利品池里挂载。
  */
 public class SetFusionCountFunction extends LootItemConditionalFunction {

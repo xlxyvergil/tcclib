@@ -21,7 +21,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 已揭示的裂罅改装件基类（XLVLib 通用引擎）：变体宿主 {@code riven_pistol … riven_general}。
+ * 已揭示的裂罅改装件基类（XLVLib 通用引擎）：类型来自 {@code riven_types} 数据包定义。
  *
  * <p>全生态只有 {@code xlvlib:riven} 一件已揭示宿主，类型来自 {@code xlvlib:riven_types/} 的完整类型 ID，
  * 实例数据走 {@link RivenData}；槽组固定为普通槽，全局互斥。附属不得再注册子类或宿主。</p>

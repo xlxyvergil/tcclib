@@ -33,7 +33,7 @@ import javax.annotation.Nullable;
  * <ul>
  *   <li>每次请求都重新校验：发送者非空、当前打开的菜单是 {@link TeshinShopMenu}、{@code containerId} 相等、
  *       {@code stillValid(player)}；武器只取 {@code menu.weaponStack()}。</li>
- *   <li>先完成所有可能失败的检查，再在同一个 tick 内扣 1 份材料并只替换根键 {@code xlcc_modding_state}；
+ *   <li>先完成所有可能失败的检查，再在同一个 tick 内扣 1 份材料并只替换根键 {@code xlvlib_modding_state}；
  *       任一步失败都不扣材料、不改 NBT。失败也按原 requestId/action/containerId 回传终态 {@link Status}。</li>
  *   <li>材料只统计/扣除玩家主背包 + 快捷栏（{@code Inventory.items} 的 36 格，含 hotbar），
  *       不数盔甲、副手、光标携带物或菜单栏位；生存与创造都照常扣 1，每次只扣 1，优先第一个匹配栈。</li>
@@ -94,7 +94,7 @@ public final class ModdingServerHandler {
                 || menu.containerId != containerId || !menu.stillValid(player)) {
             return Status.INVALID_CONTEXT;
         }
-        // ② 菜单武器：非空、可改装、改装数据可写、XLCC 状态合法
+        // ② 菜单武器：非空、可改装、改装数据可写、改装状态合法
         ItemStack weapon = menu.weaponStack();
         if (weapon == null || weapon.isEmpty() || !WeaponModCompatibility.isModifiable(weapon)) {
             return Status.INVALID_STATE;
@@ -129,7 +129,7 @@ public final class ModdingServerHandler {
                 || menu.containerId != containerId || !menu.stillValid(player)) {
             return Status.INVALID_CONTEXT;
         }
-        // ② 菜单武器非空、可改装、改装数据可写、XLCC 状态合法
+        // ② 菜单武器非空、可改装、改装数据可写、改装状态合法
         ItemStack weapon = menu.weaponStack();
         if (weapon == null || weapon.isEmpty() || !WeaponModCompatibility.isModifiable(weapon)) {
             return Status.INVALID_STATE;
@@ -151,7 +151,7 @@ public final class ModdingServerHandler {
         }
         int groupIndex = ModdingSlots.groupIndex(group);
         if (groupIndex < 0 || !ModdingSlots.isCountedGroup(group)) {
-            // 只有普通槽与特殊功能槽拥有极性；赋能槽及第三方未知组不接受 XLCC 极性写入
+            // 只有普通槽与特殊功能槽拥有极性；赋能槽及第三方未知组不接受 极性写入
             return Status.INVALID_SLOT;
         }
         WeaponModSlotGroup slotGroup = WeaponModSlots.get(group);
@@ -212,7 +212,7 @@ public final class ModdingServerHandler {
     }
 
     /**
-     * 改极性后的自动卸载判定：按武器当前（已写入新极性的）XLCC 状态与菜单已安装视图重新汇总容量；
+     * 改极性后的自动卸载判定：按武器当前（已写入新极性的）改装状态与菜单已安装视图重新汇总容量；
      * 仅当容量不足（used &gt; capacity）且本次改极性的槽位装着一件计入容量的改装件时，才需要卸载该槽。
      */
     private static boolean shouldAutoUnload(ItemStack weapon, TeshinShopMenu menu, int ordinal) {

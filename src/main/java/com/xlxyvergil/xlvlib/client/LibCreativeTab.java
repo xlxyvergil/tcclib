@@ -14,8 +14,8 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.RegisterEvent;
 
 /**
- * XLVLib 自己的创造模式物品栏：只放库注册的公共设施（泰辛工作台、裂罅工作台、融合容器）。
- * 裂罅卡、未揭秘裂罅与样品由内容模组的创造页展示，本页不提供。
+ * XLVLib 自己的创造模式物品栏：公共设施（泰辛工作台、裂罅工作台、融合容器）、公共改装材料、
+ * 未揭秘裂罅与同步得到的裂罅展示样品。
  */
 @Mod.EventBusSubscriber(modid = Xlvlib.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class LibCreativeTab {
@@ -40,7 +40,7 @@ public final class LibCreativeTab {
                     output.accept(LibContent.RIVEN_WORKBENCH_ITEM.get());
                     output.accept(LibContent.FUSION_VESSEL.get());
                     output.accept(LibContent.RIFT_SILVER.get());
-                    // 改装材料（原 XLCC 创造页入口迁入，独立 XLVLib / 其他扩展均可获得）
+                    // 改装材料（独立入口，独立 XLVLib / 其他扩展均可获得）
                     output.accept(LibContent.OROKIN_CATALYST.get());
                     output.accept(LibContent.FORMA.get());
                     output.accept(LibContent.RIVEN_UNIDENTIFIED.get());

@@ -44,7 +44,7 @@ public final class CreativeTabWeaponMods {
         return sortedCards(null, hosts);
     }
 
-    /** 仅包含定义路径以指定前缀开头的卡牌（如 {@code xlcc/}）；null 表示不筛选。 */
+    /** 仅包含定义路径以指定前缀开头的卡牌（如 {@code mycards/}）；null 表示不筛选。 */
     public static List<CardEntry> sortedCards(@javax.annotation.Nullable String pathPrefix, Item[] hosts) {
         List<CardEntry> entries = new ArrayList<>();
         Map<String, String> restrictionKeys = new HashMap<>();

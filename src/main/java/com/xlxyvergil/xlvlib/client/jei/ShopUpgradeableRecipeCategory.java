@@ -29,7 +29,7 @@ import java.util.List;
  */
 public class ShopUpgradeableRecipeCategory implements IRecipeCategory<ShopPageRecipe> {
 
-    /** JEI 配方类型 id：{@code xlcc:shop_upgradeable}。 */
+    /** JEI 配方类型 id：{@code xlvlib:shop_upgradeable}。 */
     public static final RecipeType<ShopPageRecipe> TYPE =
             RecipeType.create(Xlvlib.MODID, "shop_upgradeable", ShopPageRecipe.class);
 

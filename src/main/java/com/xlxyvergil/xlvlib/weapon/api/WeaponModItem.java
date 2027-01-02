@@ -43,7 +43,7 @@ public class WeaponModItem extends Item {
     }
 
     /**
-     * 读 {@code xlcc_variant} → {@link ItemVariantDatapackSource#get}；不检查物品类型/白名单。
+     * 读 {@code xlvlib_variant} → {@link ItemVariantDatapackSource#get}；不检查物品类型/白名单。
      *
      * @return 定义不存在或没有合法变体 NBT 时返回 {@code null}
      */
@@ -167,7 +167,7 @@ public class WeaponModItem extends Item {
     /**
      * 改装页左侧「武器属性加成」的展示专用扩展点，<b>只在客户端统计视图调用，绝不写入实体属性</b>。
      *
-     * <p>默认直接转发 {@link #collectModifiers}：原生 Data-Driven 属性改装件（XLCC 属性件/裂罅等）
+     * <p>默认直接转发 {@link #collectModifiers}：原生数据驱动属性改装件（属性件/裂罅等）
      * 的属性仍只在原生通道输出一次，展示与实际主手加成同口径。功能型改装件（例如由自身处理器
      * 直接给持有者施加实体属性的成长件/全属性件）不覆写 {@code collectModifiers}，可只覆写本方法把
      * 「当前配置/成长下会显示在属性面板上的贡献」报告给面板；这些值不会经

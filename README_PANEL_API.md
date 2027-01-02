@@ -20,7 +20,7 @@ public interface WeaponModPanelModule {
 
 - **序号唯一**：`WeaponModPanelModules.register` 检查 `order() > 0`，其它模块已占用相同序号时直接抛 `IllegalArgumentException`。不再按 id 字典序兜底，也不按注册先后排序。
 - **序号用途**：认领冲突时序号小者生效；模块区域从上到下按序号排列；默认托盘、前景绘制与输入派发也全部按序号。
-- **例**：XLCC `order = 1`，xlvb `order = 2`。
+- **例**：内置通用模块 `order = 1`，后续扩展 `order = 2`。
 - **模块尺寸上限**：每个模块 `size(frame)` 声明的宽度和高度都**不得超过 180×96 GUI 像素**（与库内置默认模块在固定面板 341×240 下的声明尺寸一致）；库内部按该上限裁剪，超出部分不参与布局，不抛异常。
 
 ## 2. 库如何分配区域
@@ -31,7 +31,7 @@ public interface WeaponModPanelModule {
 2. 按序号升序依次询问 `size(frame)`。
 3. 相邻模块之间由库统一留出 `WeaponModPanelModules.MODULE_GAP = 10` px 垂直间隔；第一块之前和最后一块之后不额外占位。
 4. 每块区域宽高即模块声明的 `WeaponModPanelSize(width,height)`，其 `boxY` 为前一块盒子底边加 `MODULE_GAP`：
-   - 水平以玩家背包网格中轴居中：`boxX = frame.inventoryCenterX() - width / 2`，其中 `inventoryCenterX() = modInventoryX() + 81`。XLCC、xlvb 等全部模块盒与武器格共用这一条中轴，不再按右侧剩余区域居中。
+   - 水平以玩家背包网格中轴居中：`boxX = frame.inventoryCenterX() - width / 2`，其中 `inventoryCenterX() = modInventoryX() + 81`。全部模块盒与武器格共用这一条中轴，不再按右侧剩余区域居中。
    - 垂直排列：第一块 `boxY = regionY`，之后每块 `boxY = 前一块 boxY + 前一块 height + MODULE_GAP`
 5. 模块的 `layout(frame)` 返回**相对自己区域左上角**的坐标；库将区域原点加到槽位与托盘坐标上。武器格不属于任何模块，由库固定在全部模块上方、右侧模块区域水平居中（`frame.weaponX()/weaponY()`）；所有模块从武器格下方 `frame.moduleTop()` 开始。左侧属性列仍从内容顶部 `contentTop()` 独立绘制。
 6. 区域互不重叠由库的堆叠与间隔保证：模块只需声明自己真正占用的最小矩形，不再自己猜其它模块位置。
@@ -97,7 +97,7 @@ int originY = view.topPos() + box.y();
 
 - 库只在视口内裁剪绘制模块前景：渲染前后库会先 `flush` 再 `enableScissor(面板横向全宽 × [viewportTop, viewportBottom))`，模块照常用 `leftPos/topPos + moduleBox(id).x()/y()` 作为原点绘制即可，不要自己再加减滚动偏移。
 - 鼠标类钩子（`mouseClicked/mouseReleased/mouseScrolled/renderTooltip`）默认只在指针落在「模块滚动后的盒子 ∩ 滚动视口」内时派发；模块内自定义命中区也要用 `view.isPointerOverVisibleModule(id, mouseX, mouseY)` 自查，避免命中被裁剪到视口外的按钮/图标。
-- 模态弹层（如 XLCC 极性选择）覆写 `isModalActive(view)` 返回 `true`，库仍会在任意位置派发鼠标/滚轮/松开；`renderOverlay` 始终派发且不被裁剪，适合画遮罩与弹层。
+- 模态弹层（如极性选择弹层）覆写 `isModalActive(view)` 返回 `true`，库仍会在任意位置派发鼠标/滚轮/松开；`renderOverlay` 始终派发且不被裁剪，适合画遮罩与弹层。
 - 被滚动**完整**露出的已认领槽位才会摆到真实 `Slot` 坐标并接收原版点击/悬停；部分可见或完全滚出视口的槽位在菜单里是屏外坐标，但仍按滚动后坐标由模块自绘可见部分（裁剪显示）。`resolution.isSlotInViewport(ordinal)` 可查交互可见性。
 
 模块必须在 `FMLClientSetupEvent#enqueueWork` 注册实现客户端接口的同一实例：

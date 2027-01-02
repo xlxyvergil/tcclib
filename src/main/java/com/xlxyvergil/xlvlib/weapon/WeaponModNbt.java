@@ -8,15 +8,15 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 
 /**
- * XLCC 自有的改装件变体 NBT 键读写（不引用 xlvlib 旧版改装件变体层的 NBT 类）。
+ * 改装件变体 NBT 键读写。
  *
- * <p>两个键平铺在物品根 tag 上：{@code xlcc_variant}（完整变体 id）与 {@code xlcc_series}（系列，可选）。
- * 与 xlvlib 新通用层 {@code ItemVariantNbt} 写出的键完全相同，栈可互认。</p>
+ * <p>两个键平铺在物品根 tag 上：{@code xlvlib_variant}（完整变体 id）与 {@code xlvlib_series}（系列，可选）。
+ * 与通用层 {@code ItemVariantNbt} 写出的键完全相同，栈可互认。</p>
  */
 public final class WeaponModNbt {
 
-    public static final String KEY_VARIANT = "xlcc_variant";
-    public static final String KEY_SERIES = "xlcc_series";
+    public static final String KEY_VARIANT = "xlvlib_variant";
+    public static final String KEY_SERIES = "xlvlib_series";
 
     private WeaponModNbt() {
     }

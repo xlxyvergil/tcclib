@@ -43,17 +43,17 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * XLCC 自己的改装槽位面板模块（{@link ClientWeaponModPanelModule}，客户端单例；仅物理客户端加载）。
+ * XLVLib 通用改装槽位面板模块（{@link ClientWeaponModPanelModule}，客户端单例；仅物理客户端加载）。
  *
- * <p><b>模块边界：</b>只认领 {@code xlvlib:normal} / {@code xlcc:special} / {@code xlcc:arcane} 三个槽组
+ * <p><b>模块边界：</b>只认领 {@code xlvlib:normal} / {@code xlvlib:special} / {@code xlvlib:arcane} 三个槽组
  * （{@link #claimedGroups()}），不检查总槽位数、不读取也不绘制其它模组的额外未认领槽组；那三格由 XLVLib
  * 默认模块放进本模块 {@link #layout} 声明的 {@code defaultTray} 空隙竖列。安装准入的权威容量规则仍是
  * {@code ModdingInstallValidator}（经 XLVLib 通用校验器链在双端生效），本模块只是在客户端
  * 同时把它暴露为模块级 {@link #canInstall}。</p>
  *
  * <p><b>严格槽位面板模块契约：</b>{@link #order()} 固定为 {@value #MODULE_ORDER}
- * （全页唯一正整数序号；XLCC 在最上，xlvb order=2 等后续模块由库紧贴排在本模块盒下方）；
- * {@link #size(WeaponModPanelFrame)} 声明本模块盒占用的宽高（右侧内容区全宽 × 内容区顶部到 XLCC 槽群下沿）；
+ * （全页唯一正整数序号；本模块在最上，后续模块由库紧贴排在本模块盒下方）；
+ * {@link #size(WeaponModPanelFrame)} 声明本模块盒占用的宽高（右侧内容区全宽 × 内容区顶部到本模块槽群下沿）；
  * {@link #layout(WeaponModPanelFrame)} 与全部渲染/命中坐标均为相对本模块盒左上角的本地坐标，库统一把
  * {@code resolution.moduleBox(id())} 的原点加回槽位、武器格与默认托盘。重复/非正序号注册、任何尺寸/
  * 布局/越界错误都会由库直接抛 {@link IllegalStateException}。</p>
@@ -63,7 +63,7 @@ import java.util.Set;
  *   <li>{@link #layout(WeaponModPanelFrame)}：按 为三个自有槽组按「组 id + 组内 index」返回盒内本地坐标、
  *       武器格位置与默认托盘；仅当自有三组为 normal 8 / special 1 / arcane 1 且面板 ≥ 300×224 时接管，
  *       否则返回 {@code null}（库视为硬错误并抛 {@code IllegalStateException}）。</li>
- *   <li>{@link #renderForeground}：本模块认领的 10 槽由 XLCC 自绘（库已跳过其默认绘制）：槽框/底图/物品/
+ *   <li>{@link #renderForeground}：本模块认领的 10 槽由本模块自绘（库已跳过其默认绘制）：槽框/底图/物品/
  *       悬停高亮，随后画紧贴武器槽上方的容量状态行（已用/上限 + 超容短词）、其上方的 Orokin Catalyst 按钮、10 个极性格
  *       （含 hover 淡底/外框）与普通/特殊槽右下角容量角标。</li>
  *   <li>{@link #renderTooltip}：极性格 / Catalyst 按钮 / 容量汇总的说明提示（z≈550；文字全部来自现有 lang 键）。</li>
@@ -92,7 +92,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     /** 模块稳定 id（面板模块注册表/布局解析结果按它索引）。 */
     public static final ResourceLocation MODULE_ID = ResourceLocation.fromNamespaceAndPath(Xlvlib.MODID, "modding_panel");
 
-    /** 全局唯一实例（在 XlccClientSetup 的 enqueueWork 里注册）。 */
+    /** 全局唯一实例（在 LibModdingClient 的 enqueueWork 里注册）。 */
     public static final ModdingPanelModule INSTANCE = new ModdingPanelModule();
 
     /** 扩展 tooltip 的 z 抬升（相对 CONTENT/WIDGET；≈550，低于 OVERLAY_Z=600）。 */
@@ -183,8 +183,8 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      * 一次极性选择弹层的客户端选择状态（不写任何物品）。
      * <ul>
      *   <li>{@code ordinal}：目标槽全局 ordinal（0..9）；</li>
-     *   <li>{@code group}/{@code groupIndex}/{@code index}：目标槽组 id（{@code xlvlib:normal}/{@code xlcc:special}/
-     *       {@code xlcc:arcane}）、状态内组下标（0..2）与组内下标；</li>
+     *   <li>{@code group}/{@code groupIndex}/{@code index}：目标槽组 id（{@code xlvlib:normal}/{@code xlvlib:special}/
+     *       {@code xlvlib:arcane}）、状态内组下标（0..2）与组内下标；</li>
      *   <li>{@code current}：打开时该槽的当前极性（空白为 none；每帧按同步状态刷新）；</li>
      *   <li>{@code selected}：当前选中的目标极性（初值 = current；永远只可能是六种有效极性或 none）；</li>
      *   <li>{@code errorKey}：服务端最近一次 NO_FORMA 的红字提示键（保留弹层时在信息行位置显示）；其它情况为 null。</li>
@@ -224,11 +224,11 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
 
     // ================================================================== 模块契约（common 布局 + 客户端渲染子接口）
 
-    /** 本模块只认领 XLCC 自己的三个槽组；其它模组注册的额外槽组不归 XLCC 管、也不进入 XLCC 渲染/点击/容量。 */
+    /** 本模块只认领自己的三个槽组；其它模组注册的额外槽组不归本模块管、也不进入本模块渲染/点击/容量。 */
     public static final Set<ResourceLocation> CLAIMED_GROUPS = Set.of(
             ModdingSlots.idOf(ModdingSlots.ROLE_NORMAL), ModdingSlots.idOf(ModdingSlots.ROLE_SPECIAL), ModdingSlots.idOf(ModdingSlots.ROLE_ARCANE));
 
-    /** 模块序号：全页唯一正整数，数值越小越靠上（XLCC 固定 1；xlvb 等后续模块用更大的序号排在本盒下方）。 */
+    /** 模块序号：全页唯一正整数，数值越小越靠上（本模块固定 1；后续模块用更大的序号排在本盒下方）。 */
     public static final int MODULE_ORDER = 1;
 
     /** 给未被任何模块认领的额外槽组预留的默认托盘：武器格右侧、普通首列左侧的竖向空隙列。 */
@@ -250,13 +250,13 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 声明 XLCC 模块盒的宽高（库据此按序号从上到下分配区域，本模块 order=1 排在最上）：
+     * 声明本模块盒的宽高（库据此按序号从上到下分配区域，本模块 order=1 排在最上）：
      * <ul>
      *   <li>宽 = 右侧内容区全宽 {@code frame.panelW() - WeaponModPanelFrame.PANEL_PAD - frame.modInventoryX()}
      *       （= {@link ModdingPageLayout#availW()}）。与库的 regionW 相等，水平居中偏移为 0，
      *       因此盒 x 就是 {@code modInventoryX}（= {@code regionLeft}）；盒宽覆盖状态行、Catalyst 按钮
      *       与两排槽的整个右侧内容区。</li>
-     *   <li>高 = 内容区顶部（盒上沿 {@code frame.contentTop()}）到 XLCC 槽群下沿（面板坐标 clusterBottom）：
+     *   <li>高 = 内容区顶部（盒上沿 {@code frame.contentTop()}）到本模块槽群下沿（面板坐标 clusterBottom）：
      *       本地 {@link ModdingPageLayout#clusterBottom()}，涵盖状态行、Catalyst 按钮、极性格与两排槽，
      *       并恰好容纳 defaultTray 的三行托盘；盒下方剩余高度留给 order=2 的 xlvb 模块。</li>
      * </ul>
@@ -267,11 +267,11 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     public WeaponModPanelSize size(WeaponModPanelFrame frame) {
         if (grid != null) return new WeaponModPanelSize(grid.availW(), grid.clusterBottom());
         if (frame == null) {
-            throw new IllegalStateException("XLCC 面板模块无法声明尺寸：frame 为 null");
+            throw new IllegalStateException("通用改装面板模块无法声明尺寸：frame 为 null");
         }
         ModdingPageLayout layout = ModdingPageLayout.compute(frame.panelW(), frame.panelH(), frame.modInventoryX());
         if (layout == null) {
-            throw new IllegalStateException("XLCC 面板模块无法声明尺寸：面板 " + frame.panelW() + "x" + frame.panelH()
+            throw new IllegalStateException("通用改装面板模块无法声明尺寸：面板 " + frame.panelW() + "x" + frame.panelH()
                     + "（modInventoryX=" + frame.modInventoryX() + "）过小或非法");
         }
         int width = frame.panelW() - WeaponModPanelFrame.PANEL_PAD - frame.modInventoryX();
@@ -288,8 +288,8 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 模块级安装准入：目标槽组归 XLCC 认领时复用 {@link ModdingInstallValidator} 的容量校验（与服务端通用 validator 同一份纯 common 逻辑）。
-     * 服务端权威始终由 Xlcc 构造器注册的 {@code WeaponModInstallRules} 校验器保证。
+     * 模块级安装准入：目标槽组归本模块认领时复用 {@link ModdingInstallValidator} 的容量校验（与服务端通用 validator 同一份纯 common 逻辑）。
+     * 服务端权威始终由 Xlvlib 构造器注册的 {@code WeaponModInstallRules} 校验器保证。
      */
     @Override
     public boolean canInstall(WeaponModInstallContext context) {
@@ -297,11 +297,11 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 返回 XLCC 自己三个槽组的分散布局。只按 ResourceLocation 槽组 id 读取并校验自己的
+     * 返回本模块三个槽组的分散布局。只按 ResourceLocation 槽组 id 读取并校验自己的
      * normal(8格)/special(1格)/arcane(1格) 计数，不检查总槽位数、也不触碰任何额外槽组；
      * 额外未认领槽组由库放进 {@link #defaultTray} 声明的空隙竖列。
      * 所有坐标均为相对本模块盒左上角（面板相对 {@code (modInventoryX, contentTop)}）的本地坐标：库解析时
-     * 统一加盒原点，真实 {@code Slot} 落在最终面板坐标上；XLCC 只声明自己的三组、武器格与托盘，不声明 xlvb 的组。
+     * 统一加盒原点，真实 {@code Slot} 落在最终面板坐标上；本模块只声明自己的三组、武器格与托盘，不声明其它模块的组。
      * 自己的三个组不完整或面板过小（&lt;300×224）时返回 {@code null}，库会将其视为硬错误并抛
      * {@code IllegalStateException}。
      */
@@ -344,7 +344,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
                 .build();
     }
 
-    /** 只校验 XLCC 自己认领的三个槽组是否按预期格数注册；不看其它槽组。 */
+    /** 只校验本模块认领的三个槽组是否按预期格数注册；不看其它槽组。 */
     private static boolean hasExpectedOwnGroups() {
         WeaponModSlotGroup normal = WeaponModSlots.get(ModdingSlots.idOf(ModdingSlots.ROLE_NORMAL));
         WeaponModSlotGroup special = WeaponModSlots.get(ModdingSlots.idOf(ModdingSlots.ROLE_SPECIAL));
@@ -355,7 +355,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 当前帧的 XLCC 模块视图：盒内本地几何 + 模块盒原点的 GUI 绝对坐标。
+     * 当前帧的本模块视图：盒内本地几何 + 模块盒原点的 GUI 绝对坐标。
      * 原点一律取库解析结果 {@code resolution.moduleBox(id())} 的 (x, y) 再加 {@code leftPos/topPos}；
      * 渲染、tooltip 命中与鼠标相对坐标全部以它为基准，不再直接使用面板左上角。
      */
@@ -382,9 +382,9 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 取当前帧生效的 XLCC 模块视图：只有库解析结果确认本模块生效（{@code resolution.isModuleActive}）、
+     * 取当前帧生效的本模块视图：只有库解析结果确认本模块生效（{@code resolution.isModuleActive}）、
      * 能取到分配给本模块的盒矩形（{@code resolution.moduleBox(id())}）、自己的三个槽组结构与尺寸仍满足、
-     * 且本地几何可计算时才返回；否则返回 {@code null}（XLCC 不画任何 UI / 不消费输入）。
+     * 且本地几何可计算时才返回；否则返回 {@code null}（本模块不画任何 UI / 不消费输入）。
      */
     @Nullable
     private ModuleFrame resolveFrame(@Nullable WeaponModPanelView ctx) {
@@ -403,8 +403,8 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         return new ModuleFrame(layout, ctx.leftPos() + box.x(), ctx.topPos() + box.y());
     }
 
-    /** XLCC 视觉槽位下标（0..7 normal 的 index、8 special、9 arcane）→ 当前注册表的全局 ordinal；无效返回 -1。 */
-    private int xlccOrdinal(int visualIndex) {
+    /** 视觉槽位下标（0..7 normal 的 index、8 special、9 arcane）→ 当前注册表的全局 ordinal；无效返回 -1。 */
+    private int visualOrdinal(int visualIndex) {
         if (local != null) return visualIndex >= 0 && visualIndex < grid.count() ? visualIndex : -1;
         if (visualIndex < 0 || visualIndex >= ModdingPageLayout.MOD_SLOT_COUNT) {
             return -1;
@@ -419,7 +419,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 指针（GUI 绝对坐标）是否落在 XLCC 模块滚动后的盒子与内容区滚动视口的交集内。
+     * 指针（GUI 绝对坐标）是否落在本模块滚动后的盒子与内容区滚动视口的交集内。
      * 仅用 0.3.1 已公开的 {@code moduleBox} / {@code frame.moduleTop()} / {@code frame.contentBottom()}，
      * 新库返回的 {@code moduleBox} 已带当前滚动偏移，因此这里得到的就是屏幕上的可见范围。
      */
@@ -469,7 +469,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         int relX = frame.relX(mouseX);
         int relY = frame.relY(mouseY);
 
-        // 槽位面板模块全权负责自己认领的 10 个槽位：库已跳过默认槽框/物品绘制，这里由 XLCC 自己画
+        // 槽位面板模块全权负责自己认领的 10 个槽位：库已跳过默认槽框/物品绘制，这里由本模块自己画
         // （槽框配色/底图沿用槽组数据包定义，物品读客户端同步的菜单视图，原版点击/拖拽仍走真实 Slot）。
         drawOwnedSlots(g, ctx, menu, layout, originX, originY, relX, relY);
 
@@ -486,15 +486,15 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 绘制 XLCC 认领的 10 个槽位（8 普通 + 特殊 + 赋能）：槽框 + 分组底图 + 物品图标/数量装饰 + 悬停高亮。
+     * 绘制本模块认领的 10 个槽位（8 普通 + 特殊 + 赋能）：槽框 + 分组底图 + 物品图标/数量装饰 + 悬停高亮。
      * 视觉与库默认真实槽位绘制保持一致：外缘悬停能量蓝辉光、1px 槽组边框色、16×16 槽组底色、可选 256 纹理整图缩放。
-     * 槽位坐标按 XLCC 视觉下标取布局值，槽位内容按「槽组 id + 组内 index → 全局 ordinal」读取，不假设 ordinal 连续。
+     * 槽位坐标按视觉下标取布局值，槽位内容按「槽组 id + 组内 index → 全局 ordinal」读取，不假设 ordinal 连续。
      */
     private void drawOwnedSlots(GuiGraphics g, WeaponModPanelView ctx, TeshinShopMenu menu,
                                        ModdingPageLayout layout, int originX, int originY, int relX, int relY) {
         Font font = ctx.font();
         for (int visual = 0; visual < layout.count(); visual++) {
-            int ordinal = xlccOrdinal(visual);
+            int ordinal = visualOrdinal(visual);
             if (ordinal < 0) {
                 continue;
             }
@@ -631,7 +631,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
                                           int originX, int originY, int relX, int relY) {
         for (int visual = 0; visual < layout.count(); visual++) {
             if (!layout.polarizable(visual)) continue;
-            int ordinal = xlccOrdinal(visual);
+            int ordinal = visualOrdinal(visual);
             if (ordinal < 0) {
                 continue;
             }
@@ -659,14 +659,14 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     }
 
     /**
-     * 槽位容量角标：仅 normal(0..7)/special(8) 中“已安装卡 + 元数据合法 XLCC 卡 + 计入容量”的槽显示 actual；
-     * 赋能(9)、非 XLCC 豁免卡、元数据缺失/非法、空槽一律不显示。角标在物品之后绘制，不遮上方极性格。
+     * 槽位容量角标：仅 normal(0..7)/special(8) 中“已安装卡 + 元数据合法卡 + 计入容量”的槽显示 actual；
+     * 赋能(9)、无元数据豁免卡、元数据缺失/非法、空槽一律不显示。角标在物品之后绘制，不遮上方极性格。
      */
     private void drawCapacityBadges(GuiGraphics g, Font font, HudSnapshot hud, ModdingPageLayout layout,
                                            int originX, int originY) {
         for (int visual = 0; visual < layout.count(); visual++) {
             // 覆盖全部 10 个内置视觉槽位（含 arcane）；是否显示角标完全由实际报价 countsTowardCapacity() 决定，跟随 ModdingSlots counted 配置
-            int ordinal = xlccOrdinal(visual);
+            int ordinal = visualOrdinal(visual);
             if (ordinal < 0) {
                 continue;
             }
@@ -675,7 +675,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
                 continue;
             }
             if (local == null && !ModdingMetadataResolver.resolve(card).isValid()) {
-                continue; // 非 XLCC 豁免，或 XLCC 元数据缺失/非法：不画数字角标
+                continue; // 无元数据豁免，或元数据缺失/非法：不画数字角标
             }
             ModdingCapacity.SlotQuote quote = hud.summary().quote(ordinal);
             if (!quote.countsTowardCapacity()) {
@@ -755,7 +755,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
         }
         if (lines == null) {
             int visual = layout.iconAt(relX, relY);
-            int ordinal = xlccOrdinal(visual);
+            int ordinal = visualOrdinal(visual);
             if (visual >= 0 && ordinal >= 0) {
                 lines = polarityTooltip(hud, ordinal, visual);
             }
@@ -914,9 +914,9 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
             // 按钮可见时（无论可用/禁用/pending）都消费点击，避免穿透到下层。
             return true;
         }
-        // 极性格命中返回 XLCC 视觉下标（0..9），映射回当前注册表的全局 ordinal 再处理
+        // 极性格命中返回视觉下标（0..9），映射回当前注册表的全局 ordinal 再处理
         int visual = layout.iconAt(relX, relY);
-        int ordinal = xlccOrdinal(visual);
+        int ordinal = visualOrdinal(visual);
         if (visual >= 0 && ordinal >= 0) {
             return handlePolarityIconClick(menu, ordinal);
         }
@@ -1044,7 +1044,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
 
     /**
      * 新库（带模块区滚动的 XLVLib 0.3.2）{@code ClientWeaponModPanelModule#isModalActive} 的运行时覆写：极性选择弹层打开时，
-     * 即使指针在 XLCC 模块可见区域之外（弹层居中覆盖整个面板，选项/取消/确认/点外关闭都可能落在盒子外），
+     * 即使指针在本模块可见区域之外（弹层居中覆盖整个面板，选项/取消/确认/点外关闭都可能落在盒子外），
      * 也必须继续接收鼠标点击/滚轮/松开。此处不加 {@code @Override}，源码可继续用 0.3.1 发布构件编译；
      * 运行时由新库的接口默认方法按虚分派命中本方法。
      */
@@ -1112,7 +1112,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
 
     /**
      * 确认按钮可用条件（全部实时只读）：非 awaiting、选中项为六种有效极性之一且不等于当前极性、
-     * 主背包 Forma ≥ 1、武器仍非空且 XLCC 状态合法（目标槽已安装改装件也不阻止确认）。
+     * 主背包 Forma ≥ 1、武器仍非空且改装状态合法（目标槽已安装改装件也不阻止确认）。
      * 服务端仍会独立重查材料/状态并权威裁决；改后容量不足时由服务端自动卸下该槽改装件。
      */
     private static boolean canConfirmPolarity(@Nullable TeshinShopMenu menu, @Nullable ItemStack weapon,
@@ -1191,7 +1191,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
      * 处理服务端回传的极性设置终态（{@code ACTION_SET_POLARITY}）。仅当 requestId 与 containerId 都与当前 pending
      * 完全匹配才接受；旧请求/不匹配响应静默忽略，绝不误关新弹层。匹配后清 pending，再按状态处理：
      * <ul>
-     *   <li>{@code OK}：动作栏绿字 {@code xlcc.modding.msg.polarized}（带目标极性名）并关弹层；物品 NBT/背包由服务端同步；</li>
+     *   <li>{@code OK}：动作栏绿字 {@code xlvlib.modding.msg.polarized}（带目标极性名）并关弹层；物品 NBT/背包由服务端同步；</li>
      *   <li>{@code NO_CHANGE}：关弹层、不扣料，动作栏提示；</li>
      *   <li>{@code NO_FORMA}：动作栏红字、不扣料；弹层保留，并在弹层信息行位置显示红字直到玩家改选/取消；</li>
      *   <li>{@code SLOT_OCCUPIED}：历史状态（新服务端不再返回，旧服务端兼容），关弹层、不扣料并提示；</li>
@@ -1245,7 +1245,7 @@ public final class ModdingPanelModule implements ClientWeaponModPanelModule {
     // ================================================================== 模态弹层绘制（OVERLAY_Z=600）
 
     /**
-     * 极性选择弹层：仅在 TAB_MOD、当前菜单武器非空、结构仍采用 XLCC 分散布局且已有打开状态时绘制。
+     * 极性选择弹层：仅在 TAB_MOD、当前菜单武器非空、结构仍采用默认分散布局且已有打开状态时绘制。
      * 先 flush，再抬 z=600：面板范围淡暗遮罩 → 象牙底/暖金边弹层 → 标题 → 2×3 选项 → 材料信息行 → 取消/确认按钮；
      * 最后无条件 flush + popPose。弹层期间 HUD 扩展提示（z≈550）被抑制，库的物品提示被遮罩压暗。
      */

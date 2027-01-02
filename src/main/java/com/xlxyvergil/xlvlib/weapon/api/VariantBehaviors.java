@@ -20,7 +20,7 @@ public final class VariantBehaviors {
         }
     }
 
-    /** Path-prefix fallback for data-driven providers (e.g. {@code xlcc/}); exact IDs take priority. */
+    /** Path-prefix fallback for data-driven providers (e.g. {@code mycards/}); exact IDs take priority. */
     public static synchronized void registerDefaultPrefix(String pathPrefix, VariantBehavior behavior) {
         Objects.requireNonNull(pathPrefix, "pathPrefix");
         Objects.requireNonNull(behavior, "behavior");
