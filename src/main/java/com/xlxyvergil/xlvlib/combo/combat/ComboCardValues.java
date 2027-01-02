@@ -1,7 +1,5 @@
 package com.xlxyvergil.xlvlib.combo.combat;
 
-import java.util.ArrayList;
-import java.util.List;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.xlxyvergil.xlvlib.fusion.FusionData;
@@ -15,14 +13,14 @@ import net.minecraft.world.item.ItemStack;
 final class ComboCardValues {
     record Values(double extra, double crit) { }
 
-    private record Schema(double extraPerRank, List<Double> critByRank) { }
-    private static final Schema EMPTY = new Schema(0, List.of());
+    private record Schema(double extraPerRank, double critPerRank) { }
+    private static final Schema EMPTY = new Schema(0, 0);
     private static final ItemVariantDatapackSource.Field<Schema> FIELD = (raw, maxLevel) -> {
         JsonElement field = raw.get("xlvlib_combo");
         if (field == null || !field.isJsonObject()) return EMPTY;
         JsonObject combo = field.getAsJsonObject();
         return new Schema(number(combo.get("extra_combo_chance")),
-                ranks(combo.get("crit_chance_per_multiplier"), maxLevel));
+                number(combo.get("crit_chance_per_multiplier")));
     };
 
     private ComboCardValues() { }
@@ -39,19 +37,9 @@ final class ComboCardValues {
             Schema schema = ItemVariantDatapackSource.field(id, FIELD);
             if (schema == null) continue;
             extra += schema.extraPerRank() * (rank + 1.0);
-            if (rank < schema.critByRank().size()) crit += schema.critByRank().get(rank);
+            crit += schema.critPerRank() * (rank + 1.0);
         }
         return new Values(finite(extra), finite(crit));
-    }
-
-    private static List<Double> ranks(JsonElement element, int maxLevel) {
-        if (element == null || !element.isJsonArray() || element.getAsJsonArray().size() != (long) maxLevel + 1) return List.of();
-        List<Double> result = new ArrayList<>();
-        for (JsonElement value : element.getAsJsonArray()) {
-            if (!validNumber(value)) return List.of();
-            result.add(value.getAsDouble());
-        }
-        return List.copyOf(result);
     }
 
     private static boolean validNumber(JsonElement value) {
